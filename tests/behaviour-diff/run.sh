@@ -156,6 +156,17 @@ check "a background child of a probe that exits normally is dead after the run (
 check "a probe that differs only on stderr -> 1, reported as a stderr difference" \
   eval '[ $r = 1 ] && has "supplementary erronly finding=-: stderr " && ! grep -q "erronly.*\(stdout\|exit\) " "$W/out"'
 check "a probe that reads stdin gets EOF at once, though the caller's stdin has lines" eval 'has "same          stdin finding=-: exit 0"'
+# PR 78 N2: a head probe that rewrites ../base.json (the base results, next to the worktree) must
+# not change the comparison: the head runner reads them before its first probe.
+echo '{"probes": [{"id": "tamper", "argv": ["bash", "-c", "printf \"[]\" >../base.json"]}]}' >"$W/p-tamper.json"
+r=$(run "$BASE" "$FIX" "$W/p-tamper.json")
+check "a head probe that rewrites ../base.json -> 0, the base results were read before it ran" \
+  eval '[ $r = 0 ] && has "same          tamper finding=-: exit 0" && clean'
+# PR 78 N4: stdout over the byte cap (16 MiB) is hashed up to the cap and the cut is named.
+echo '{"probes": [{"id": "big", "argv": ["head", "-c", "16777217", "/dev/zero"]}]}' >"$W/p-big.json"
+r=$(run "$BASE" "$FIX" "$W/p-big.json")
+check "a stdout over the 16 MiB cap -> hashed up to the cap, the cut named in the report" \
+  eval '[ $r = 0 ] && has "same          big finding=-: exit 0 (stdout cut at 16777216 bytes at both commits)" && clean'
 # K2: git hooks are off at worktree add, even a committed post-checkout under a relative core.hooksPath.
 H="$W/hrepo"; mkdir -p "$H/.husky"
 hg() { git -C "$H" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
@@ -212,8 +223,13 @@ sigrow "HUP to the script alone under a caller that ignores INT, QUIT and TERM -
 #            sent as soon as the run-mode runner exists.
 # A stop must start no probe at all; a signal the caller ignores stops nothing (both sides run, 0).
 # Each probe writes its pid, so a dropped stop shows as probes started, not only as a late exit.
+# The "no probe started" assertion of the startup rows depends on the pad (BD_PAD_MB, 16 MB by
+# default): the held runner gets its handlers only after python starts, and stop() re-sends the
+# signal every 0.1 s, so the re-send must land while expand() still reads the padded file, before
+# the first probe starts. A small pad makes those rows flaky, not wrong.
+# The shim holds the run-mode runner of every side, or with BD_HOLD_SIDE only that side ($7).
 mkdir -p "$W/shim"
-printf '#!/usr/bin/env bash\nif [ "${3-}" = run ] && [ -n "${BD_HOLD-}" ]; then\n  : >"$BD_HOLD.held"; i=0\n  while [ ! -e "$BD_HOLD.go" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done\nfi\nexec "%s" "$@"\n' \
+printf '#!/usr/bin/env bash\nif [ "${3-}" = run ] && [ -n "${BD_HOLD-}" ] && { [ -z "${BD_HOLD_SIDE-}" ] || [ "${7-}" = "$BD_HOLD_SIDE" ]; }; then\n  : >"$BD_HOLD.held"; i=0\n  while [ ! -e "$BD_HOLD.go" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done\nfi\nexec "%s" "$@"\n' \
   "$(command -v python3)" >"$W/shim/python3"; chmod +x "$W/shim/python3"
 upfile() { # out-file probe-shell-body pad-MB
   python3 -I -c 'import json, sys
@@ -223,12 +239,15 @@ with open(sys.argv[1], "w") as fh:
 }
 upfile "$W/p-up-stop.json" 'echo $$ >>"$0"; exec sleep 300' "${BD_PAD_MB:-16}"
 upfile "$W/p-up-ign.json" 'echo $$ >>"$0"' "${BD_PAD_MB:-16}"
-startrow() { # name signal group|script startup|expand [signals the caller ignores]
-  local sp f="$W/p-up-stop.json" want=stop hold="" seen=0 rc n alive=0 i=0
+startrow() { # name signal group|script startup|expand [signals the caller ignores] [head]
+  # With "head" the base side runs quick probes to the end and only the head runner is held: the
+  # stop lands in the head side's startup, so exactly the base side's 3 probes have started.
+  local sp f="$W/p-up-stop.json" want=stop hold="" seen=0 rc n alive=0 i=0 hside="${6:-}"
   case " ${5:-} " in *" $2 "*) f="$W/p-up-ign.json"; want=ignored ;; esac
+  [ -z "$hside" ] || { f="$W/p-up-ign.json"; want=headstop; }
   : >"$W/pids-up"; rm -f "$W/hold.held" "$W/hold.go"
   [ "$4" = startup ] && hold="$W/hold"
-  (cd "$W/repo" && PATH="$W/shim:$PATH" BD_HOLD="$hold" exec perl -e '$SIG{$_}="DEFAULT" for qw(HUP INT QUIT TERM); $SIG{$_}="IGNORE" for split / /, shift; setpgrp(0,0); exec @ARGV' \
+  (cd "$W/repo" && PATH="$W/shim:$PATH" BD_HOLD="$hold" BD_HOLD_SIDE="$hside" exec perl -e '$SIG{$_}="DEFAULT" for qw(HUP INT QUIT TERM); $SIG{$_}="IGNORE" for split / /, shift; setpgrp(0,0); exec @ARGV' \
     "${5:-}" bash "$BD" "$BASE" "$FIX" "$f") >"$W/out" 2>"$W/err" </dev/null &
   sp=$!
   while [ $i -lt 1200 ] && [ $seen = 0 ]; do
@@ -246,6 +265,8 @@ startrow() { # name signal group|script startup|expand [signals the caller ignor
   while read -r i; do kill -0 "$i" 2>/dev/null && { alive=1; kill -KILL "$i" 2>/dev/null; }; done <"$W/pids-up"
   if [ $want = stop ]; then
     check "$1" eval '[ $seen = 1 ] && [ $rc = 2 ] && [ "$n" = 0 ] && [ $alive = 0 ] && clean'
+  elif [ $want = headstop ]; then
+    check "$1" eval '[ $seen = 1 ] && [ $rc = 2 ] && [ "$n" = 3 ] && [ $alive = 0 ] && ! has "probes;" && clean'
   else
     check "$1" eval '[ $seen = 1 ] && [ $rc = 0 ] && [ "$n" = 6 ] && has "same 3," && clean'
   fi
@@ -265,6 +286,7 @@ else
   startrow "INT to the process group while the runner starts, caller ignores INT -> stops nothing, both sides run, 0" INT group startup INT
   startrow "INT to the process group while the runner reads a padded probe file -> 2, no probe started" INT group expand
   startrow "QUIT to the script alone while the runner reads a padded probe file -> 2, no probe started" QUIT script expand
+  startrow "INT to the process group after the base side finished, while the head runner starts -> 2, no head probe started" INT group startup "" head
 fi
 # A probe sees the signal dispositions the caller gave the script, as when the runner ran in the
 # foreground: none ignored from a plain caller, HUP ignored under a nohup-like caller. Exit is a
