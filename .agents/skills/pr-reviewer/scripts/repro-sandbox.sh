@@ -65,11 +65,13 @@
 #     confinement cannot be shown without risking every process of the user.
 #   - The scan repeats (list the pids in-process, check each, and send each match to the reaper the
 #     moment it matches, so a fast fork walker has no time to fork; PR 97 W2) with no pause between
-#     rounds until two rounds in a row find nothing, at most 15 s. The script kills directly only
-#     when the reaper is gone (the repro may kill or stop it, since it shares the instance), only
-#     while box is still the directory the script made (lstat: same device and inode, not a
-#     symlink), and only after asking again, right before the signal, that the pid is the run's.
-#     When box was replaced or removed, the script sends no signal itself.
+#     rounds until two rounds in a row find nothing, at most 15 s per scan (plus one 2 s wait for
+#     the reaper's ack). There are two scans. Only the first is kernel-confined, and only while its
+#     reaper lives. Scan 2 (run after the reaper's pipe closes) and a scan 1 whose reaper is gone
+#     kill directly, behind ours() and box_ok(): only while box is still the directory the script
+#     made (lstat: same device and inode, not a symlink), and only after asking again, right
+#     before the signal, that the pid is the run's. The repro may kill or stop the reaper, since
+#     it shares the instance. When box was replaced or removed, the script sends no signal itself.
 #   Any process found, one left at the bound, a box replaced or removed, or a scan that could not run
 #   makes the result `skipped`. Remaining limit: a repro that kills or stops the reaper and also
 #   replaces box leaves its survivors running (named on stderr, result skipped).

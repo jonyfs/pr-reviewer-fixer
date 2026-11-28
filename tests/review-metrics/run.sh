@@ -403,7 +403,7 @@ pr(33, [verdict("rev-bot", SHA[1], "BLOCKED", 1, [("C1", "CRITICAL", "open", "le
 # at pass 1 under block_at=critical, still open at pass 2 under block_at=warning: it does not block.
 pr(34, [verdict("rev-bot", SHA[1], "BLOCKED", 1, [("W1", "WARNING", "open", "lens-ba-raise")], w=1, block_at="warning"),
         verdict("rev-bot", SHA[2], "BLOCKED", 2, [("W1", "WARNING", "open", None), ("W2", "WARNING", "open", "lens-ba-late")], w=2),
-        verdict("rev-bot", SHA[3], "PASSED", 3, [("W1", "WARNING", "open", None), ("W2", "WARNING", "open", None)], w=2, block_at="warning")])
+        verdict("rev-bot", SHA[3], "PASSED", 3, [("W1", "WARNING", "open", None), ("W2", "WARNING", "open", None)])])
 json.dump([{"number": 21}, {"number": 23}], open(os.path.join(d, "list.json"), "w"))
 PY
 S="$W/score.json"
