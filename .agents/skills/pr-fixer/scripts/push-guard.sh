@@ -388,15 +388,21 @@ if [ -n "$BASE_OID" ] && git cat-file -e "$BASE_OID^{commit}" 2>/dev/null; then 
 # it is 40 lower-case hex digits. owner and name go with -f, as strings: -F would turn a number-like
 # owner into an integer, read a value starting with @ as a file, and fill in {owner}. When the tip
 # cannot be used, only baseRefOid is excluded, which refuses more, not less, and a line says why.
+# The url's number and this pull request's are compared as digit strings with leading zeros stripped:
+# a JavaScript Number loses precision above 2^53 and would make two numbers equal.
 LIVE_BASE="" LIVE_WHY=""
 PR_LOC="$(node -e '
   const m = /^https:\/\/([A-Za-z0-9.-]+)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/pull\/([0-9]+)$/.exec(process.argv[1]);
-  if (m && Number(m[4]) === Number(process.argv[2])) process.stdout.write(m[1] + " " + m[2] + " " + m[3] + " " + m[4]);
+  const d = (s) => (/^[0-9]+$/.test(s) ? s.replace(/^0+/, "") : null);
+  if (m && d(m[4]) !== null && d(m[4]) === d(process.argv[2])) process.stdout.write(m[1] + " " + m[2] + " " + m[3] + " " + m[4]);
 ' -- "$(field url)" "$PR" 2>/dev/null)"
 if [ -z "$BASE_REF" ]; then LIVE_WHY="the pull request gave no base branch name"
 elif [ -z "$PR_LOC" ]; then LIVE_WHY="the pull request's url does not name its repository"
 else
   read -r PG_HOST PG_OWNER PG_NAME PG_NUM <<<"$PR_LOC"
+  # The pull request's base branch name is trusted as much as baseRefOid: a retarget moves both, as before.
+  # Not in the threat model: a gh that forges the payload's url, a GH_ENTERPRISE_TOKEN going to a host
+  # other than github.com, or NODE_OPTIONS in the environment; the guard runs in the person's own session.
   GQL="$(gh api graphql --hostname "$PG_HOST" -f owner="$PG_OWNER" -f name="$PG_NAME" -F number="$PG_NUM" \
     -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){baseRefName baseRef{target{oid}}}}}' 2>/dev/null)" || GQL=""
   LIVE_BASE="$(printf '%s' "$GQL" | node -e '
