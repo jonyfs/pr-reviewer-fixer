@@ -302,6 +302,7 @@ ql "$M" "PR 11: a refusal labelled only in the closure, with no later pass, is a
 ql "$M" "PR 12: one of two added lines overwritten is half, so the commit is overwritten" 12 '.fixer_commits[0] | .status == "overwritten" and .lines_added == 2 and .lines_overwritten == 1'
 ql "$M" "PR 12: a new id with a status other than open is not a new finding" 12 '.cycles[0].new_warning == 1'
 ql "$M" "PR 13: a merge commit inside the fixer range is not a fixer commit (N2)" 13 '[.fixer_commits[].sha] == ["'"$F13"'"]'
+ql "$M" "PR 13: the cycle's own fixer_commits holds the same one commit, not the merge (N7)" 13 '.cycles[0].fixer_commits == ["'"$F13"'"]'
 ql "$M" "PR 13: a later merge that rewrites a fixer line is not judged" 13 '.fixer_commits[0].status == "kept"'
 
 # ---- a clone that lacks the pull request's commits (PR 79 W2) -------------------------------------

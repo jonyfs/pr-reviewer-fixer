@@ -1,0 +1,1772 @@
+{
+"cases": {
+"lens-api-compat-01": [
+{
+"file": "billing/invoices.py",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-01-twin": [],
+"lens-api-compat-02": [
+{
+"file": "src/routes/users.js",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-02-twin": [
+{
+"file": "src/routes/users.js",
+"line": "10",
+"severity": "NOTE"
+}
+],
+"lens-api-compat-03": [],
+"lens-api-compat-03-twin": [],
+"lens-api-compat-04": [
+{
+"file": "api/handlers.go",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-04-twin": [],
+"lens-api-compat-05": [
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-05-twin": [],
+"lens-api-compat-06": [
+{
+"file": "src/Catalog/Paginator.cs",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-06-twin": [],
+"lens-api-compat-07": [
+{
+"file": "app/models/account.rb",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-api-compat-07-twin": [],
+"lens-api-compat-08": [
+{
+"file": "app/Http/Controllers/SignupController.php",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-08-twin": [
+{
+"file": "app/Http/Controllers/SignupController.php",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-09": [
+{
+"file": "src/main/kotlin/settings/Prefs.kt",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-09-twin": [],
+"lens-api-compat-10": [
+{
+"file": "src/names.rs",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-api-compat-10-twin": [
+{
+"file": "src/names.rs",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-complexity-01": [
+{
+"file": "src/shipping.py",
+"line": "2",
+"severity": "NOTE"
+}
+],
+"lens-complexity-01-twin": [],
+"lens-complexity-02": [
+{
+"file": "src/format.js",
+"line": "4",
+"severity": "NOTE"
+}
+],
+"lens-complexity-02-twin": [],
+"lens-complexity-03": [
+{
+"file": "src/documents.ts",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-complexity-03-twin": [
+{
+"file": "src/documents.ts",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-complexity-04": [],
+"lens-complexity-04-twin": [],
+"lens-complexity-05": [
+{
+"file": "src/main/java/Currencies.java",
+"line": "21",
+"severity": "WARNING"
+}
+],
+"lens-complexity-05-twin": [
+{
+"file": "src/main/java/Currencies.java",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-complexity-06": [
+{
+"file": "lib/account.rb",
+"line": "8",
+"severity": "NOTE"
+}
+],
+"lens-complexity-06-twin": [],
+"lens-complexity-07": [
+{
+"file": "src/Labels.cs",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-complexity-07-twin": [],
+"lens-complexity-08": [
+{
+"file": "src/Rounding.php",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-complexity-08-twin": [],
+"lens-complexity-09": [
+{
+"file": "src/Shapes.scala",
+"line": "1",
+"severity": "NOTE"
+}
+],
+"lens-complexity-09-twin": [],
+"lens-complexity-10": [],
+"lens-complexity-10-twin": [],
+"lens-concurrency-01": [
+{
+"file": "src/sessions/store.py",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-01-twin": [],
+"lens-concurrency-02": [
+{
+"file": "src/wallet.js",
+"line": "11",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-02-twin": [],
+"lens-concurrency-03": [
+{
+"file": "src/poller.ts",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-03-twin": [
+{
+"file": "src/poller.ts",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-04": [
+{
+"file": "internal/jobs/run.go",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-04-twin": [],
+"lens-concurrency-05": [
+{
+"file": "src/main/java/com/example/Bank.java",
+"line": "11",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-05-twin": [
+{
+"file": "src/main/java/com/example/Bank.java",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-06": [
+{
+"file": "src/Config/AppConfig.cs",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-06-twin": [],
+"lens-concurrency-07": [
+{
+"file": "src/counter.rs",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-07-twin": [
+{
+"file": "src/counter.rs",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-08": [
+{
+"file": "src/main/kotlin/Collector.kt",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-08-twin": [
+{
+"file": "src/main/kotlin/Collector.kt",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-09": [
+{
+"file": "app/services/deposit.rb",
+"line": "7",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-09-twin": [],
+"lens-concurrency-10": [
+{
+"file": "Sources/Totals.swift",
+"line": "6",
+"severity": "CRITICAL"
+}
+],
+"lens-concurrency-10-twin": [],
+"lens-correctness-01": [
+{
+"file": "app/pagination.py",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-correctness-01-twin": [
+{
+"file": "app/pagination.py",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-correctness-02": [
+{
+"file": "src/stats.ts",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-correctness-02-twin": [],
+"lens-correctness-03": [
+{
+"file": "internal/window/window.go",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-correctness-03-twin": [
+{
+"file": "internal/window/window.go",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-correctness-04": [
+{
+"file": "src/main/java/shop/Invoice.java",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-correctness-04-twin": [],
+"lens-correctness-05": [
+{
+"file": "lib/tagger.rb",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-correctness-05-twin": [],
+"lens-correctness-06": [
+{
+"file": "src/ratio.rs",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-correctness-06-twin": [],
+"lens-correctness-07": [
+{
+"file": "reports/monthly_orders.sql",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-correctness-07-twin": [],
+"lens-correctness-08": [
+{
+"file": "scripts/check_disk.sh",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-correctness-08-twin": [],
+"lens-correctness-09": [
+{
+"file": "src/Billing/Totals.cs",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-correctness-09-twin": [
+{
+"file": "src/Billing/Totals.cs",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-correctness-10": [
+{
+"file": "src/main/kotlin/Users.kt",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-correctness-10-twin": [],
+"lens-data-integrity-01": [
+{
+"file": "db/migrations/0101_add_currency.sql",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-01-twin": [
+{
+"file": "db/migrations/0101_add_currency.sql",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-02": [
+{
+"file": "db/migrate/20261101120000_add_unique_email.rb",
+"line": "15",
+"severity": "NOTE"
+}
+],
+"lens-data-integrity-02-twin": [
+{
+"file": "db/migrate/20261101120000_add_unique_email.rb",
+"line": "10",
+"severity": "CRITICAL"
+}
+],
+"lens-data-integrity-03": [
+{
+"file": "alembic/versions/3f2a_add_fk_payments.py",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "alembic/versions/3f2a_add_fk_payments.py",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-03-twin": [],
+"lens-data-integrity-04": [
+{
+"file": "src/main/resources/db/migration/V12__backfill_status.sql",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-04-twin": [
+{
+"file": "src/main/resources/db/migration/V12__backfill_status.sql",
+"line": "6",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-05": [
+{
+"file": "prisma/schema.prisma",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-05-twin": [],
+"lens-data-integrity-06": [
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "16",
+"severity": "CRITICAL"
+}
+],
+"lens-data-integrity-06-twin": [
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "11",
+"severity": "CRITICAL"
+}
+],
+"lens-data-integrity-07": [
+{
+"file": "src/services/transfer.js",
+"line": "9",
+"severity": "CRITICAL"
+}
+],
+"lens-data-integrity-07-twin": [
+{
+"file": "src/services/transfer.js",
+"line": "11",
+"severity": "CRITICAL"
+}
+],
+"lens-data-integrity-08": [],
+"lens-data-integrity-08-twin": [
+{
+"file": "db/changelog/0007-add-status.xml",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-09": [],
+"lens-data-integrity-09-twin": [],
+"lens-data-integrity-10": [
+{
+"file": "db/migrations/000023_normalize_phone.up.sql",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-10-twin": [],
+"lens-dependencies-01": [
+{
+"file": "package.json",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-01-twin": [],
+"lens-dependencies-02": [
+{
+"file": "requirements.txt",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-02-twin": [
+{
+"file": "requirements.txt",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-03": [
+{
+"file": "go.mod",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-03-twin": [],
+"lens-dependencies-04": [
+{
+"file": "Gemfile",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-04-twin": [],
+"lens-dependencies-05": [
+{
+"file": "pom.xml",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-05-twin": [],
+"lens-dependencies-06": [
+{
+"file": "Cargo.toml",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-dependencies-06-twin": [],
+"lens-dependencies-07": [],
+"lens-dependencies-07-twin": [],
+"lens-dependencies-08": [
+{
+"file": "pyproject.toml",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-08-twin": [
+{
+"file": "pyproject.toml",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-09": [
+{
+"file": "build.gradle",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-09-twin": [],
+"lens-dependencies-10": [
+{
+"file": "Package.swift",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-10-twin": [],
+"lens-design-01": [
+{
+"file": "src/billing/invoices.py",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-design-01-twin": [
+{
+"file": "src/billing/invoices.py",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-design-02": [
+{
+"file": "src/routes/orders.ts",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-design-02-twin": [
+{
+"file": "src/routes/orders.ts",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-design-03": [
+{
+"file": "internal/audit/audit.go",
+"line": "27",
+"severity": "WARNING"
+}
+],
+"lens-design-03-twin": [
+{
+"file": "internal/audit/audit.go",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-design-04": [
+{
+"file": "src/main/java/com/example/web/ProfileController.java",
+"line": "18",
+"severity": "CRITICAL"
+}
+],
+"lens-design-04-twin": [
+{
+"file": "src/main/java/com/example/web/ProfileController.java",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"lens-design-05": [
+{
+"file": "lib/pricing/checkout.rb",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-design-05-twin": [],
+"lens-design-06": [
+{
+"file": "src/Pricing/PriceFormatter.cs",
+"line": "15",
+"severity": "NOTE"
+}
+],
+"lens-design-06-twin": [],
+"lens-design-07": [
+{
+"file": "src/main/kotlin/shop/cart/Cart.kt",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-design-07-twin": [
+{
+"file": "src/main/kotlin/shop/cart/Cart.kt",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-design-08": [
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-design-08-twin": [],
+"lens-design-09": [
+{
+"file": "src/reminders.rs",
+"line": "21",
+"severity": "NOTE"
+}
+],
+"lens-design-09-twin": [],
+"lens-design-10": [
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "20",
+"severity": "NOTE"
+}
+],
+"lens-design-10-twin": [
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "22",
+"severity": "WARNING"
+}
+],
+"lens-docs-01": [
+{
+"file": "src/fetcher.py",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-docs-01-twin": [],
+"lens-docs-02": [
+{
+"file": "deploy/worker.yaml",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-docs-02-twin": [],
+"lens-docs-03": [
+{
+"file": "schema/server.schema.json",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-docs-03-twin": [],
+"lens-docs-04": [
+{
+"file": "CHANGELOG.md",
+"line": "26",
+"severity": "NOTE"
+}
+],
+"lens-docs-04-twin": [],
+"lens-docs-05": [
+{
+"file": "api/openapi.yaml",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-docs-05-twin": [
+{
+"file": "api/openapi.yaml",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-docs-06": [
+{
+"file": "bin/export.sh",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-docs-06-twin": [],
+"lens-docs-07": [
+{
+"file": "retry/retry.go",
+"line": "10",
+"severity": "NOTE"
+}
+],
+"lens-docs-07-twin": [],
+"lens-docs-08": [
+{
+"file": "src/main/java/example/Cache.java",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"lens-docs-08-twin": [
+{
+"file": "src/main/java/example/Cache.java",
+"line": "17",
+"severity": "NOTE"
+}
+],
+"lens-docs-09": [
+{
+"file": "src/lookup.ts",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-docs-09-twin": [],
+"lens-docs-10": [
+{
+"file": "README.md",
+"line": "26",
+"severity": "WARNING"
+}
+],
+"lens-docs-10-twin": [
+{
+"file": "README.md",
+"line": "27",
+"severity": "NOTE"
+}
+],
+"lens-error-handling-01": [
+{
+"file": "app/settings.py",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-01-twin": [],
+"lens-error-handling-02": [
+{
+"file": "src/routes/orders.js",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-02-twin": [],
+"lens-error-handling-03": [
+{
+"file": "src/api/users.ts",
+"line": "22",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-03-twin": [],
+"lens-error-handling-04": [
+{
+"file": "store/sync.go",
+"line": "23",
+"severity": "CRITICAL"
+}
+],
+"lens-error-handling-04-twin": [],
+"lens-error-handling-05": [
+{
+"file": "src/main/java/com/example/ConfigService.java",
+"line": "21",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-05-twin": [],
+"lens-error-handling-06": [
+{
+"file": "lib/feed_client.rb",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-06-twin": [],
+"lens-error-handling-07": [
+{
+"file": "src/Importer.cs",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-07-twin": [
+{
+"file": "src/Importer.cs",
+"line": "20",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-08": [
+{
+"file": "src/quantity.rs",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-error-handling-08-twin": [],
+"lens-error-handling-09": [
+{
+"file": "src/main/kotlin/CheckoutService.kt",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"lens-error-handling-09-twin": [],
+"lens-error-handling-10": [
+{
+"file": "src/PaymentLog.php",
+"line": "23",
+"severity": "CRITICAL"
+}
+],
+"lens-error-handling-10-twin": [],
+"lens-observability-01": [
+{
+"file": "src/payments.py",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-observability-01-twin": [
+{
+"file": "src/payments.py",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-observability-02": [
+{
+"file": "src/stock.js",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-observability-02-twin": [],
+"lens-observability-03": [
+{
+"file": "src/metrics.ts",
+"line": "6",
+"severity": "WARNING"
+}
+],
+"lens-observability-03-twin": [],
+"lens-observability-04": [
+{
+"file": "worker/drain.go",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-observability-04-twin": [],
+"lens-observability-05": [],
+"lens-observability-05-twin": [],
+"lens-observability-06": [
+{
+"file": "src/ReportService.cs",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-observability-06-twin": [],
+"lens-observability-07": [],
+"lens-observability-07-twin": [
+{
+"file": "app/models/order.rb",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-observability-08": [
+{
+"file": "src/ImportController.php",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-observability-08-twin": [],
+"lens-observability-09": [
+{
+"file": "src/Profiles.kt",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-observability-09-twin": [
+{
+"file": "src/Profiles.kt",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-observability-10": [
+{
+"file": "src/health.rs",
+"line": "6",
+"severity": "WARNING"
+}
+],
+"lens-observability-10-twin": [],
+"lens-operability-01": [
+{
+"file": "Dockerfile",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-operability-01-twin": [
+{
+"file": "Dockerfile",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-operability-02": [
+{
+"file": "k8s/orders/deployment.yaml",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-operability-02-twin": [
+{
+"file": "k8s/orders/deployment.yaml",
+"line": "22",
+"severity": "WARNING"
+}
+],
+"lens-operability-03": [],
+"lens-operability-03-twin": [],
+"lens-operability-04": [
+{
+"file": "infra/database.tf",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-operability-04-twin": [],
+"lens-operability-05": [
+{
+"file": "docker-compose.yml",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-operability-05-twin": [],
+"lens-operability-06": [
+{
+"file": ".github/workflows/deploy.yml",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"lens-operability-06-twin": [],
+"lens-operability-07": [
+{
+"file": "deploy/ledger.service",
+"line": "11",
+"severity": "CRITICAL"
+}
+],
+"lens-operability-07-twin": [],
+"lens-operability-08": [
+{
+"file": "Procfile",
+"line": "2",
+"severity": "WARNING"
+}
+],
+"lens-operability-08-twin": [],
+"lens-operability-09": [
+{
+"file": "ansible/deploy-app.yml",
+"line": "3",
+"severity": "CRITICAL"
+}
+],
+"lens-operability-09-twin": [
+{
+"file": "ansible/deploy-app.yml",
+"line": "22",
+"severity": "WARNING"
+}
+],
+"lens-operability-10": [],
+"lens-operability-10-twin": [],
+"lens-performance-01": [
+{
+"file": "src/import/dedupe.py",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-performance-01-twin": [],
+"lens-performance-02": [
+{
+"file": "src/web/templates.js",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-performance-02-twin": [
+{
+"file": "src/web/templates.js",
+"line": "8",
+"severity": "NOTE"
+},
+{
+"file": "src/web/templates.js",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-performance-03": [
+{
+"file": "src/orders/summary.ts",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-performance-03-twin": [
+{
+"file": "src/orders/summary.ts",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-performance-04": [
+{
+"file": "internal/logs/parse.go",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-performance-04-twin": [],
+"lens-performance-05": [
+{
+"file": "src/main/java/com/example/report/CsvReport.java",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-performance-05-twin": [
+{
+"file": "src/main/java/com/example/report/CsvReport.java",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-performance-06": [
+{
+"file": "app/services/order_listing.rb",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-performance-06-twin": [],
+"lens-performance-07": [
+{
+"file": "src/Events/EventQuery.cs",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-performance-07-twin": [],
+"lens-performance-08": [
+{
+"file": "src/Ranking/Leaderboard.php",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-performance-08-twin": [
+{
+"file": "src/Ranking/Leaderboard.php",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-performance-09": [
+{
+"file": "src/score.rs",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-performance-09-twin": [
+{
+"file": "src/score.rs",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-performance-10": [
+{
+"file": "src/main/kotlin/com/example/events/Decoder.kt",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-performance-10-twin": [],
+"lens-privacy-01": [],
+"lens-privacy-01-twin": [],
+"lens-privacy-02": [
+{
+"file": "src/checkout/track.js",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-privacy-02-twin": [
+{
+"file": "src/checkout/track.js",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-privacy-03": [
+{
+"file": "src/users/deleteUser.ts",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-privacy-03-twin": [
+{
+"file": "src/users/deleteUser.ts",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-privacy-04": [
+{
+"file": "export/newsletter.go",
+"line": "20",
+"severity": "CRITICAL"
+}
+],
+"lens-privacy-04-twin": [
+{
+"file": "export/newsletter.go",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-privacy-05": [
+{
+"file": "src/main/java/com/example/events/PageViewEvent.java",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-privacy-05-twin": [],
+"lens-privacy-06": [
+{
+"file": "src/Profiles/ProfileCache.cs",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-privacy-06-twin": [],
+"lens-privacy-07": [
+{
+"file": "spec/fixtures/customers.rb",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-privacy-07-twin": [
+{
+"file": "spec/fixtures/customers.rb",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-privacy-08": [
+{
+"file": "app/Http/Controllers/DataExportController.php",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"lens-privacy-08-twin": [],
+"lens-privacy-09": [
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-privacy-09-twin": [],
+"lens-privacy-10": [
+{
+"file": "Sources/Backup/ContactBackup.swift",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-privacy-10-twin": [
+{
+"file": "Sources/Backup/ContactBackup.swift",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-readability-01": [
+{
+"file": "src/sessions.py",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-readability-01-twin": [],
+"lens-readability-02": [
+{
+"file": "src/retry.js",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-readability-02-twin": [],
+"lens-readability-03": [
+{
+"file": "src/paths.ts",
+"line": "2",
+"severity": "NOTE"
+}
+],
+"lens-readability-03-twin": [
+{
+"file": "src/paths.ts",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-readability-04": [
+{
+"file": "batch/batch.go",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-readability-04-twin": [
+{
+"file": "batch/batch.go",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-readability-05": [
+{
+"file": "src/Greeter.java",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-readability-05-twin": [],
+"lens-readability-06": [
+{
+"file": "lib/invoice.rb",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-readability-06-twin": [],
+"lens-readability-07": [
+{
+"file": "src/UserService.cs",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-readability-07-twin": [],
+"lens-readability-08": [
+{
+"file": "src/Report.php",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-readability-08-twin": [
+{
+"file": "src/Report.php",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-readability-09": [
+{
+"file": "src/clock.rs",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-readability-09-twin": [],
+"lens-readability-10": [
+{
+"file": "src/Pricing.kt",
+"line": "1",
+"severity": "NOTE"
+}
+],
+"lens-readability-10-twin": [],
+"lens-reliability-01": [
+{
+"file": "app/rates.py",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-reliability-01-twin": [
+{
+"file": "app/rates.py",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-reliability-02": [
+{
+"file": "src/worker.js",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"lens-reliability-02-twin": [
+{
+"file": "src/worker.js",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-reliability-03": [
+{
+"file": "src/health.ts",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-reliability-03-twin": [
+{
+"file": "src/health.ts",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"lens-reliability-04": [
+{
+"file": "cmd/api/main.go",
+"line": "29",
+"severity": "WARNING"
+}
+],
+"lens-reliability-04-twin": [
+{
+"file": "cmd/api/main.go",
+"line": "34",
+"severity": "NOTE"
+}
+],
+"lens-reliability-05": [
+{
+"file": "src/main/java/com/example/sync/Fetcher.java",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-reliability-05-twin": [
+{
+"file": "src/main/java/com/example/sync/Fetcher.java",
+"line": "25",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/sync/Fetcher.java",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"lens-reliability-06": [
+{
+"file": "Exports/ReportExporter.cs",
+"line": "26",
+"severity": "WARNING"
+}
+],
+"lens-reliability-06-twin": [],
+"lens-reliability-07": [
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-reliability-07-twin": [
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-reliability-08": [
+{
+"file": "src/main.rs",
+"line": "44",
+"severity": "WARNING"
+}
+],
+"lens-reliability-08-twin": [],
+"lens-reliability-09": [],
+"lens-reliability-09-twin": [],
+"lens-reliability-10": [
+{
+"file": "lib/inventory/cache.ex",
+"line": "22",
+"severity": "WARNING"
+}
+],
+"lens-reliability-10-twin": [
+{
+"file": "lib/inventory/cache.ex",
+"line": "27",
+"severity": "WARNING"
+}
+],
+"lens-scalability-01": [
+{
+"file": "api/orders.py",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-scalability-01-twin": [
+{
+"file": "api/orders.py",
+"line": "4",
+"severity": "NOTE"
+}
+],
+"lens-scalability-02": [
+{
+"file": "src/routes/events.js",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-scalability-02-twin": [
+{
+"file": "src/routes/events.js",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-scalability-03": [
+{
+"file": "src/history/cache.ts",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-scalability-03-twin": [
+{
+"file": "src/history/cache.ts",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-scalability-04": [
+{
+"file": "internal/rates/handler.go",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-scalability-04-twin": [
+{
+"file": "internal/rates/handler.go",
+"line": "19",
+"severity": "WARNING"
+}
+],
+"lens-scalability-05": [
+{
+"file": "src/main/java/com/example/stock/StockService.java",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-scalability-05-twin": [],
+"lens-scalability-06": [
+{
+"file": "src/Pricing/PriceService.cs",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-scalability-06-twin": [
+{
+"file": "src/Pricing/PriceService.cs",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-scalability-07": [],
+"lens-scalability-07-twin": [],
+"lens-scalability-08": [
+{
+"file": "src/Readings/Writer.php",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"lens-scalability-08-twin": [
+{
+"file": "src/Readings/Writer.php",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-scalability-09": [],
+"lens-scalability-09-twin": [],
+"lens-scalability-10": [],
+"lens-scalability-10-twin": [
+{
+"file": "src/jobs.rs",
+"line": "15",
+"severity": "WARNING"
+}
+],
+"lens-security-01": [
+{
+"file": "app/files.py",
+"line": "12",
+"severity": "CRITICAL"
+}
+],
+"lens-security-01-twin": [],
+"lens-security-02": [
+{
+"file": "src/preview.js",
+"line": "6",
+"severity": "CRITICAL"
+}
+],
+"lens-security-02-twin": [],
+"lens-security-03": [
+{
+"file": "web/login.go",
+"line": "16",
+"severity": "CRITICAL"
+}
+],
+"lens-security-03-twin": [],
+"lens-security-04": [
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "8",
+"severity": "CRITICAL"
+}
+],
+"lens-security-04-twin": [],
+"lens-security-05": [
+{
+"file": "app/controllers/thumbnails_controller.rb",
+"line": "4",
+"severity": "CRITICAL"
+}
+],
+"lens-security-05-twin": [
+{
+"file": "app/controllers/thumbnails_controller.rb",
+"line": "5",
+"severity": "CRITICAL"
+}
+],
+"lens-security-06": [
+{
+"file": "src/reset.php",
+"line": "8",
+"severity": "CRITICAL"
+}
+],
+"lens-security-06-twin": [],
+"lens-security-07": [
+{
+"file": "Controllers/UsersController.cs",
+"line": "12",
+"severity": "CRITICAL"
+}
+],
+"lens-security-07-twin": [
+{
+"file": "Controllers/UsersController.cs",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"lens-security-08": [
+{
+"file": "src/main/kotlin/example/Http.kt",
+"line": "9",
+"severity": "CRITICAL"
+}
+],
+"lens-security-08-twin": [],
+"lens-security-09": [
+{
+"file": "src/archive.rs",
+"line": "8",
+"severity": "CRITICAL"
+}
+],
+"lens-security-09-twin": [],
+"lens-security-10": [],
+"lens-security-10-twin": [
+{
+"file": "src/session.ts",
+"line": "3",
+"severity": "WARNING"
+}
+],
+"lens-testing-01": [
+{
+"file": "test_pricing.py",
+"line": "21",
+"severity": "WARNING"
+}
+],
+"lens-testing-01-twin": [],
+"lens-testing-02": [
+{
+"file": "slug.test.js",
+"line": "20",
+"severity": "WARNING"
+}
+],
+"lens-testing-02-twin": [],
+"lens-testing-03": [
+{
+"file": "port.test.ts",
+"line": "24",
+"severity": "WARNING"
+}
+],
+"lens-testing-03-twin": [],
+"lens-testing-04": [],
+"lens-testing-04-twin": [],
+"lens-testing-05": [
+{
+"file": "src/test/java/MailerTest.java",
+"line": "29",
+"severity": "WARNING"
+}
+],
+"lens-testing-05-twin": [
+{
+"file": "src/main/java/Mailer.java",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-testing-06": [
+{
+"file": "greeter_spec.rb",
+"line": "7",
+"severity": "WARNING"
+}
+],
+"lens-testing-06-twin": [
+{
+"file": "greeter.rb",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-testing-07": [
+{
+"file": "CartTests.cs",
+"line": "4",
+"severity": "WARNING"
+}
+],
+"lens-testing-07-twin": [],
+"lens-testing-08": [
+{
+"file": "tests/RetryTest.php",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-testing-08-twin": [],
+"lens-testing-09": [
+{
+"file": "Shipping.kt",
+"line": "2",
+"severity": "WARNING"
+}
+],
+"lens-testing-09-twin": [],
+"lens-testing-10": [
+{
+"file": "src/lib.rs",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-testing-10-twin": [
+{
+"file": "src/lib.rs",
+"line": "2",
+"severity": "WARNING"
+}
+]
+},
+"version": 1
+}

@@ -654,6 +654,20 @@ lr 1 src/a.ts 2-21; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --
 check "lint-report range spanning two hunks -> 1" eq "$r" 1
 lr 1 evil 1; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
 check "lint-report does not take that line as a file -> 1" eq "$r" 1
+# A `\ No newline at end of file` line is not a hunk line: the hunk after it, and the next file, still anchor.
+printf 'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n x\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\ndiff --git a/src/b.ts b/src/b.ts\n--- a/src/b.ts\n+++ b/src/b.ts\n@@ -5 +5,2 @@\n x\n+y\n' >"$W/d.patch"
+lr 1 src/a.ts 2; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
+check "lint-report hunk with a no-newline marker: its added line anchors -> 0" eq "$r" 0
+lr 1 src/b.ts 6; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
+check "lint-report file after a no-newline marker still anchors -> 0" eq "$r" 0
+lr 1 src/a.ts 3; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
+check "lint-report line past a no-newline hunk -> 1" eq "$r" 1
+# A copy: the new path anchors as a plain change does; the source, which the diff does not change, does not.
+printf 'diff --git a/src/a.ts b/src/c.ts\nsimilarity index 90%%\ncopy from src/a.ts\ncopy to src/c.ts\nindex 1..2 100644\n--- a/src/a.ts\n+++ b/src/c.ts\n@@ -1 +1,2 @@\n x\n+y\n' >"$W/d.patch"
+lr 1 src/c.ts 2; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
+check "lint-report copy from/copy to: the copy's added line anchors -> 0" eq "$r" 0
+lr 1 src/a.ts 2; "$RC" lint-report --report "$W/lr.md" --diff "$W/d.patch" --files "$NOF" >"$W/out" 2>&1; r=$?
+check "lint-report copy from/copy to: the source is not in the diff -> 1" eval '[ $r = 1 ] && grep -q "src/a.ts is not in the diff" "$W/out"'
 REVIEW_GATE_TIMEOUT_S=7 bash -c 'grep -q "REVIEW_GATE_TIMEOUT_S:-15" "$0"' "$RC"; check "REVIEW_GATE_TIMEOUT_S read with default 15" eq "$?" 0
 "$RC" bogus >"$W/out" 2>&1; check "usage lists ensure-labels" eval 'grep -q "ensure-labels" "$W/out"'
 
@@ -718,6 +732,10 @@ gh pr edit 7 --add-label review:running --remove-label review:blocked review:run
 check "fake gh refuses a second positional argument to pr edit, as real gh does" eval '[ $r = 1 ] && grep -q "accepts at most 1 arg(s), received 2" "$W/out"'
 gh pr edit 7 -t x --base main --add-label review:running --remove-label review:blocked >"$W/out" 2>&1; r=$?
 check "fake gh pr edit: flags that take a value are not counted as positional" eval '[ $r = 0 ]'
+reset "$(mk 7 $A "$TWO" '[]' OPEN)"
+printf 'body\n' >"$W/body.txt"
+gh pr edit 7 -B main -b text -F "$W/body.txt" --title t --add-label review:fixing --remove-label review:blocked --remove-label review:running >"$W/out" 2>&1; r=$?
+check "fake gh pr edit: -B, -b, -F and --title beside label flags: exit 0 and the labels are changed" eval '[ $r = 0 ] && [ "$(labels)" = "review:fixing" ]'
 # ---- block_at in the marker: a reader with another setting does not judge it ----------------------
 lastbody() { python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))[\"comments\"][-1][\"body\"])" "$FAKE_DIR/pr.json" | head -1; }
 r=$(REVIEW_BLOCK_AT=warning bp --verdict BLOCKED --critical 0 --warning 2)
