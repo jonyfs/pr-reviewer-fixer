@@ -111,6 +111,10 @@ if [ "$MODE" = notice ]; then
   [ "${PR_SKILLS_NO_UPDATE_CHECK:-}" = "1" ] && exit 0
   [ "${CI:-}" = "true" ] && exit 0
   [ "${GITHUB_ACTIONS:-}" = "true" ] && exit 0
+  # A checkout of this repository is updated with git, and update.sh refuses it (the same two files mark it
+  # there), so the question the notice asks would have no answer: stay silent.
+  here="$(cd "$(dirname "$0")" && pwd -P)" && root="$(cd "$here/../../../.." 2>/dev/null && pwd -P)" || root=""
+  if [ -n "$root" ] && [ -f "$root/install.sh" ] && [ -f "$root/.github/scripts/release.sh" ]; then exit 0; fi
 fi
 
 URL="${PR_SKILLS_RELEASE_URL:-$UPSTREAM}"

@@ -7,9 +7,11 @@ set -u
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:?scripts dir}"
-S="$SRC/check-version.sh"
 # A directory per run so two runs can go at the same time (TEST_TAG names it).
 W="$T/state-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W"
+# The notice stays silent inside a checkout of the repository (PR 44 N19), so the script under test runs from a copy
+# of its skill folder outside the checkout.
+mkdir -p "$W/skill"; cp -R "$(dirname "$SRC")" "$W/skill/pr-reviewer"; S="$W/skill/pr-reviewer/scripts/check-version.sh"
 PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 

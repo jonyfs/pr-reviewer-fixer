@@ -475,6 +475,16 @@ out="$(note PR_SKILLS_NO_UPDATE_CHECK=1)"
 rm -rf "$W/cacheN"; out3="$(env -i PATH="$PATH" HOME="$W/home" PR_SKILLS_CACHE_DIR="$W/cacheN" PR_SKILLS_RELEASE_URL="file://$REL/release-$NEW.json" PR_SKILLS_NO_UPDATE_CHECK=1 bash "$I/pr-reviewer/scripts/check-version.sh" --latest)"
 check "--latest still answers when the opt-out variable is set" eval 'printf %s "$out3" | grep -q "^$NEW "'
 
+# 20. PR 44 N19: inside a checkout of the repository itself the notice stays silent, because update.sh refuses to
+# update such a tree ("update it with git"). The same two files mark it in both scripts.
+CK="$W/ckout"; rm -rf "$CK"; mkdir -p "$CK/.agents/skills" "$CK/.github/scripts"
+cp -R "$I/pr-reviewer" "$CK/.agents/skills/pr-reviewer"; : >"$CK/install.sh"; : >"$CK/.github/scripts/release.sh"
+ck() { env -i PATH="$PATH" HOME="$W/home" PR_SKILLS_CACHE_DIR="$W/cacheCK" PR_SKILLS_RELEASE_URL="file://$REL/release-$NEW.json" bash "$CK/.agents/skills/pr-reviewer/scripts/check-version.sh"; }
+rm -rf "$W/cacheCK"; out="$(ck)"
+check "notice: silent inside a checkout of the repository itself (PR 44 N19)" eval '[ -z "$out" ]'
+rm -f "$CK/.github/scripts/release.sh"; rm -rf "$W/cacheCK"; out="$(ck)"
+check "notice: the same tree without release.sh is not a checkout, so the notice shows (PR 44 N19)" eval 'printf %s "$out" | grep -q "update.sh --yes"'
+
 echo "TOTAL: $PASS passed, $FAIL failed"
 # The scratch holds copies of the skills. A green run removes it; a red run keeps it to look at.
 # The model-key scan of run-all.sh reads tracked files only, so a scratch folder left behind is not read.
