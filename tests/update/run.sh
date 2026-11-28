@@ -456,6 +456,9 @@ check "default path: the log holds the release API address and both download add
 check "default path: every call is held to https, redirects included" eval \
   '[ "$(grep -c -- "--proto =https --proto-redir =https" "$W/stub.log")" = "$(wc -l <"$W/stub.log" | tr -d " ")" ] && [ "$(wc -l <"$W/stub.log" | tr -d " ")" = 3 ]'
 
+check "default path: the archive download is bounded to 50 MiB and the checksum list to 1 MiB (PR 44 N3)" eval \
+  'grep -q -- "--max-filesize 52428800 -o .*pr-reviewer-fixer-$NEW.tar.gz" "$W/stub.log" && grep -q -- "--max-filesize 1048576 -o .*SHA256SUMS" "$W/stub.log"'
+
 # 13. check-version.sh: the notice names update.sh and the decline command; --decline silences it.
 I="$W/i"; mkinstall "$I"
 note() { env -i PATH="$PATH" HOME="$W/home" PR_SKILLS_CACHE_DIR="$W/cacheN" PR_SKILLS_RELEASE_URL="file://$REL/release-$NEW.json" "$@" bash "$I/pr-reviewer/scripts/check-version.sh"; }

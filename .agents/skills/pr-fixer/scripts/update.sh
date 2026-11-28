@@ -199,13 +199,15 @@ print("older" if a < b else "same" if a == b else "newer")' "$v" "$latest")"
   trap 'rm -rf "$tmp"' RETURN
   local curl_opts=(-fsL)
   case "$base" in https://*) curl_opts+=(--proto '=https' --proto-redir '=https') ;; esac
+  # A release archive is a few megabytes and the checksum list a few hundred bytes: the downloads are bounded
+  # (50 MiB and 1 MiB) so a source that answers with an endless body cannot fill the disk.
   # curl's stderr is dropped: its messages can carry the URL, and with it a token. The exit code
   # (see `man curl`) and the source label say what failed.
   local crc
-  curl "${curl_opts[@]}" --max-time 300 -o "$tmp/$archive" "$base/v$latest/$archive" 2>/dev/null \
+  curl "${curl_opts[@]}" --max-time 300 --max-filesize 52428800 -o "$tmp/$archive" "$base/v$latest/$archive" 2>/dev/null \
     || { crc=$?; die "could not download $archive from $base_label (curl exit $crc);" \
                      "nothing changed"; return 1; }
-  curl "${curl_opts[@]}" --max-time 60 -o "$tmp/SHA256SUMS" "$base/v$latest/SHA256SUMS" \
+  curl "${curl_opts[@]}" --max-time 60 --max-filesize 1048576 -o "$tmp/SHA256SUMS" "$base/v$latest/SHA256SUMS" \
     2>/dev/null \
     || { crc=$?; die "could not download SHA256SUMS from $base_label (curl exit $crc);" \
                      "nothing changed"; return 1; }
