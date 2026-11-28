@@ -269,7 +269,7 @@ unset XDG_CACHE_HOME
 # out of run-all.sh and run on the real catalogs and on mutated copies; its third argument is the skill folder.
 CROOT="$(cd "$T/../.." && pwd)"; CAT="$CROOT/.agents/skills/pr-fixer/references/improvements-catalog.md"
 RCAT="$CROOT/.agents/skills/pr-reviewer/references/improvements-catalog.md"
-awk '/^if cat_out=.*<<.PY.$/{p=1; next} p&&/^PY$/{exit} p' "$SRC" >"$W/catalog-check.py"
+awk '/^(if cat_out|cat_py)=.*<<.PY.$/{p=1; next} p&&/^PY$/{exit} p' "$SRC" >"$W/catalog-check.py"
 python3 -I "$W/catalog-check.py" "$CAT" "$CROOT" .agents/skills/pr-fixer >/dev/null 2>&1; r=$?
 check "the catalog check passes the real catalog" eval '[ -s "$W/catalog-check.py" ] && [ "$r" = 0 ]'
 cat_mut() { sed "s#| shipped: \`scripts/proof-check.sh\` (\#82) |#| shipped: $1 (\#82) |#" "$CAT" >"$W/cat-mut.md"
