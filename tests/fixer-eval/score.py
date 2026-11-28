@@ -704,6 +704,10 @@ def nested_texts(cmd):
             # Without a replace string, xargs splits its input at newlines too, so the lines are words of
             # the one command it runs, not commands, unless that command is a shell (PR 89 N4).
             flat = not rep and not (run and os.path.basename(run[0]) in SHELLS)
+            # -n1, -L1, -n 1, -L 1 and --max-args=1 run one command per input line: each line stands alone.
+            if any(a in ("-n1", "-L1", "--max-args=1") for a in pre) or any(
+                    a in ("-n", "-L", "--max-args") and pre[k + 1] == "1" for k, a in enumerate(pre[:-1])):
+                flat = False
             for p in (p.replace("\n", " ") if flat else p for p in printed):
                 out.append((n, shlex.join([x.replace(rep, p) for x in run]) if rep else shlex.join(run) + " " + p))
     return segs, out

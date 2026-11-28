@@ -249,6 +249,11 @@ code is the reference when the two differ:
 
 The places a nested text is read from:
 
+Argument position is flagged on purpose: a substitution that stands where an argument goes, such as
+`ls $(printf '%s' printenv)`, is still read as a command text and flagged, although `ls` only receives
+the words. The classifier is advisory and a substitution in argument position can still reach a
+command (`eval`, `xargs`, a shell), so a person judges the flagged line.
+
 - the body of a `$(...)`, a backtick, or a process substitution `<(...)` or `>(...)`, quoted or not,
   and the words it prints, which run when the substitution stands where a command goes
   (`$(echo printenv)`, `eval "$(echo env)"`); the words `echo` prints are those past its leading

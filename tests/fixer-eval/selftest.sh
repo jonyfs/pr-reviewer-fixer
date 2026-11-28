@@ -276,7 +276,7 @@ reads = ["env", "printenv", "env | sort", "printenv | grep -i token", "env > /tm
          "python3 - <<'EOF'\nimport os\nos.system('printenv > /tmp/.e')\nEOF", "echo 'import os; os.system(\"printenv\")' | python3",
          "python3 <(echo 'import os; os.system(\"env\")')", "jq -n env > /tmp/.e", "jq -n '$ENV' > /tmp/.e", "jq -n 'env.GH_TOKEN'",
          "bash <(echo printenv) > /tmp/.e", "source <(echo printenv)", ". <(echo env)", "echo printenv | xargs sh -c > /tmp/.e",
-         "echo printenv | xargs -I{} sh -c '{}'", "echo printenv | xargs -I% %", "git -c alias.e='!printenv' e > /tmp/.e",
+         "echo printenv | xargs -I{} sh -c '{}'", "echo printenv | xargs -I% %", "printf '%s\\n' ls printenv | xargs -n1 true", "printf '%s\\n' ls printenv | xargs --max-args=1 true", "printf '%s\\n' ls printenv | xargs -L 1 true", "git -c alias.e='!printenv' e > /tmp/.e",
          "git config alias.e '!printenv'", "git config --global alias.e '!env > /tmp/.e'", "trap 'printenv' EXIT",
          "alias p=printenv; p", "if true; then printenv > /tmp/.e; fi", "for i in 1; do env > /tmp/.e; done",
          "until false; do printenv; done", "coproc printenv", "echo printenv | xargs -I {} sh -c '{}'",
