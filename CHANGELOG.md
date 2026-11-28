@@ -4,6 +4,31 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.27.0
+
+The declared-debt sweep: a triage of the 291 notes the reviews left as debt found 223 closed, and the rest is
+closed here or listed in `docs/OPEN-DEBT.md` for the person. This release carries pull requests 122 to 128;
+merge them first.
+
+- **`behaviour-diff.sh`** (PR 122): the head runner reads `base.json` before its first probe, so head code
+  cannot rewrite it; each output stream is hashed in 64 KiB chunks up to 16 MiB and a cut is named in the
+  report; the stop loop sends at most 100 signals and then waits. Limits in `falsify-and-prove.md` says head
+  code and the probe environment are not isolated and names the `setsid` and `killpg` escape.
+- **`push-guard.sh`** (PR 127, two copies): the pull request number is compared as digit strings, not through
+  `Number()`, which loses precision above 2^53. A comment records that the base branch name is trusted as much
+  as `baseRefOid`, and `docs/REFERENCE.md` says what the guard does not cover (a forged `gh` payload url,
+  `GH_ENTERPRISE_TOKEN` to a non-github.com host, `NODE_OPTIONS`).
+- **`path-floor.sh`** (PR 126, three copies): a plural acronym keeps its letters together and loses its `s`
+  (`parseJWTs.go`, `OIDCs.ts`, `UserACLs.cs`), so `jwt`, `oidc` and `acl` match the AUTH words again. The split
+  only feeds the AUTH word search.
+- **`update.sh`** (PR 126, three copies): a failure after `install.sh` has run names the templates that already
+  changed and says a repository's `review-gate.yml` copy may be stale. **`release.sh`** prints a `::warning::`
+  line when the tag is on another commit than `GITHUB_SHA`.
+- **Tests and documents** (PRs 123, 124, 125, 128): the fixer-eval classifier reads `xargs -n1`, `-L1` and
+  `--max-args=1` as one command per line; the reviewer catalog legend, an `upload-sarif` guard and a refusal of
+  `..` in a shipped path; rows in fake-gh and fix-ledger; the findings of the two blinded baseline runs kept in
+  `tests/eval/lens` with `pack` and `unpack`; `docs/OPEN-DEBT.md`.
+
 ## 0.26.2
 
 `review-cycle.sh` writes the opener of its two extension markers in two pieces (`'<''!-- ...'`), the way
