@@ -70,6 +70,18 @@ Read the columns this way:
 - Complexity stays near zero in both runs: either the reviewer does not report complexity as a WARNING or
   the cases ask for more than a reviewer would call a defect. Reading those cases would tell which.
 
+## What is kept
+
+The findings of both runs (per case: file, line, severity) are in `baseline-run1.json` (the first run)
+and `baseline-run2.json` (run 2, the table above), made with `lens_blind.py pack`. The full report prose
+is not kept. To re-derive any number here, unpack a run and score it:
+
+    python3 -I tests/eval/lens_blind.py unpack --in tests/eval/lens/baseline-run2.json --out DIR
+    python3 -I tests/eval/lens_score.py --reports DIR [--line-slack 6]
+
+Scored this way the figures match the ones above: run 2 recall 0.478 (0.733 at slack 6) and twin
+CRITICAL rate 0.033; run 1 recall 0.428 (0.717 at slack 6).
+
 ## Repeat it
 
     python3 -I tests/eval/lens_blind.py prepare --out DIR --map MAPFILE

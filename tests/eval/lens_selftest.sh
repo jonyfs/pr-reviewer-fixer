@@ -141,6 +141,14 @@ check "collect maps the reports back: a perfect run scores recall 1" \
 rm -f "$W"/blind/reports/agent-01/case-*.md
 check "collect exits 2 when a report is missing" eval 'python3 -I "$LB" collect --dir "$W/blind" --out "$W/collected2" >/dev/null 2>&1; [ $? = 2 ]'
 
+# pack and unpack: the findings of a run survive a round trip, and the prose does not.
+python3 -I "$LB" pack --reports "$W/shifted" --out "$W/packed.json" >/dev/null 2>&1
+python3 -I "$LB" unpack --in "$W/packed.json" --out "$W/unpacked" >/dev/null 2>&1
+check "pack then unpack then score equals scoring the original, at slack 0 and at slack 4" \
+  eval '[ "$(sc --reports "$W/shifted" --json)" = "$(sc --reports "$W/unpacked" --json)" ] && [ "$(sc --reports "$W/shifted" --line-slack 4 --json)" = "$(sc --reports "$W/unpacked" --line-slack 4 --json)" ] && [ "$(ls "$W/unpacked" | wc -l | tr -d " ")" = 360 ]'
+check "unpack refuses a directory that is not empty" eval 'python3 -I "$LB" unpack --in "$W/packed.json" --out "$W/unpacked" >/dev/null 2>&1; [ $? = 2 ]'
+check "pack refuses a report with no findings block" eval 'python3 -I "$LB" pack --reports "$W/bad" --out "$W/packed2.json" >/dev/null 2>&1; [ $? = 2 ]'
+
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
