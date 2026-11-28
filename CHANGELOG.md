@@ -4,6 +4,14 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.26.2
+
+`review-cycle.sh` writes the opener of its two extension markers in two pieces (`'<''!-- ...'`), the way
+`fix-ledger.sh` already writes its own, so the two `printf` lines hold no literal comment opener. The text
+posted is the same. `scan-hidden.py` knows a marker only with digits in it, so it reported both lines (six
+hits across the three copies) whenever one of them changed, which was the note N1 of PR 120. A row in
+`tests/run-all.sh` keeps the two lines in this form.
+
 ## 0.26.1
 
 The two comments `review-cycle.sh` writes itself use the alert style of 0.26.0 (they carry no banner and no
