@@ -6,6 +6,9 @@
 # It is `run-all.sh --only push-guard`, a filtered run: it is NOT the full run that a PASSED verdict or
 # a merge needs, and it never reads or writes the suite cache. The full run stays in the harness.
 #
+# A second job runs the sandboxed-repro suite (tests/repro-sandbox) on a macOS runner, where sandbox-exec is the
+# backend (PR 97 N3). The repository is public, so the hosted macOS runner costs nothing.
+#
 # This workflow runs no model, holds no secret and writes nothing: the token is read-only and is not
 # kept in the clone. It runs the pull request's own tree, which is what it tests; nothing it does
 # reaches the repository. Actions are pinned to full commit SHAs.
@@ -32,3 +35,13 @@ jobs:
           persist-credentials: false
       - name: push-guard suite and the shared-file identity checks
         run: bash tests/run-all.sh --only push-guard </dev/null
+
+  repro-sandbox-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: sandboxed-repro suite (sandbox-exec)
+        run: bash tests/repro-sandbox/run.sh .agents/skills/pr-reviewer/scripts </dev/null

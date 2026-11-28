@@ -818,7 +818,7 @@ cmp -s "$ROOT/.agents/skills/pr-reviewer/templates/review-gate.yml" "$ROOT/.gith
 # request, which a reviewer then sees in the diff. That a harmless edit fails is intended. The parser stays as the
 # second line of defence and, since W2, also fails on any backslash in a value and on any quoted value that does not
 # close on its own line (one quoted token, with no inner quote of its kind, then at most a comment).
-sc_pin=d72298283d66d2ab0905727c900fe7407eec78d1364575711bccb683f5bdbec0
+sc_pin=756b73f8dd0075473e6f61f1677bced58821e9e2f1734e8ed2fa845e4934e29d
 sc_sum="$(sha256 "$ROOT/.github/workflows/suite-check.yml" 2>/dev/null | cut -d' ' -f1)"
 if [ -n "$sc_sum" ] && [ "$sc_sum" = "$sc_pin" ]; then
   echo "== suite-check.yml matches the sha256 pinned in tests/run-all.sh"
