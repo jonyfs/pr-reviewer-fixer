@@ -8,19 +8,21 @@ State on 2026-11-28 (updated 2026-11-29, rows checked one by one), after a triag
 | Implemented in PRs #122 to #127 | 22 |
 | Found done already or unreachable | 3 (PR 22 N2, PR 96 N3, PR 98 N6) |
 | Accepted by design, nothing to do | 18 |
-| Checked by hand on 2026-11-29 and closed | 4 (below) |
-| Waiting for a decision | 18 (below) |
+| Checked by hand on 2026-11-29 and closed | 6 (below) |
+| Waiting for a decision | 16 (below) |
 
 Three more notes the triage put under "decision" were decided and closed in those pull requests: the packed baseline runs (PR 118 N1, in #125), the argument-position substitution that the fixer-eval classifier keeps flagging (PR 89 N4, in #123) and the threat model of `push-guard.sh` (PR 81 N1, in #127).
 
 ## Checked by hand on 2026-11-29
 
-Four notes the triage had put under "decision" were checked directly and closed:
+Six notes the triage had put under "decision" were checked directly and closed:
 
 - PR 19 N14: `gh run rerun <id> && gh run watch <id> --exit-status` on a real failed gate run waited 18 seconds for the new attempt and exited 0 on its result (attempt 2, success), so `watch` does not read the old attempt.
 - PR 21 N6: `tests/fake-gh/run.sh` ran in a `debian:stable-slim` container (glibc 2.41): 363 passed, 0 failed, so the `LC_ALL=C.UTF-8` marker rows hold on glibc.
 - PR 44 N3: both downloads of `update.sh` now carry `--max-filesize` (PR #130).
 - PR 44, the AGENTS.md edit: lines 67 to 77 of AGENTS.md describe the update path, so the edit was applied.
+- PR 44 N19: a real defect, not a decision. Inside a clone of this repository older than the latest release, `check-version.sh` asked a question that `update.sh` refused ("update it with git"). Fixed in PR #133: the notice stays silent there, with the test `update.sh` uses.
+- PR 27 N13: GitHub's REST documentation for the collaborator permission endpoint says `permission` holds the legacy roles (`maintain` is mapped to `write`, `triage` to `read`) and `role_name` the role itself. `fetch-feedback.py` reads both fields, so `maintain` is write access and `triage` is not, in either reading, and `tests/feedback` models exactly that mapping.
 
 ## What is waiting
 
@@ -31,11 +33,9 @@ Each row names the pull request, the note and what has to be decided. The decisi
 | #13 | N2 | Checked 2026-11-29: review-cycle.sh has no mention lint at all, so this is a new check. It could only know real logins from the pull request (its author and the marker authors); a pattern for any @word flags decorators, emails and code. Decide whether that narrower check is worth building. |
 | #19 | N13 | Checked 2026-11-29: harness-loop.md line 272 still says step 4 (re-run the failed gate and watch it) is prose the loop agent follows, and review-cycle.sh has no subcommand for it. A subcommand is a new feature with its own tests; decide whether it is worth building. |
 | #21 | N18 | Checked 2026-11-29: install.sh keeps no manifest (no mention of one), so an edited install is detected only by the limits the docs describe. A manifest is a new feature; decide whether it is worth it. |
-| #27 | N13 | fetch-feedback.py:58 verified live only for admin; write/maintain/triage mapping unobserved; needs a person with those roles to test |
 | #29 | N5 | Checked 2026-11-29: `queue: max` exists (GitHub's concurrency docs: up to 100 pending runs; the default keeps one and cancels older pending ones). actionlint 1.7.12 rejects the key ('unexpected key queue') and AGENTS.md line 132 asks for a clean actionlint run, so it cannot be added until actionlint knows it. |
 | #44 | N10 | check-version.sh keeps one cache line, `stamp tag link`, for any release source. Keying it by source changes the format that tests/version writes by hand in several rows, for a case that needs a custom source and the same cache folder. Decide whether that is worth the churn. |
 | #44 | N13 | Checked 2026-11-29: the humanizer skill AGENTS.md asks for is not installed in the user skills or in the repository, so the pass cannot run here. Install it, or drop the rule. |
-| #44 | N19 | check-version.sh asks the question again on a checkout older than the decline file; I could not find which case this meant. Say which one, or accept. |
 | #44 | N23 | Checked 2026-11-29: PR_SKILLS_NO_UPDATE_CHECK is named only in SKILL.md line 129 (prose); harness-loop.md does not pass it to sub-agents. Decide whether the loop agent should pass PR_SKILLS_NO_UPDATE_CHECK=1 in every brief instead of relying on the sentence. |
 | #70 | N2 | Checked 2026-11-29: `gh api repos/jonyfs/pr-reviewer-fixer/branches/main` says protected=false with no required checks. Whether main gets protection is the owner's repository setting. |
 | #77 | N2 | Checked 2026-11-29: same state as PR 70 N2 (protected=false, no required checks), so review-gate is not a required check today. Whether it should become one is the owner's repository setting. |
