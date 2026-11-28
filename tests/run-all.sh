@@ -484,6 +484,8 @@ for check in \
   "pr-reviewer/references/harness-loop.md|the push, stops the loop even when the head moved|an escalation stops the loop even when the head moved (PR 85 N3)" \
   "pr-reviewer/references/harness-loop.md|go no further on this pull request until the person answers|step 0 waits for the person after a stop (PR 83 N11)" \
   "pr-fixer/references/pr-protocol.md|the last fenced block (\`findings\` in a verdict, \`proofs\` in a fixer closure)|the comment rules allow the proofs block (PR 82 N1)" \
+  "pr-reviewer/scripts/review-cycle.sh|printf '<''!-- pr-skill-extension: state=halted|the halt marker is written with its opener split, so a change to the line raises no scanner hit (PR 120 N1)" \
+  "pr-reviewer/scripts/review-cycle.sh|printf '<''!-- pr-skill-extension: state=granted|the grant marker is written with its opener split, so a change to the line raises no scanner hit (PR 120 N1)" \
   "pr-fixer/SKILL.md|Record each red, green, suite and mutation run|the Finding step names the runs recorded as proof (PR 82 N8)" \
   "pr-fixer/SKILL.md|Leave the behaviour-diff run out of the block|the behaviour-diff run is not a proof entry (PR 82 N8)" \
   "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop"; do
