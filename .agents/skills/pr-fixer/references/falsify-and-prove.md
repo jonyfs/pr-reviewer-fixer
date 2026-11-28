@@ -109,6 +109,13 @@ scripts/behaviour-diff.sh <pre-fix-sha> <post-fix-sha> probes.json
   covers every value it expands to (a wide tagged template can hide a supplementary change), probes
   share the machine (time, network, files outside the worktree) so a probe that reads them can
   differ by itself, submodules are not checked out, and a timeout is per run (10 s by default).
+  Head code and the probe environment are not isolated: a probe runs with your permissions and can
+  reach the script's temporary folder next to the worktree (the runner reads the base results
+  before the first head probe, so rewriting them changes nothing, but other files there and outside
+  the worktree are reachable). Each stream is hashed up to 16 MiB; the report names a cut, and two
+  cut outputs that agree up to the cap compare as the same; the scratch file on disk is not
+  bounded. A grandchild that calls `setsid` leaves the probe's process group and escapes the kill
+  (`killpg`) after each run.
 
 A probe that a sub-agent runs (a reproduction of a CRITICAL during falsification, or the
 behaviour-diff run handed to a lane) is dispatched under the read-only probe profile

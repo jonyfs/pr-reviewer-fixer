@@ -29,6 +29,9 @@
 # the SHA-256 of its stderr. Both commits are checked out, one after the other, at the same
 # temporary path (a detached `git worktree`), so a path in the output does not differ between them.
 # With "stdout": true the report also shows the two stdout texts, escaped and cut to 200 characters.
+# Each stream is read in 64 KiB chunks up to 16 MiB: a longer one is hashed (and shown) up to that
+# cap, the cut is part of the result and the report line names it ("stdout cut at N bytes at ...").
+# Two outputs that are both cut and agree up to the cap compare as the same.
 # "timeout" is seconds per run (default 10, at most 600), at the file or the probe level; a probe
 # that runs out is killed with its whole process group, and so is every probe after it exits. A
 # HUP, INT, QUIT or TERM, to the script or to its process group, kills the running probe's group
@@ -90,11 +93,15 @@ PYPID=""; LAUNCHING=0; PENDING=""
 # background job with INT and QUIT ignored, and its handlers exist only once python has started,
 # so one send can land before them and be dropped; a repeat is harmless (the handler only records
 # it). Never KILL the runner: it is what kills the running probe's group.
+# The loop assumes PYPID is still the runner until a kill fails. A pid reused in the gap by a
+# process that ignores the signal would keep every kill succeeding, so the re-send is bounded
+# (100 sends, about 10 s) and then the script only waits for the runner.
 stop() { # stop SIGNAL
   if [ "$LAUNCHING" = 1 ] && [ -z "$PYPID" ]; then PENDING="$1"; return; fi
   trap '' HUP INT QUIT TERM
   if [ -n "$PYPID" ]; then
-    while kill -"$1" "$PYPID" 2>/dev/null; do sleep 0.1; done
+    local n=0
+    while [ "$n" -lt 100 ] && kill -"$1" "$PYPID" 2>/dev/null; do sleep 0.1; n=$((n+1)); done
     wait "$PYPID" 2>/dev/null
   fi
   exit 2
@@ -108,6 +115,8 @@ import hashlib, json, os, re, signal, subprocess, sys, time
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 MAX_PROBES = 500
 LONG = 4096
+OUT_CAP = 16 << 20  # bytes of each stream that are read and hashed; the rest is only counted
+CHUNK = 64 << 10
 STOP = []  # the signal that asked the runner to stop, if any; checked between and during probes
 SIGNALS = ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM")
 
@@ -237,7 +246,7 @@ def run_one(p, cwd, scratch):
             proc = subprocess.Popen([a.encode("utf-8", "surrogateescape") for a in p["argv"]], cwd=cwd, env=env,
                                     stdin=subprocess.DEVNULL, stdout=fo, stderr=fe, start_new_session=True)
         except OSError as e:
-            return {"rc": "cannot-start", "out": b"", "err": str(e.strerror).encode()}
+            return {"rc": "cannot-start", "out": capped_bytes(b""), "err": capped_bytes(str(e.strerror).encode())}
         # The wait runs in short slices so a stop from outside (STOP, set by on_signal) is seen at
         # once; the signal handler only records it, so nothing is interrupted half way.
         deadline, rc = time.monotonic() + p["timeout"], None
@@ -262,12 +271,28 @@ def run_one(p, cwd, scratch):
             proc.wait()
         if STOP:
             fail("stopped by signal %d; the running probe was killed" % STOP[0])
-    with open(so, "rb") as fo, open(se, "rb") as fe:
-        return {"rc": rc, "out": fo.read(), "err": fe.read()}
+    return {"rc": rc, "out": capped_file(so, p["show"]), "err": capped_file(se, False)}
 
 
-def digest(b):
-    return hashlib.sha256(b).hexdigest()[:12]
+def capped_bytes(b):
+    return {"digest": hashlib.sha256(b).hexdigest()[:12], "cut": False, "text": b}
+
+
+def capped_file(path, keep):
+    # Hash the stream in CHUNK reads up to OUT_CAP, so a probe that writes gigabytes never lands in
+    # memory; keep the capped bytes only when the report shows them.
+    h, kept, total = hashlib.sha256(), [], 0
+    with open(path, "rb") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        while total < OUT_CAP:
+            b = fh.read(min(CHUNK, OUT_CAP - total))
+            if not b:
+                break
+            h.update(b)
+            total += len(b)
+            if keep:
+                kept.append(b)
+    return {"digest": h.hexdigest()[:12], "cut": size > OUT_CAP, "text": b"".join(kept)}
 
 
 def main():
@@ -292,19 +317,24 @@ def main():
         print("behaviour-diff: %d probes" % len(probes))
         return 0
     wt, scratch, side, results = sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
+    base_rows = None
+    if side == "head":
+        # Read before the first head probe runs: head code runs next to this file (../base.json
+        # from the worktree) and could rewrite it.
+        with open(sys.argv[7]) as fh:
+            base_rows = json.load(fh)
     rows = []
     for p in probes:
         if STOP:
             fail("stopped by signal %d" % STOP[0])
         r = run_one(p, wt, scratch)
-        rows.append({"rc": str(r["rc"]), "out": digest(r["out"]), "err": digest(r["err"]),
-                     "text": r["out"].decode("utf-8", "replace") if p["show"] else None})
+        rows.append({"rc": str(r["rc"]), "out": r["out"]["digest"], "err": r["err"]["digest"],
+                     "out_cut": r["out"]["cut"], "err_cut": r["err"]["cut"],
+                     "text": r["out"]["text"].decode("utf-8", "replace") if p["show"] else None})
     with open(results, "w") as fh:
         json.dump(rows, fh)
     if side == "base":
         return 0
-    with open(sys.argv[7]) as fh:
-        base_rows = json.load(fh)
     if len(base_rows) != len(rows):
         fail("internal: %d base results for %d probes" % (len(base_rows), len(rows)))
     counts = {"same": 0, "expected": 0, "supplementary": 0, "not-changed": 0, "inconclusive": 0}
@@ -332,6 +362,11 @@ def main():
             line += ": " + ", ".join(what)
         else:
             line += ": exit %s" % h["rc"]
+        for name, key in (("stdout", "out_cut"), ("stderr", "err_cut")):
+            where = {(True, True): "both commits", (True, False): "the base commit",
+                     (False, True): "the head commit"}.get((b[key], h[key]))
+            if where:
+                line += " (%s cut at %d bytes at %s)" % (name, OUT_CAP, where)
         if kind == "supplementary":
             line += " (supplementary semantic change: no finding names it; for the reviewer)"
         print(line)
