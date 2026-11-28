@@ -21,7 +21,7 @@ Date: 2026-10-14. Scope: the merged reviewer (pr-reviewer plus pr-reviewer), par
 Conventions used in the tables:
 
 - `Source` is a URL listed under Verified sources, `derived: <path>` for facts taken from reading this repo, or `unverified`.
-- `Target` is `SKILL` (lean body, 25 items in total), `reference` (a references/*.md file), `backlog` (needs tooling that does not exist yet) or `shipped` (a former backlog item; paths are under `.agents/skills/pr-reviewer/` except `tests/`).
+- `Target` is `SKILL` (lean body, 25 items in total), `reference` (a references/*.md file), `backlog` (needs tooling that does not exist yet) or `shipped` (a former backlog item; paths are under `.agents/skills/pr-reviewer/` except `tests/`). A shipped cell may name a part it still lacks: item 97's cost per lens, which is not recorded, is the example.
 - Severity words follow the adversarial vocabulary (CRITICAL, WARNING, NOTE). "Existing" always means what the current files already do.
 - Where an item touches something the original agent design or the current skills already do, the row names what is new.
 

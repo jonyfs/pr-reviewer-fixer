@@ -295,8 +295,10 @@ random marker paths outside box, one that this run's profile alone may read and 
 nothing the repro writes can steer it onto another process; the path box is never asked about. The
 kill goes through a reaper the wrapper forks inside the run's sandbox instance, which the kernel lets
 signal nothing outside that instance (`kill(-1)` is not used: its confinement could not be shown
-safely). The scan repeats until two rounds in a row find nothing, at most 15 s. The script kills
-directly only when the reaper is gone and box is still the folder it made; a repro that kills or
+safely). The scan repeats until two rounds in a row find nothing, at most 15 s per scan (plus one 2 s
+wait for the reaper's ack). Only the first of the two scans is kernel-confined, through the reaper;
+scan 2, and a scan 1 whose reaper is gone, kill directly, behind the same check that the pid is the
+run's (`ours()`) and that box is still the folder the script made (`box_ok()`); a repro that kills or
 stops the reaper and also replaces or removes box leaves its survivors running (named on stderr,
 result `skipped`). Signals reach only processes of the same sandbox instance. launchd still answers
 read queries that come through the bootstrap port, which is not a mach-lookup: `launchctl print

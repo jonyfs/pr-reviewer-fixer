@@ -777,8 +777,10 @@ flowchart TD
   the bootstrap port inside the sandbox (`launchctl print gui/<uid>` lists your services, their pids
   and state; changes are refused), and that text can reach the repro's log. A leftover process is
   found through `sandbox_check(3)` with `/usr/bin/python3`, by two marker paths the repro cannot
-  touch, and killed by a reaper confined to the run's own sandbox instance; without python3 the
-  result is `skipped`. A repro that kills or stops that reaper and also replaces its box folder can
+  touch, and killed by a reaper confined to the run's own sandbox instance (only the first of two
+  scans, each bounded at 15 s plus one 2 s ack wait, is kernel-confined; scan 2 and a scan 1 whose
+  reaper is gone kill directly, behind a check that the pid is the run's and box is intact); without
+  python3 the result is `skipped`. A repro that kills or stops that reaper and also replaces its box folder can
   leave a process running (the result is `skipped` and the process is named). Its rows in the
   test suite are skipped where no sandbox works, such as an Ubuntu host that blocks unprivileged
   user namespaces, and the Linux rows have not run where this change was written (macOS).

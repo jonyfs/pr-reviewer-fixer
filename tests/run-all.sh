@@ -661,8 +661,7 @@ done
 # of a slash, naming a file or folder under that catalog's own skill folder (.agents/skills/<skill>/) or the
 # repository's root (PR 86 N6). The path is the cell's first token: `scripts/review-cycle.sh export-sarif` names
 # scripts/review-cycle.sh. The python takes the catalog, the root and the skill folder relative to the root.
-for cat_skill in pr-fixer pr-reviewer; do
-if cat_out="$(python3 -I - "$ROOT/.agents/skills/$cat_skill/references/improvements-catalog.md" "$ROOT" ".agents/skills/$cat_skill" <<'PY'
+cat_py="$(cat <<'PY'
 import collections, os, re, sys
 skill_dir = sys.argv[3]
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -675,6 +674,8 @@ for n, t in found:
     p = re.match(r"shipped: `?([\w.-]*\w[\w.-]*/[\w./-]*\w[\w./-]*)", t)
     if t.startswith("shipped") and not p:
         bad.append("item %d Target %r: shipped needs 'shipped: <path>'" % (n, t)); nopath.add(n)
+    elif p and ".." in p.group(1).split("/"):
+        bad.append("item %d Target %r: %s has a '..' segment" % (n, t, p.group(1))); nopath.add(n)
     elif p and not any(os.path.exists(os.path.join(sys.argv[2], d, p.group(1))) for d in (skill_dir, "")):
         bad.append("item %d Target %r: %s is not under %s/ or the root" % (n, t, p.group(1), skill_dir)); nopath.add(n)
     rows[n] = "shipped" if t.startswith("shipped: ") and n not in nopath else t
@@ -693,12 +694,34 @@ if not m or int(m.group(1)) != len(got["reference"]):
 print("; ".join(bad) or " ".join("%s %d" % (k, len(v)) for k, v in got.items()))
 sys.exit(1 if bad else 0)
 PY
-)"; then
+)"
+for cat_skill in pr-fixer pr-reviewer; do
+if cat_out="$(python3 -I -c "$cat_py" "$ROOT/.agents/skills/$cat_skill/references/improvements-catalog.md" "$ROOT" ".agents/skills/$cat_skill")"; then
   echo "== $cat_skill catalog counts match its Target column ($cat_out)"
 else
   echo "== $cat_skill catalog counts DISAGREE with its Target column: $cat_out"; fail=1
 fi
 done
+# Bad fixture (PR 95 N2): a shipped path with a '..' segment resolves outside the skill folder, so the
+# check must name it even though os.path.exists would follow it.
+dd_dir="$(mktemp -d)"
+printf '| 1 | x | y | z | shipped: `references/../SKILL.md` |\n' > "$dd_dir/catalog.md"
+if dd_out="$(python3 -I -c "$cat_py" "$dd_dir/catalog.md" "$ROOT" ".agents/skills/pr-reviewer" 2>&1)"; then
+  echo "== catalog check ACCEPTS a shipped path with a '..' segment"; fail=1
+elif printf '%s' "$dd_out" | grep -q "has a '..' segment"; then
+  echo "== catalog check rejects a shipped path with a '..' segment"
+else
+  echo "== catalog check failed the '..' fixture for another reason: $dd_out"; fail=1
+fi
+rm -rf "$dd_dir"
+# PR 93 N3: row 64 says no step uploads the SARIF file; a workflow that does must change the row first.
+if grep -q 'no step uploads it' "$ROOT/.agents/skills/pr-reviewer/references/improvements-catalog.md" \
+   && grep -lE 'upload-sarif' "$ROOT"/.github/workflows/*.yml >/dev/null 2>&1; then
+  echo "== a workflow uploads SARIF but catalog row 64 still says no step does:"
+  grep -lE 'upload-sarif' "$ROOT"/.github/workflows/*.yml; fail=1
+else
+  echo "== catalog row 64 agrees with the workflows on SARIF upload"
+fi
 # The merge fixer runs the project's build, tests and lockfile regeneration on the pull request's code,
 # so `review-cycle.sh fix` (the fork and collaborator guard) must run before its first write on every
 # pull request, reviewed or not. Its text may not make that step conditional or skippable.
