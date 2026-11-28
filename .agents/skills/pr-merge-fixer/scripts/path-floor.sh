@@ -254,7 +254,10 @@ def units(path):
         out.append(("security", "max"))
     # camelCase and PascalCase name the same words without a delimiter (AuthService.ts,
     # jwtUtils.go, OAuth2Client.ts), so the original-case path is also read with its humps split.
-    humps = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])", "-", path).lower()
+    # A plural acronym keeps its letters together and loses its s (parseJWTs.go is parse-JWT-s,
+    # not parse-JW-Ts), so the acronym is still a word.
+    humps = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])(?![A-Z]s(?:$|[^a-z]))"
+                   r"|(?<=[A-Z]{2})(?=s(?:$|[^a-z]))|(?<=[A-Za-z])(?=[0-9])", "-", path).lower()
     if AUTH.search(p) or AUTH.search(humps):
         out.append(("security", "max"))
     if any(d in MIGRATION_DIRS for d in parts[:-1]) or base in SCHEMAS:

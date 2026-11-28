@@ -63,6 +63,11 @@ check "published, both files, checksum matches -> green, nothing written (#19 N1
 reset "[$(rel v1.2.3 false main "$ARC=good" "SHA256SUMS=$(sums good)")]" "[$(reftag v1.2.3 commit "$OTHER")]"; run
 check "published from an older commit (a revert to a released VERSION) -> green, prints the tag's commit, not target_commitish (#19 N34)" \
   eval '[ $r = 0 ] && out_has "from $OTHER" && out_has "not checked" && ! out_has "from main" && [ $(calls "release upload") = 0 ]'
+check "published from an older commit -> a GitHub Actions ::warning:: line naming both commits, before the echo (#29 N6)" \
+  eval 'grep -q "^::warning::.*$OTHER.*$SHA" "$W/out" && [ "$(grep -n "^::warning::" "$W/out" | head -1 | cut -d: -f1)" -lt "$(grep -n "not checked" "$W/out" | grep -v "::warning::" | head -1 | cut -d: -f1)" ]'
+
+reset "[$(rel v1.2.3 false "$SHA" "$ARC=good" "SHA256SUMS=$(sums good)")]" "[$(reftag v1.2.3 commit "$SHA")]"; run
+check "published from this commit -> no ::warning:: line (#29 N6)" eval '[ $r = 0 ] && ! out_has "::warning::"'
 
 reset "[$(rel v1.2.3 false "$SHA" "SHA256SUMS=$(sums good)")]" "[$(reftag v1.2.3 commit "$SHA")]"; run
 check "published with SHA256SUMS but no archive -> not complete, both files attached (#19 N17)" \

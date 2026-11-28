@@ -102,6 +102,7 @@ if [ "$exists" = yes ] && [ "$draft" = false ]; then
       if [ "$tag_sha" = "$GITHUB_SHA" ]; then
         echo "$tag already released from $tag_sha, files complete"
       else
+        echo "::warning::$tag is already released from $tag_sha; this run ($GITHUB_SHA) did not release anything"
         echo "$tag already released from $tag_sha, files complete (this run is $GITHUB_SHA, which is not checked against it)"
       fi
       exit 0

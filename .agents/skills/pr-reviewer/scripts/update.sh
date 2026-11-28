@@ -24,6 +24,7 @@
 #      already replaced), and says when a template changed (the workflow in a repository is a copy
 #      a person made, and is never touched);
 #   7. reads the installed version of each skill again and fails unless it is the release.
+#   A failure at step 5 or 7 still names the skills whose template already changed (step 6).
 #
 # Unlike check-version.sh, every failure here is loud: a message on stderr and a non-zero exit. A
 # failure before step 5 (download, checksum, archive checks) leaves the installed skills as they
@@ -260,27 +261,43 @@ print("older" if a < b else "same" if a == b else "newer")' "$v" "$latest")"
     done
   }
 
+  # The installed skills whose templates/review-gate.yml differs from the copy kept before
+  # install.sh ran. A failed update can have replaced some of them too.
+  gate_changed() {
+    local k c=""
+    for k in "${!names[@]}"; do
+      if [ "${had_tpl[$k]}" = 1 ] && ! cmp -s "$tmp/old-gate-${names[$k]}.yml" \
+           "$skills_dir/${names[$k]}/templates/review-gate.yml"; then
+        c="${c:+$c }${names[$k]}"
+      fi
+    done
+    printf '%s' "$c"
+  }
+  # A failure once install.sh has run: names the templates that already changed, since a
+  # repository's .github/workflows/review-gate.yml copied from one of them may now be stale.
+  fail_after_install() {
+    local c; c="$(gate_changed)"
+    [ -z "$c" ] || echo "update: templates/review-gate.yml changed ($c) before the update failed," \
+                        "so a repository's .github/workflows/review-gate.yml copied from it may be" \
+                        "stale; compare the two once update.sh succeeds." >&2
+    die "$@"
+  }
+
   local irc=0
   bash "$r/install.sh" --target "$skills_dir" --source "$r/.agents/skills" --skill "$sk" --yes \
     || irc=$?
   restore_prefixes
   [ "$irc" = 0 ] \
-    || { die "install.sh failed, see above; its message says what it left and where. One skill" \
-             "may already be replaced, so run update.sh again to finish the job."; return 1; }
+    || { fail_after_install "install.sh failed, see above; its message says what it left and where." \
+             "One skill may already be replaced, so run update.sh again to finish the job."; return 1; }
 
   for s in "${names[@]}"; do
     v="$("$skills_dir/$s/scripts/check-version.sh" --installed 2>/dev/null)"
-    [ "$v" = "$latest" ] || { die "after the install, $s reports '${v:-none}', not $latest." \
+    [ "$v" = "$latest" ] || { fail_after_install "after the install, $s reports '${v:-none}', not $latest." \
                                   "Check $skills_dir/$s, then run update.sh again."; return 1; }
   done
   echo "update: done. ${names[*]} now at $latest, from $base_label.${page:+ Release notes: $page}"
-  local changed=""
-  for j in "${!names[@]}"; do
-    if [ "${had_tpl[$j]}" = 1 ] && ! cmp -s "$tmp/old-gate-${names[$j]}.yml" \
-         "$skills_dir/${names[$j]}/templates/review-gate.yml"; then
-      changed="${changed:+$changed }${names[$j]}"
-    fi
-  done
+  local changed; changed="$(gate_changed)"
   if [ -n "$changed" ]; then
     echo "update: templates/review-gate.yml changed in this release ($changed). If a repository" \
          "uses a copy of it as .github/workflows/review-gate.yml, compare the two and update" \

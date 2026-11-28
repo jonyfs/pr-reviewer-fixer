@@ -1066,6 +1066,12 @@ check "path-floor: camelCase and PascalCase auth names -> security max (W4, PR #
   eval '[ $r = 0 ] && pfhas "security max src/AuthService.ts" && pfhas "security max src/middleware/authMiddleware.ts" && pfhas "security max app/controllers/LoginController.java" && pfhas "security max pkg/jwtUtils.go" && pfhas "security max lib/OAuth2Client.ts" && pfhas "security max src/JWTVerifier.kt" && pfhas "security max src/UserPermissions.cs"'
 check "path-floor: AuthorService.ts, sessionless.ts and Authority.java summon nothing (W4, PR #29)" \
   eval '! grep -q "AuthorService\|sessionless\|Authority" "$W/pf.out"'
+# PR #29 N9: a plural acronym keeps its letters together (JWTs is JWT-s, not JW-Ts), so the auth
+# word inside it is still found.
+nul pkg/parseJWTs.go src/OIDCs.ts src/UserACLs.cs lib/SSOsConfig.ts src/AuthorIDs.ts >"$W/pf-plural.z"
+"$PF" --files "$W/pf-plural.z" >"$W/pf.out" 2>&1; r=$?
+check "path-floor: plural acronyms parseJWTs, OIDCs, UserACLs, SSOsConfig -> security max; AuthorIDs nothing (PR #29 N9)" \
+  eval '[ $r = 0 ] && pfhas "security max pkg/parseJWTs.go" && pfhas "security max src/OIDCs.ts" && pfhas "security max src/UserACLs.cs" && pfhas "security max lib/SSOsConfig.ts" && ! grep -q "AuthorIDs" "$W/pf.out"'
 # 0.15.3: auth and crypto words that are not `auth` itself, and CI that does not run on GitHub.
 nul src/authenticate.py src/authorize.ts lib/authenticator.go pkg/hmac.go lib/tls/config.go pkg/signing/verify.go \
     src/bcrypt_util.py src/tokens.py src/secrets.py src/SignInPage.tsx certs/ca.pem src/MfaSetup.kt >"$W/pf-auth2.z"

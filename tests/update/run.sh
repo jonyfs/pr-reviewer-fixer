@@ -236,6 +236,33 @@ check "only the pr-fixer template changed: its new content is in place under the
   'grep -q "gate marker of $NEW" "$(gate "$H3" pr-fixer)" && keeps_prefix "$H3" pr-fixer \
     && keeps_prefix "$H3" pr-reviewer'
 
+# 14d (PR #44 N1). install.sh fails on the second skill after replacing pr-reviewer, whose
+# template changed: the failure still says the template changed, so a repository's copy of it
+# may be stale.
+mkrelease "$NEW" "$W/drel"
+(cd "$W/drel/v$NEW" && mkdir -p z && tar -xzf "pr-reviewer-fixer-$NEW.tar.gz" -C z \
+  && echo "# gate marker of $NEW" \
+    >>"z/pr-reviewer-fixer-$NEW/.agents/skills/pr-reviewer/templates/review-gate.yml" \
+  && mv "z/pr-reviewer-fixer-$NEW/install.sh" "z/pr-reviewer-fixer-$NEW/install-real.sh" \
+  && cat >"z/pr-reviewer-fixer-$NEW/install.sh" <<'STUB'
+#!/usr/bin/env bash
+d="$(cd "$(dirname "$0")" && pwd)"; args=()
+for a in "$@"; do case "$a" in both|*,*) a=pr-reviewer ;; esac; args+=("$a"); done
+bash "$d/install-real.sh" "${args[@]}" || exit 1
+echo "install: simulated failure while replacing pr-fixer" >&2
+exit 1
+STUB
+  tar -czf "pr-reviewer-fixer-$NEW.tar.gz" -C z "pr-reviewer-fixer-$NEW" \
+  && sha256sum "pr-reviewer-fixer-$NEW.tar.gz" >SHA256SUMS && rm -rf z)
+D="$W/d"; mkinstall "$D"
+out="$(runu "$D" cache10d "$W/drel" --yes)"; rc=$?
+check "install.sh fails after a changed pr-reviewer template: exit 1, still says the template changed and a copy may be stale (PR #44 N1)" eval \
+  '[ $rc = 1 ] && [ "$(ver "$D/pr-reviewer")" = "$NEW" ] && printf %s "$out" | grep -q "review-gate.yml changed (pr-reviewer)" && printf %s "$out" | grep -q "may be stale"'
+E="$W/e"; mkinstall "$E"
+out="$(runu "$E" cache10e "$W/frel" --yes)"; rc=$?
+check "install.sh fails with no template changed: no review-gate notice (PR #44 N1)" eval \
+  '[ $rc = 1 ] && printf %s "$out" | grep -q "install.sh failed" && ! printf %s "$out" | grep -q "review-gate.yml changed"'
+
 # 15. A source variable moves nothing without --allow-custom-source.
 K="$W/k"; mkinstall "$K"
 before="$(cd "$K" && find . -type f | sort | xargs sha256sum | sha256sum)"
