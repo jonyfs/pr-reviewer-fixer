@@ -242,6 +242,11 @@ sequenceDiagram
   refused. A link name or target holding a control character is printed quoted. A commit whose
   changes git cannot show makes the check inconclusive (exit 2), never a pass. A person can opt one class in with
   `PUSH_GUARD_ALLOW_SENSITIVE` (for example `skills` in a repository of skills, as this one is).
+  Not in the threat model: the guard runs in the person's own session with the person's own
+  environment, so it trusts what that environment gives it. A `gh` that forges the pull request's
+  `url`, a `GH_ENTERPRISE_TOKEN` sent to a host other than github.com, and a `NODE_OPTIONS` that
+  changes how `node` runs are all set by that person, and the guard does not scrub them. The base
+  branch name is trusted as much as `baseRefOid`: a retarget of the pull request moves both.
 - Reads review comments through `scripts/fetch-feedback.py`, which lists every thread, review and
   comment with its author association. It acts only on comments from an OWNER, a MEMBER or
   COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; anything else is listed as

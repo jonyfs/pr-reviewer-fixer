@@ -149,6 +149,19 @@ for u in https://github.com/o/r/pull/8 '' https://github.com/o/r/issues/7 'https
   : >"$FAKE_DIR/calls.log"
   r=$(run --findings "$W/rep.md" --allow src/q.ts); check "PR url '$u' -> GitHub not asked, tip not used, refused (N1 of #70)" eval '[ $r = 1 ] && grep -q "src/y.ts" "$W/out" && ! grep -q "api graphql" "$FAKE_DIR/calls.log" && grep -q "url does not name its repository" "$W/out"'
 done
+# PR 81 debt. N2: the number is compared as digits, not as a JavaScript Number, which loses precision above 2^53
+# (9007199254740993 and 9007199254740992 are the same Number). Leading zeros still do not matter.
+prjson OPEN feat/m "$HEAD_OID" false "$BASE_OID" main https://github.com/o/r/pull/9007199254740992
+tip "$MAINTIP" main github.com/o/r/9007199254740992.json; : >"$FAKE_DIR/calls.log"
+r=$( (cd "$W/repo" && "$PG" 9007199254740993 --findings "$W/rep.md" --allow src/q.ts) >"$W/out" 2>&1; echo $?)
+check "PR 9007199254740993, url names #9007199254740992 -> GitHub not asked, refused (N2 of #81)" eval '[ $r = 1 ] && ! grep -q "api graphql" "$FAKE_DIR/calls.log" && grep -q "url does not name its repository" "$W/out"'
+prjson OPEN feat/m "$HEAD_OID" false "$BASE_OID"; tip "$MAINTIP"
+r=$( (cd "$W/repo" && "$PG" 007 --findings "$W/rep.md" --allow src/q.ts) >"$W/out" 2>&1; echo $?)
+check "PR 007, url names #7 -> the same pull request, tip read, ok (N2 of #81)" eval '[ $r = 0 ] && grep -q "^push-guard: ok" "$W/out"'
+# PR 81 debt. N4: gh printing a GraphQL body and then failing is a failed read: the body is discarded, never parsed.
+: >"$FAKE_DIR/gql-fail"
+r=$(run --findings "$W/rep.md" --allow src/q.ts); check "gh prints a GraphQL body then exits 1 -> body discarded, tip not used, refused (N4 of #81)" eval '[ $r = 1 ] && grep -q "src/y.ts" "$W/out" && grep -q "(GitHub could not be asked for it)" "$W/out"'
+rm -f "$FAKE_DIR/gql-fail"
 prjson OPEN feat/m "$HEAD_OID" false "$BASE_OID"; tip "$MAINTIP"
 # A control character in the name is quoted in the skip line, so it cannot forge a line of the output.
 prjson OPEN feat/m "$HEAD_OID" false "$BASE_OID" 'x\nsrc/fake: ok'; r=$(run --findings "$W/rep.md" --allow src/q.ts)
@@ -163,7 +176,7 @@ check "U+2028 in the base name is escaped in the skip line" eval '[ $r = 1 ] && 
 # N6: with baseRefOid not in the clone either, the skip line says no base commit is excluded.
 prjson OPEN feat/m "$HEAD_OID" false 0123456789abcdef0123456789abcdef01234567 'sprint#4'
 r=$(run --findings "$W/rep.md" --allow src/q.ts)
-check "baseRefOid absent and a name not plain: the skip line says no base commit is excluded" eval '[ $r = 1 ] && grep -q "no base commit is excluded" "$W/out"'
+check "baseRefOid not in the clone and no live tip for the base: the skip line says no base commit is excluded" eval '[ $r = 1 ] && grep -q "no base commit is excluded" "$W/out"'
 # N3: nocasematch from BASHOPTS would make *_test.* match A_TEST.ts and wave a source file through as a test.
 g checkout -q -b feat/nc "$HEAD_OID"; echo t >"$W/repo/src/A_TEST.ts"; g add -A; g commit -q -m upper
 prjson OPEN feat/nc "$HEAD_OID" false
@@ -177,7 +190,7 @@ check "the guard reads no ref by name through a REST URL (N1 of #70)" eq "$?" 0
 # PR 74 debt. N4: a payload with no baseRefOid at all names that cause in the skip line.
 printf '{"state":"OPEN","headRefName":"feat/m","headRefOid":"%s","baseRefName":"sprint#4","baseRefOid":"","isCrossRepository":false,"url":"https://github.com/o/r/pull/7"}' "$HEAD_OID" >"$FAKE_DIR/pr.json"
 r=$(run --findings "$W/rep.md" --allow src/q.ts)
-check "no baseRefOid and a name not plain: the skip line says no baseRefOid was given" eval '[ $r = 1 ] && grep -q "gave no baseRefOid" "$W/out"'
+check "the payload gives no baseRefOid and no live tip for the base: the skip line says no baseRefOid was given" eval '[ $r = 1 ] && grep -q "gave no baseRefOid" "$W/out"'
 # N2: an --allow value and the findings-block error are printed with printf, so xpg_echo cannot forge a line.
 prjson OPEN feat/m "$HEAD_OID" false
 r=$(runopt xpg_echo --findings "$W/rep.md" --allow '../x\nsrc/fake: ok')

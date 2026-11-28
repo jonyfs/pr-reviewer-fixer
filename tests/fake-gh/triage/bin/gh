@@ -20,7 +20,8 @@ case "$1 $2" in
     cat "$D/base-tip" ;;
   "api graphql")
     # The pull request's base ref, from $FAKE_DIR/gql/<host>/<owner>/<name>/<number>.json, chosen by the
-    # --hostname and the owner, name and number variables the caller passed.
+    # --hostname and the owner, name and number variables the caller passed. With $FAKE_DIR/gql-fail it
+    # prints that answer and then exits 1, as gh does when it prints a body and still fails.
     h="" o="" r="" n=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -30,6 +31,6 @@ case "$1 $2" in
     done
     f="$D/gql/$h/$o/$r/$n.json"
     [ -n "$h" ] && [ -n "$o" ] && [ -n "$r" ] && [ -n "$n" ] && [ -f "$f" ] || exit 1
-    cat "$f" ;;
+    cat "$f"; [ -f "$D/gql-fail" ] && exit 1; exit 0 ;;
   *) echo "fake gh: unhandled $*" >&2; exit 1 ;;
 esac
