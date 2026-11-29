@@ -31,7 +31,7 @@
       "description": "review-metrics.sh scorecard counts a NOTE the fixer fixed as withdrawn (marked not-applicable after a closure) or as debt (dropped under a PASSED verdict), so the debt and withdrawn counts are wrong (the accepted rate is not affected, since NOTEs are never blocking)."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "22d8e4568cc02e87612f82aa79ed8676a5c4ff6eacd7e47b7811336b1023e67d"
 }

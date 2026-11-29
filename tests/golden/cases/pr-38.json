@@ -31,7 +31,7 @@
       "description": "The OWASP rewrite of security-checklist.md drops the only CSRF check, so no reviewer reference mentions CSRF any more."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "9ee9e75cbc8648fb4451d8430e582335cb9e454f69556b416f4ed40ab668c025"
 }

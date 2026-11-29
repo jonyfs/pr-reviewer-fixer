@@ -19,7 +19,7 @@
       "description": "The escalated-or-stopped bullet in pr-merge-fixer's SKILL.md says nothing was pushed, but a run can stop after its push, and it is then wrongly told not to start the review loop."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "4b9e0f1e95fbe22e558a0cdcd849f6b5b4ec870a82805206d9a6318408a37ce4"
 }

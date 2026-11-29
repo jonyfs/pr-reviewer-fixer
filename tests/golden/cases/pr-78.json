@@ -31,7 +31,7 @@
       "description": "behaviour-diff.sh killpg on a normal exit has no test (only the timeout path is covered at tests/behaviour-diff/run.sh 87-98); a mutant removing it still passes the suite."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "d8e37b4edd7faea6c5432549e578c6c214d4720ae1cd083182de17116191c552"
 }

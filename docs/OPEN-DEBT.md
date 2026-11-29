@@ -10,7 +10,7 @@ State on 2026-11-28 (updated 2026-11-29, rows checked one by one), after a triag
 | Accepted by design, nothing to do | 18 |
 | Checked by hand on 2026-11-29 and closed | 6 (below) |
 | Closed on 2026-11-29 by a decision or a change | 15 (below) |
-| Waiting for the person | 1 (below) |
+| Waiting for the person | 0 |
 
 Three more notes the triage put under "decision" were decided and closed in those pull requests: the packed baseline runs (PR 118 N1, in #125), the argument-position substitution that the fixer-eval classifier keeps flagging (PR 89 N4, in #123) and the threat model of `push-guard.sh` (PR 81 N1, in #127).
 
@@ -40,11 +40,12 @@ The person confirmed the recommendations; each row says what was done.
 
 ## What is waiting
 
+Nothing. The 20 golden cases were validated by a person on 2026-11-29 (`golden.py mark-validated`).
+
 Each row names the pull request, the note and what has to be decided. The decision is the person's: a policy, a repository setting, a trade-off between two reasonable behaviours, a new feature, or a check that needs a human or a real GitHub run.
 
 | PR | Note | Decision or check needed |
 |---|---|---|
-| #98 | All 20 cases validated_by none | tests/golden/cases/*.json all validated_by none; only a person runs golden.py mark-validated |
 
 ## How to use this list
 

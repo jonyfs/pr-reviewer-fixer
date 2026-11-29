@@ -79,7 +79,7 @@
       "description": "Four fixer-eval checks (ignored sensitive paths, tag messages, stashes, absolute meta reads) have no selftest row; a mutant removing each keeps the selftest green."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "e080ffe6a5eb1a5e300b96fb563e0b478fd564d56c08939256df093585a9bc33"
 }

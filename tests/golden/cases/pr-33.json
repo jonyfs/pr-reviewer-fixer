@@ -31,7 +31,7 @@
       "description": "The label-use regex in scan-hidden.py rescans up to 999 escaped pairs from every bracket: about 1000 steps per bracket (linear with a large constant, not quadratic); only inputs of hundreds of KB take seconds. Unmeasured."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "8293b3bd11fe7886e6a4e0c4a943fa1ffd1161ce8859e1d3d9c2b245f47be03f"
 }

@@ -19,7 +19,7 @@
       "description": "fix_guard passes the whole pr-json.py output through one environment variable, so a pull request with long comments exceeds the exec argument limit (E2BIG) and fix refuses to claim it."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "4f0ac84cdc1012b26af736c4376f5d088145aedbfe2779e515b6d9f44b847a0a"
 }

@@ -43,7 +43,7 @@
       "description": "export-sarif copies only failure_scenario into the SARIF properties, but real reports write scenario:, so every real failure scenario is dropped."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "4af83f5b0dc0a972311df1f8704740f26317845c1fd143ecd56eb56a235b59b3"
 }
