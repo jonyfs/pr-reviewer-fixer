@@ -346,6 +346,9 @@ EOF
     eval '! pgrep -f "^/bin/sleep $SLP\$" >/dev/null && [ $r = 3 ] && has "repro: skipped" "$W/out"'
   cleanup_probes
   # W2 (pass 2): a walker that forks every 20 ms and lets its parent exit, so each pid lives briefly.
+  # Its red on the old script is statistical (PR 97 N14, issue 104): it fails only when one listing pass
+  # outlasts a 20 ms walker generation; 4 of 5 runs were red at 294cbdd. A green here proves the fix, a
+  # single green on an old script proves nothing.
   # It prints its process group, which every later generation keeps, and stops by itself at an absolute
   # deadline past the script's worst case (the clone, the 10 s wall, 5 s kill-after and two 15 s scans),
   # so a walker the script missed is still there when the row looks (PR 97 W4).
