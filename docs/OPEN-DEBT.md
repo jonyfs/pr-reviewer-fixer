@@ -10,7 +10,7 @@ State on 2026-11-28 (updated 2026-11-29, rows checked one by one), after a triag
 | Accepted by design, nothing to do | 18 |
 | Checked by hand on 2026-11-29 and closed | 6 (below) |
 | Closed on 2026-11-29 by a decision or a change | 12 (below) |
-| Waiting for the person | 4 (below) |
+| Waiting for the person | 3 (below) |
 
 Three more notes the triage put under "decision" were decided and closed in those pull requests: the packed baseline runs (PR 118 N1, in #125), the argument-position substitution that the fixer-eval classifier keeps flagging (PR 89 N4, in #123) and the threat model of `push-guard.sh` (PR 81 N1, in #127).
 
@@ -34,6 +34,7 @@ The person confirmed the recommendations; each row says what was done.
 - PR 119 N1 (A5): the browser check was done on PR 119 and PR 132: alert, task list, table and Mermaid render in a comment. One defect (a blank table header bar) was found and fixed in PR #136.
 - Decided not to build: PR 13 N2 (mention lint), PR 19 N13 (a subcommand for step 4 of the loop), PR 21 N18 (install manifest), PR 44 N10 (cache keyed by source), PR 78 N5 (noisy-probe handling), PR 90 N2 (coarse overlap metric).
 - Decided to leave as it is: PR 97 N3 (the macOS job passed 59 of 66 on the hosted runner; PR 134, closed) and PR 97 N10 (a `TMPDIR` refusal under `/usr`, `/Library` or `/opt/homebrew` cannot be tested).
+- PR 44 N13: the rule is dropped. AGENTS.md no longer asks for the `humanizer` pass, since the skill is not installed.
 - PR 29 N5: wait until actionlint knows `queue:`; AGENTS.md line 132 asks for a clean actionlint run and 1.7.12 rejects the key.
 
 ## What is waiting
@@ -42,7 +43,6 @@ Each row names the pull request, the note and what has to be decided. The decisi
 
 | PR | Note | Decision or check needed |
 |---|---|---|
-| #44 | N13 | Checked 2026-11-29: the humanizer skill AGENTS.md asks for is not installed in the user skills or in the repository, so the pass cannot run here. Install it, or drop the rule. |
 | #70 | N2 | Checked 2026-11-29: `gh api repos/jonyfs/pr-reviewer-fixer/branches/main` says protected=false with no required checks. Whether main gets protection is the owner's repository setting. |
 | #77 | N2 | Checked 2026-11-29: same state as PR 70 N2 (protected=false, no required checks), so review-gate is not a required check today. Whether it should become one is the owner's repository setting. |
 | #98 | All 20 cases validated_by none | tests/golden/cases/*.json all validated_by none; only a person runs golden.py mark-validated |
