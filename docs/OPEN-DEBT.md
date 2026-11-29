@@ -34,8 +34,8 @@ The person confirmed the recommendations; each row says what was done.
 - PR 119 N1 (A5): the browser check was done on PR 119 and PR 132: alert, task list, table and Mermaid render in a comment. One defect (a blank table header bar) was found and fixed in PR #136.
 - Decided not to build: PR 13 N2 (mention lint), PR 19 N13 (a subcommand for step 4 of the loop), PR 21 N18 (install manifest), PR 44 N10 (cache keyed by source), PR 78 N5 (noisy-probe handling), PR 90 N2 (coarse overlap metric).
 - Decided to leave as it is: PR 97 N3 (the macOS job passed 59 of 66 on the hosted runner; PR 134, closed) and PR 97 N10 (a `TMPDIR` refusal under `/usr`, `/Library` or `/opt/homebrew` cannot be tested).
-- PR 44 N13: AGENTS.md now asks for the `humanizer` pass when the skill is installed, and for a line in the pull request description when it is not (the skill is not installed here).
-- PR 70 N2 and PR 77 N2: `main` is protected on GitHub with `review-gate` as the required status check, no required human review, force pushes and deletions refused; administrators are not forced (`enforce_admins` false).
+- PR 44 N13: the rule is dropped. AGENTS.md no longer asks for the `humanizer` pass, since the skill is not installed.
+- PR 70 N2 and PR 77 N2: `main` is protected on GitHub with `review-gate` as the required status check, no required human review, force pushes and deletions refused; administrators are held to it too (`enforce_admins` true).
 - PR 29 N5: wait until actionlint knows `queue:`; AGENTS.md line 132 asks for a clean actionlint run and 1.7.12 rejects the key.
 
 ## What is waiting
