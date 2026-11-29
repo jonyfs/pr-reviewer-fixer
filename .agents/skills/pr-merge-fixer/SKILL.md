@@ -188,7 +188,7 @@ when nothing was escalated and `[!WARNING]` when something was.
 > [!TIP]
 > ✅ **Resolved 3 files**: the review is owed on the new head
 
-| | |
+| Field | Value |
 |---|---|
 | **Resolved** | ✅ 3 files |
 | **Escalated** | 0 |
