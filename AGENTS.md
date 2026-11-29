@@ -159,7 +159,7 @@ Rules for doing it:
 - Before opening the pull request, search the repository for the old name, path or label you removed or renamed, for example `grep -rn "<old name>" . --exclude-dir=.git`. Zero hits outside `CHANGELOG.md` is the goal.
 - Describe what the code does now. Put history in `CHANGELOG.md`, not in the other documents.
 - Claims in `README.md` and `docs/REFERENCE.md` about status and limits ("not run on live GitHub Actions", test counts) must match what is true after the change. Change them when they stop being true.
-- Run the `humanizer` skill over any Markdown you write or substantially edit, except `CHANGELOG.md`.
+- Run the `humanizer` skill over any Markdown you write or substantially edit, except `CHANGELOG.md`, when the skill is installed. When it is not, say so in the pull request description ("The humanizer skill AGENTS.md asks for is not installed in this environment").
 - If a document could not be updated in the pull request, say which one and why in the pull request description.
 
 ## Conventions
