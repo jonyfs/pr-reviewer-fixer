@@ -11,8 +11,8 @@
       "source_id": "W2",
       "file": "tests/run-all.sh",
       "lines": [
-        117,
-        117
+        119,
+        119
       ],
       "dimension": "testing",
       "severity": "WARNING",

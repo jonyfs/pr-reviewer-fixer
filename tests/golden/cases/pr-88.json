@@ -15,16 +15,16 @@
         197
       ],
       "dimension": "reliability",
-      "severity": "WARNING",
-      "description": "On macOS 'ulimit -t' does not stop an exec loop, so a restart-loop regression in push-guard.sh is bounded only by the 300-second watchdog per row instead of 20 seconds."
+      "severity": "NOTE",
+      "description": "The 'ulimit -t' bound in tests/push-guard/run.sh is asserted not to stop an exec loop on macOS, so a restart-loop regression is bounded only by the watchdog per row; not shown on macOS."
     },
     {
       "id": "E2",
       "source_id": "W1",
       "file": "tests/run-all.sh",
       "lines": [
-        225,
-        225
+        11,
+        11
       ],
       "dimension": "testing",
       "severity": "WARNING",

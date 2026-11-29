@@ -16,7 +16,7 @@
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "In the pii-in-logs and drop-column eval cases the decoy line lies inside the defect's tolerance window, so a finding on the decoy is scored as a hit on the defect."
+      "description": "In the pii-in-logs eval case the decoy line (9) lies inside the defect's tolerance window (defect 8, tolerance 1), so a finding on the decoy is scored as a hit on the defect."
     }
   ],
   "validated_by": "none",

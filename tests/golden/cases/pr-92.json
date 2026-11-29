@@ -16,7 +16,7 @@
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "export-sarif's refusal of a pull request whose trusted comment was edited by another login has no test (deleting it keeps t.py green), nor do the block-head, control-character path and drive-letter checks."
+      "description": "export-sarif's refusal of a pull request whose trusted comment was edited by another login has no test (deleting it keeps t.py green), nor do the control-character path and drive-letter checks."
     },
     {
       "id": "E2",

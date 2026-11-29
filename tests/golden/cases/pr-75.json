@@ -11,8 +11,8 @@
       "source_id": "W2",
       "file": ".agents/skills/pr-fixer/scripts/push-guard.sh",
       "lines": [
-        95,
-        95
+        98,
+        98
       ],
       "dimension": "security",
       "severity": "WARNING",

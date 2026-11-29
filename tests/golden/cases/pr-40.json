@@ -15,8 +15,8 @@
         550
       ],
       "dimension": "reliability",
-      "severity": "WARNING",
-      "description": "halt runs tok() on the extension marker's state and reason, so it reads them differently from budget and from the previous release, although the release says the reading is unchanged."
+      "severity": "NOTE",
+      "description": "halt runs tok() on the extension marker's state and reason, so it reads them differently from budget (for example a hand-written or edited marker with mixed-case keys), although the release says the reading is unchanged. Script-written markers use lowercase keys, so the practical impact is small."
     }
   ],
   "validated_by": "none",

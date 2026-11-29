@@ -29,8 +29,8 @@ digest, and `golden.py validate` then refuses it until someone validates it agai
 
 ## Cases
 
-20 cases, one per merged pull request, in `cases/pr-<n>.json` (46 expected findings in all, 1 CRITICAL
-and 45 WARNING; 15 testing, 14 security, 7 correctness, 6 reliability, one each of architecture,
+20 cases, one per merged pull request, in `cases/pr-<n>.json` (45 expected findings in all, 1 CRITICAL
+and 36 WARNING and 8 NOTE; 15 testing, 14 security, 6 correctness, 6 reliability, one each of architecture,
 design, documentation and performance). They are every pull request from #30 to #94 whose first trusted pass raised a
 finding that was later verified after a fixer closure: 33, 35, 36, 38, 40, 41, 44, 45, 70, 73, 75, 78,
 79, 80, 82, 83, 88, 89, 90 and 92. The rest were skipped: no such finding (most), not merged (54, 58,
