@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.27.1
+
+Fixes found while closing the debt list, and the golden set read by a person.
+
+- **`check-version.sh`** (PR 133, three copies): inside a checkout of this repository that is older than the
+  latest release, the notice stays silent. It used to ask a question that `update.sh` then refused.
+- **`update.sh`** (PR 130, three copies): both downloads carry `--max-filesize`.
+- **`harness-loop.md`** (PR 137, three copies): the dispatch brief also sets `PR_SKILLS_NO_UPDATE_CHECK=1`.
+- **`repro-sandbox.sh`** (PR 137): a survivor of the process group is reported and the result skipped; it is
+  never killed by a pid that may have been reused.
+- **Report template** (PR 136): the summary table has a header row, `Field` and `Value`.
+- **Tests and documents** (PRs 138 to 147): the 20 golden cases corrected after a read of each one and validated
+  by a person; `main` is protected with `review-gate` required; `docs/OPEN-DEBT.md` has no waiting row.
+
 ## 0.27.0
 
 The declared-debt sweep: a triage of the 291 notes the reviews left as debt found 223 closed, and the rest is
