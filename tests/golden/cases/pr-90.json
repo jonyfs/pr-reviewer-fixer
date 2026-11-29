@@ -16,7 +16,7 @@
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "A mutant of review-metrics.sh that disables the deleted-comment trust rule survives the whole suite (tests/review-metrics sets deletedComments to [] and has no row with a deleted comment); other rules (pair filter, heads check, safe(), id drift guard) are untested the same way, count not confirmed."
+      "description": "Three mutants of review-metrics.sh survive the suite: the deleted-comment trust rule, safe()'s control-character filter and the per-dimension pair filter (no row has a deleted comment). The heads check is covered: its mutant fails a row."
     },
     {
       "id": "E2",
