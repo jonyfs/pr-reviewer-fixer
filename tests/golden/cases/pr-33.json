@@ -16,7 +16,7 @@
       ],
       "dimension": "security",
       "severity": "WARNING",
-      "description": "path-floor.sh does not list Woodpecker's .woodpecker.yaml or Buildkite's default pipeline files as CI configuration, so a change to them gets no security floor; same lists in the identical copy .agents/skills/pr-fixer/scripts/path-floor.sh."
+      "description": "path-floor.sh does not list Woodpecker's .woodpecker.yaml (only .woodpecker.yml) as CI configuration, so a change to it gets no security floor; same list in the identical copy .agents/skills/pr-fixer/scripts/path-floor.sh."
     },
     {
       "id": "E2",
@@ -27,8 +27,8 @@
         148
       ],
       "dimension": "performance",
-      "severity": "WARNING",
-      "description": "The label-use regex in scan-hidden.py rescans up to 999 escaped pairs from every bracket, so a long run of escaped brackets makes the scan take seconds (quadratic time); same code in the identical copy .agents/skills/pr-fixer/scripts/scan-hidden.py."
+      "severity": "NOTE",
+      "description": "The label-use regex in scan-hidden.py rescans up to 999 escaped pairs from every bracket: about 1000 steps per bracket (linear with a large constant, not quadratic); only inputs of hundreds of KB take seconds. Unmeasured."
     }
   ],
   "validated_by": "none",

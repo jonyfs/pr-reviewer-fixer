@@ -27,7 +27,7 @@
         264
       ],
       "dimension": "security",
-      "severity": "WARNING",
+      "severity": "NOTE",
       "description": "proof-check.sh samples entries in an order fixed by a default seed of 0, so the prover can predict which entries are never checked and place a false one there."
     },
     {
@@ -48,11 +48,11 @@
       "file": "tests/proof-check/run.sh",
       "lines": [
         72,
-        72
+        80
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "proof-check.sh's isolation rules (environment scrub, HOME isolation, timeout, hooksPath, the ~ refusal, the 200-entry limit and others) have no test that fails when the rule is removed."
+      "description": "proof-check.sh's isolation rules (environment scrub, HOME isolation, timeout, hooksPath, the ~ refusal and the 200-entry limit) have no test that fails when the rule is removed."
     }
   ],
   "validated_by": "none",

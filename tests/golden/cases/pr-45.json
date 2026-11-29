@@ -28,7 +28,7 @@
       ],
       "dimension": "correctness",
       "severity": "WARNING",
-      "description": "harness-loop.md runs step 0 only on entry, so a base that moves into a conflict after a BLOCKED verdict never reaches the merge fixer and passes on an unchanged head use up the cycle budget."
+      "description": "harness-loop.md runs step 0 only on entry and after PASSED, so a base that moves into a conflict after a BLOCKED verdict never reaches the merge fixer."
     },
     {
       "id": "E3",

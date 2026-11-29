@@ -21,10 +21,10 @@
     {
       "id": "E2",
       "source_id": "W1",
-      "file": "tests/fix-ledger/run.sh",
+      "file": ".agents/skills/pr-fixer/scripts/fix-ledger.sh",
       "lines": [
-        188,
-        188
+        312,
+        315
       ],
       "dimension": "testing",
       "severity": "WARNING",

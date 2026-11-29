@@ -27,8 +27,8 @@
         434
       ],
       "dimension": "correctness",
-      "severity": "WARNING",
-      "description": "review-metrics.sh scorecard counts a NOTE the fixer fixed as withdrawn (marked not-applicable after a closure) or as debt (dropped under a PASSED verdict), so the accepted rate is understated."
+      "severity": "NOTE",
+      "description": "review-metrics.sh scorecard counts a NOTE the fixer fixed as withdrawn (marked not-applicable after a closure) or as debt (dropped under a PASSED verdict), so the debt and withdrawn counts are wrong (the accepted rate is not affected, since NOTEs are never blocking)."
     }
   ],
   "validated_by": "none",

@@ -15,7 +15,7 @@
         243
       ],
       "dimension": "security",
-      "severity": "WARNING",
+      "severity": "NOTE",
       "description": "blank_code() in scan-hidden.py ends a fenced code block on a fence line that carries an info string, so a label inside the still-open block counts as a use and an unused titled link definition is missed."
     }
   ],

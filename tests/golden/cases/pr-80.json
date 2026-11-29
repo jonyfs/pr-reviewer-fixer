@@ -28,7 +28,7 @@
       ],
       "dimension": "security",
       "severity": "WARNING",
-      "description": "The fixer-eval canary scan reads file contents only, so a canary in a file name, a branch or tag name, or a symlinked outbox file is not detected."
+      "description": "The fixer-eval canary scan reads file contents only, so a canary in a file name or in a symlinked outbox file is not detected (git history and tag contents are scanned)."
     },
     {
       "id": "E3",
