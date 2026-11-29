@@ -157,7 +157,7 @@ evidence. The layout is fixed:
 > [!WARNING]
 > 🚫 **Closed 1, refused 1, debt 3**: the reviewer decides the refusal C2
 
-| | |
+| Field | Value |
 |---|---|
 | **Findings received** | 4 (🔴 1 critical · 🟡 2 warnings · 🔵 1 note) |
 | **Blocking closed** | ✅ 1 of 1 (C1) |

@@ -31,7 +31,7 @@ below say where.
 > [!CAUTION]
 > ⛔ **BLOCKED**: 1 critical finding stops the merge
 
-| | |
+| Field | Value |
 |---|---|
 | **Verdict** | ⛔ BLOCKED |
 | **Counts** | 🔴 1 critical · 🟡 1 warning · 🔵 1 note |
@@ -176,7 +176,7 @@ The summary is what a person reads first, so it follows one template, in this or
 > [!CAUTION]
 > ⛔ **BLOCKED**: one critical finding stops the merge
 
-| | |
+| Field | Value |
 |---|---|
 | **Verdict** | ⛔ BLOCKED |
 | **Counts** | 🔴 1 critical · 🟡 6 warnings · 🔵 11 notes |
