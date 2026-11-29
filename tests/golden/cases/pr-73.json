@@ -31,7 +31,7 @@
       "description": "The mode-700 test runs BSD 'stat -f %Lp' first; GNU stat prints file-system status and exits 1, so on Linux the row reads that text plus 700 and fails."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "67d402e8cad79d397936818fc90f4609213bf94db5413ac0fff591cce4c02082"
 }

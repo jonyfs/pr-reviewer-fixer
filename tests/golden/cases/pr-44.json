@@ -43,7 +43,7 @@
       "description": "The docs say any update failure leaves the old install unchanged, but install.sh replaces one skill at a time, so a later failure leaves a mixed install and the message does not say to run update.sh again."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "a958cf366a2bdaaa2b07b294b21cc26e96f85f1725da7831f4e8b6d314cc107d"
 }

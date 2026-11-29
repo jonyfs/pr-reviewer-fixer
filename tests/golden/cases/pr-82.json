@@ -55,7 +55,7 @@
       "description": "proof-check.sh's isolation rules (environment scrub, HOME isolation, timeout, hooksPath, the ~ refusal and the 200-entry limit) have no test that fails when the rule is removed."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "32567d3e36f023cba40537d32b57cedfe1cc07a0324aec6c2714e80e19f8cdd0"
 }

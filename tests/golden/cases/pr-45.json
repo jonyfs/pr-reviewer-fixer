@@ -55,7 +55,7 @@
       "description": "No update test asserts that pr-merge-fixer is updated, or that an install without it does not gain it."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "ae74873565720b5dac4b2b6871c7649ccc620f92476f79cfe751fd1aaae17bf1"
 }

@@ -31,7 +31,7 @@
       "description": "The restart test in push-guard.sh greps the env output with no once-only guard, so an env value holding a newline then BASHOPTS= or SHELLOPTS= (or GREP_OPTIONS=-v) makes it re-exec itself forever; same line in the identical copy .agents/skills/pr-merge-fixer/scripts/push-guard.sh."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "383be3c329768c5bd4fabb6f782c144694799d99062329df6f931a75c094d138"
 }

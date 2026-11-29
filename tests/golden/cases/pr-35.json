@@ -19,7 +19,7 @@
       "description": "In the pii-in-logs eval case the decoy line (9) lies inside the defect's tolerance window (defect 8, tolerance 1), so a finding on the decoy is scored as a hit on the defect."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "5f96b68d1249ccd987b84578b3af3e10d339ee28ec6c68fd6266b5e3322d1900"
 }

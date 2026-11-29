@@ -19,7 +19,7 @@
       "description": "push-guard.sh puts the base branch name unescaped into the gh api path, so a name with '#', a percent escape or a gh placeholder reads another ref, whose history then escapes the scope, link and secret checks; same line in the identical copy .agents/skills/pr-merge-fixer/scripts/push-guard.sh."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "e912cc806ed137b4124df326e4f542f11f749a1faed97ed815d560a4926bc25a"
 }

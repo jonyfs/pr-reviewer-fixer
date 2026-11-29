@@ -31,7 +31,7 @@
       "description": "The fix-ledger trust branches (deleted by another login, edited by another login, edited verdict, closure anchoring) have no test that fails when they are broken."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "6db95beb4bb871340c555390a89221573fbd6b411425cef3373b8854d072540c"
 }

@@ -31,7 +31,7 @@
       "description": "Ruby %W support is added to the fixer-eval read classifier, but no selftest row exercises it."
     }
   ],
-  "validated_by": "none",
-  "validated_at": null,
-  "validated_digest": null
+  "validated_by": "jonyfs",
+  "validated_at": "2026-11-29",
+  "validated_digest": "abea035d1631a730ad7a98344a405194834423c0fdb35c3c53b19320713eb9dd"
 }
