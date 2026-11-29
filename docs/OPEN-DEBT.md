@@ -42,11 +42,6 @@ The person confirmed the recommendations; each row says what was done.
 
 Nothing. The 20 golden cases were validated by a person on 2026-11-29 (`golden.py mark-validated`).
 
-Each row names the pull request, the note and what has to be decided. The decision is the person's: a policy, a repository setting, a trade-off between two reasonable behaviours, a new feature, or a check that needs a human or a real GitHub run.
-
-| PR | Note | Decision or check needed |
-|---|---|---|
-
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
