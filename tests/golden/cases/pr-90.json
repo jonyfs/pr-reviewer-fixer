@@ -16,7 +16,7 @@
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "Eight of 18 mutants of review-metrics.sh survive the whole suite (deleted-comment trust rule, per-dimension pair filter, heads check, safe(), id drift guard and others), so those rules are untested."
+      "description": "A mutant of review-metrics.sh that disables the deleted-comment trust rule survives the whole suite (tests/review-metrics sets deletedComments to [] and has no row with a deleted comment); other rules (pair filter, heads check, safe(), id drift guard) are untested the same way, count not confirmed."
     },
     {
       "id": "E2",
