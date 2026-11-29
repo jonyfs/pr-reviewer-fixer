@@ -494,7 +494,8 @@ run_pid=""
 # Whatever is still in the session after the kill survived it (bwrap's PID namespace has ended the rest).
 sleep 0.2
 if /usr/bin/pgrep -s "$sid" >/dev/null 2>&1; then
-  /usr/bin/pkill -KILL -s "$sid" 2>/dev/null
+  # Reported, not killed again: the session id is the leader's pid, which can be reused once the leader is gone,
+  # so a second pkill by it could hit an unrelated session (PR 97 N13).
   echo "repro-sandbox: a process of the repro survived the kill of its session" >&2
   echo "repro: skipped (a process of the repro survived the kill, backend $backend)"; exit 3
 fi
