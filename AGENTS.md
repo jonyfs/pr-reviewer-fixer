@@ -7,7 +7,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 The hidden-text scanner reports every comment opener, details tag and hidden element in each changed file that GitHub
 may render as Markdown (PR 67, fail closed). The examples of review markers are written with a bracket form,
-`<!-[-]`, so the raw text holds no literal opener (PR 69); an agent that writes a real marker uses the plain form, without the brackets. Each reported
+`<!-[-]`, so the raw text holds no literal opener (PR 69); an agent that writes a real marker uses the plain form, without the brackets. The same holds for the details tag: `<detail[s]>` in a document stands for the details tag, and an agent never copies it literally into a comment, because the scanner flags the real tag. Each reported
 hit is still judged: a new comment with an instruction is a candidate CRITICAL.
 
 ## What this repository is
