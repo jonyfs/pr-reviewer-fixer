@@ -16,7 +16,7 @@
       ],
       "dimension": "testing",
       "severity": "WARNING",
-      "description": "Three mutants of review-metrics.sh survive the suite: the deleted-comment trust rule, safe()'s control-character filter and the per-dimension pair filter (no row has a deleted comment). The heads check is covered: its mutant fails a row."
+      "description": "Of 19 mutants of review-metrics.sh, 10 survive tests/review-metrics, among them the deleted-comment trust rule, safe(), the per-dimension pair filter, the id drift guard, the head length and same-length heads checks. The other 9 are caught."
     },
     {
       "id": "E2",
