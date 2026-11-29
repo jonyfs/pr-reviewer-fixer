@@ -43,5 +43,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: GNU timeout for the suite (gtimeout)
+        run: brew install coreutils
       - name: sandboxed-repro suite (sandbox-exec)
         run: bash tests/repro-sandbox/run.sh .agents/skills/pr-reviewer/scripts </dev/null
