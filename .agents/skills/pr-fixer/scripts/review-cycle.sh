@@ -2495,10 +2495,17 @@ cmd_lint_report() {
   fi
   # The path floor (path-floor.sh, shipped beside this script in both skills): the units the paths
   # of this change make mandatory. A floor that cannot be computed is not an empty floor.
-  local floor frc
+  local floor frc lvl lrc want_level
   floor="$(bash "$(dirname "$0")/path-floor.sh" "${floor_args[@]}")"; frc=$?
   if [ "$frc" -ne 0 ]; then
     rm -f "$tmp"; echo "review-cycle: path-floor.sh could not read the changed paths (exit $frc), so the mandatory units are unknown, INCONCLUSIVE" >&2; return 2
+  fi
+  # The review level the project policy asks for (quick, normal or thorough; normal with no policy). A report may run
+  # deeper than the policy asks, never shallower, and says so in a `Review level:` line (no line reads as normal).
+  lvl="$(bash "$(dirname "$0")/path-floor.sh" --level "${floor_args[@]}")"; lrc=$?
+  want_level="${lvl#level }"
+  if [ "$lrc" -ne 0 ] || [ "$lvl" = "$want_level" ]; then
+    rm -f "$tmp"; echo "review-cycle: path-floor.sh could not read the review level (exit $lrc), INCONCLUSIVE" >&2; return 2
   fi
   local block brc
   block="$(findings_block_json "$report" 2>&1)"; brc=$?
@@ -2509,7 +2516,7 @@ cmd_lint_report() {
     echo "  - ${block#review-cycle: }"
     return 1
   fi
-  X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
+  X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
 import json, os, re, sys
 
 report = open(os.environ["X_REPORT"], encoding="utf-8", errors="replace").read()
@@ -2617,6 +2624,16 @@ if not re.search(r"Declined to judge:", report):
 mode = re.search(r"^\s*Review mode:\s*(separate agents|single session)\.?\s*$", report, re.M | re.I)
 if not mode:
     problems.append("the coverage note has no `Review mode:` line (write `separate agents` or `single session`)")
+# The review level (path-floor.sh --level): the report may run deeper than the project policy asks, never shallower.
+# A report with no `Review level:` line says normal. The floor's units are checked below at every level.
+_rank = {"quick": 0, "normal": 1, "thorough": 2}
+_lv = re.search(r"^\s*Review level:\s*(\S+?)\.?\s*$", report, re.M | re.I)
+_stated = (_lv.group(1).lower() if _lv else "normal")
+if _stated not in _rank:
+    problems.append("`Review level:` must be quick, normal or thorough, not `%s`" % _stated)
+elif _rank[_stated] < _rank.get(os.environ.get("X_LEVEL", "normal"), 1):
+    problems.append("the project policy asks for review level %s and the report says %s; write `Review level: %s` or deeper"
+                    % (os.environ.get("X_LEVEL"), _stated, os.environ.get("X_LEVEL")))
 
 # The path floor: each mandatory unit must be in the block's `mandatory_units` field with status `run`,
 # and a unit the floor wants at `max` with `effort: max`. A malformed field is refused whatever the

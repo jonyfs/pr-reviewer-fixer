@@ -491,7 +491,10 @@ for check in \
   "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop" \
   "pr-reviewer/scripts/path-floor.sh|read ONLY from the|the project policy is read from the base only (Claude Ship idea 4)" \
   "pr-reviewer/scripts/path-floor.sh|The policy only ADDS rows|the policy never removes or lowers a built-in unit (Claude Ship idea 4)" \
-  "pr-reviewer/references/agents-and-dispatch.md|which \`path-floor.sh\` reads only from the|the dispatch reference says the policy comes from the base (Claude Ship idea 4)"; do
+  "pr-reviewer/references/agents-and-dispatch.md|which \`path-floor.sh\` reads only from the|the dispatch reference says the policy comes from the base (Claude Ship idea 4)" \
+  "pr-reviewer/references/execution-profiles.md|The level never lowers the floor|a level never lowers a floor unit (Claude Ship idea 5)" \
+  "pr-reviewer/references/execution-profiles.md|a docs path marked \`quick\` beside a code path is \`normal\`|a mixed change is never quick (Claude Ship idea 5)" \
+  "pr-reviewer/scripts/path-floor.sh|A change that mixes a \`quick\` docs|the header states the mixed-change rule (Claude Ship idea 5)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
