@@ -17,6 +17,27 @@
 #                                   `filename`, and `previous_filename` for a rename); lint-report uses this
 #   path-floor.sh --files <file>    a NUL-separated list of paths, as `git diff --name-only -z` prints it
 #                                   (tests and offline use)
+#   path-floor.sh --files <file> --policy <file>
+#                                   the same, with the project policy read from <file> (tests and offline use)
+#
+# PROJECT POLICY. A repository may add units to the floor in `.github/review-policy.json`, read ONLY from the
+# base commit (`git show <base>:<path>`, or the contents API at the pull request's `baseRefOid`), never from
+# the head: a pull request cannot loosen or reshape its own review. The policy only ADDS rows; it never removes
+# one of the built-in floor, and a rule's `max` never lowers a built-in `max`. A missing file is no policy; a
+# file that is present and not valid is exit 2 (a broken policy on the base stops every review, which is correct:
+# nothing was read). The file is JSON (no YAML parser is assumed), version 1:
+#
+#   {"version": 1, "rules": [
+#     {"purpose": "why this rule exists, in words",
+#      "paths": ["db/migrations/**", "*.sql", "billing/pay.py"],
+#      "units": [{"unit": "data-integrity", "effort": "max"}]}]}
+#
+# Every key is required and unknown or duplicate keys are refused. `paths` take three forms only, compared
+# case-insensitively like the built-in floor: an exact path, `dir/**` (everything under dir) and `*.ext`
+# (any file ending in .ext, at any depth). `unit` is one of security, data-integrity, reliability, operability,
+# privacy, dependencies; `effort` is max or standard. At most 512 rules, 64 paths per rule, 448 KiB. A change to
+# the policy file itself is a security unit at `max`. A rule that matches no changed path adds nothing; a changed
+# path that no rule covers is not an error, because the policy is additive.
 #
 # The floor is read only from a structured list of paths, never from diff text. A unified diff is
 # text the author shapes (a form feed, a coloured `gh pr diff`, a rename section), and three review
@@ -96,11 +117,12 @@
 set -u
 
 die2() { echo "path-floor: $*" >&2; exit 2; }
-USAGE="usage: path-floor.sh <base> <head> | --pr <n> | --files <file>"
+USAGE="usage: path-floor.sh <base> <head> | --pr <n> | --files <file> [--policy <file>]"
 
-mode="" base="" head="" file="" pr=""
+mode="" base="" head="" file="" pr="" policy_file=""
 case "${1:-}" in
-  --files) [ $# -eq 2 ] || die2 "$USAGE"; mode="files"; file="$2" ;;
+  --files) mode="files"; file="${2:-}"
+           case $# in 2) ;; 4) [ "$3" = "--policy" ] || die2 "$USAGE"; policy_file="$4" ;; *) die2 "$USAGE" ;; esac ;;
   --pr) [ $# -eq 2 ] || die2 "$USAGE"; mode="pr"; pr="$2"
         case "$pr" in ''|*[!0-9]*) die2 "--pr needs a pull request number; $USAGE" ;; esac ;;
   -h|--help) awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$0"; exit 0 ;;
@@ -127,7 +149,48 @@ case "$mode" in
       || die2 "gh could not list the files of #$pr, so the floor is unknown" ;;
 esac
 
-X_MODE="$mode" X_IN="$tmp" X_META="$meta" python3 -I - <<'PY'
+# The project policy, from the base only. POLICY_PATH is where the rules live; an absent file is no policy.
+POLICY_PATH=".github/review-policy.json"
+pol="$(mktemp)" || die2 "could not create a temporary file"
+trap 'rm -f "$tmp" "$meta" "$pol"' EXIT
+: >"$pol"
+case "$mode" in
+  git)
+    # ls-tree names the entry and its mode, so a symlink or a submodule is refused instead of followed.
+    entry="$(git ls-tree "$base" -- "$POLICY_PATH" 2>/dev/null)" || die2 "git could not read the tree of $base, so the policy is unknown"
+    if [ -n "$entry" ]; then
+      case "$entry" in
+        "100644 blob "*|"100755 blob "*) git show "$base:$POLICY_PATH" >"$pol" 2>/dev/null || die2 "git could not read $POLICY_PATH at $base" ;;
+        *) die2 "$POLICY_PATH at $base is not a regular file (a symlink or a submodule), so the policy is unknown" ;;
+      esac
+      echo present >"$pol.state"
+    fi ;;
+  files)
+    if [ -n "$policy_file" ]; then
+      [ -r "$policy_file" ] && [ -f "$policy_file" ] || die2 "cannot read the policy file $policy_file"
+      cat -- "$policy_file" >"$pol" || die2 "cannot read the policy file $policy_file"
+      echo present >"$pol.state"
+    fi ;;
+  pr)
+    boid="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh pr view "$pr" --json baseRefOid --jq .baseRefOid 2>/dev/null)" \
+      || die2 "gh could not read the base of #$pr, so the policy is unknown"
+    case "$boid" in ''|*[!0-9a-f]*) die2 "gh gave no base commit for #$pr, so the policy is unknown" ;; esac
+    if cont="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh api "repos/{owner}/{repo}/contents/$POLICY_PATH?ref=$boid" 2>"$pol.err")"; then
+      printf '%s' "$cont" | python3 -I -c '
+import base64, json, sys
+d = json.load(sys.stdin)
+if not isinstance(d, dict) or d.get("type") != "file" or d.get("encoding") != "base64":
+    sys.exit(3)
+sys.stdout.buffer.write(base64.b64decode(d["content"]))' >"$pol" 2>/dev/null \
+        || die2 "$POLICY_PATH at the base of #$pr is not a regular file, so the policy is unknown"
+      echo present >"$pol.state"
+    elif ! grep -q "HTTP 404" "$pol.err" 2>/dev/null; then
+      die2 "gh could not read $POLICY_PATH at the base of #$pr, so the policy is unknown"
+    fi ;;
+esac
+trap 'rm -f "$tmp" "$meta" "$pol" "$pol.state" "$pol.err"' EXIT
+
+X_MODE="$mode" X_IN="$tmp" X_META="$meta" X_POLICY="$pol" X_POLICY_STATE="$pol.state" python3 -I - <<'PY'
 import json, os, re, sys
 
 def fail(msg):
@@ -252,6 +315,8 @@ def units(path):
             or base in ("action.yml", "action.yaml", "dockerfile", "containerfile")
             or base.startswith(("dockerfile.", "containerfile.")) or base.endswith(".dockerfile")):
         out.append(("security", "max"))
+    if p == ".github/review-policy.json":
+        out.append(("security", "max"))
     # camelCase and PascalCase name the same words without a delimiter (AuthService.ts,
     # jwtUtils.go, OAuth2Client.ts), so the original-case path is also read with its humps split.
     # A plural acronym keeps its letters together and loses its s (parseJWTs.go is parse-JWT-s,
@@ -278,6 +343,91 @@ rows = set()
 for path in paths:
     for unit, effort in units(path):
         rows.add((unit, effort, path))
+
+# ---- the project policy (read from the base by the shell above; absent means none) -------------------------
+POLICY_UNITS = ("security", "data-integrity", "reliability", "operability", "privacy", "dependencies")
+POLICY_EFFORTS = ("max", "standard")
+
+def pairs(items):
+    d = {}
+    for k, v in items:
+        if k in d:
+            fail("the policy repeats the key `%s`" % k)
+        d[k] = v
+    return d
+
+def load_policy():
+    if not os.path.exists(os.environ["X_POLICY_STATE"]):
+        return []
+    raw = open(os.environ["X_POLICY"], "rb").read()
+    if len(raw) > 448 * 1024:
+        fail("the policy file is over 448 KiB")
+    try:
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs)
+    except (ValueError, UnicodeDecodeError) as e:
+        fail("the policy file is not valid JSON (%s)" % str(e)[:80])
+    if not isinstance(doc, dict) or set(doc) != {"version", "rules"} or doc["version"] != 1 or type(doc["version"]) is not int:
+        fail("the policy must be an object with exactly `version` (1) and `rules`")
+    rules = doc["rules"]
+    if not isinstance(rules, list) or len(rules) > 512:
+        fail("`rules` must be a list of at most 512 rules")
+    out = []
+    for i, r in enumerate(rules):
+        where = "rule %d" % (i + 1)
+        if not isinstance(r, dict) or set(r) != {"purpose", "paths", "units"}:
+            fail("%s must have exactly `purpose`, `paths` and `units`" % where)
+        if not isinstance(r["purpose"], str) or not r["purpose"].strip() or len(r["purpose"]) > 300:
+            fail("%s needs a `purpose` of 1 to 300 characters" % where)
+        pats = r["paths"]
+        if not isinstance(pats, list) or not pats or len(pats) > 64 or not all(isinstance(x, str) for x in pats):
+            fail("%s needs 1 to 64 `paths` strings" % where)
+        compiled = []
+        for pat in pats:
+            q = pat.lower()
+            if not q or q.startswith("/") or ".." in q.split("/") or "\\" in q or any(c in q for c in "?[]{}!") or "\0" in q:
+                fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
+            if q.endswith("/**"):
+                d = q[:-3]
+                if not d or "*" in d:
+                    fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
+                compiled.append(("dir", d + "/"))
+            elif q.startswith("*."):
+                ext = q[1:]
+                if "*" in ext or "/" in ext:
+                    fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
+                compiled.append(("ext", ext))
+            else:
+                if "*" in q:
+                    fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
+                compiled.append(("exact", q))
+        us = r["units"]
+        if not isinstance(us, list) or not us or len(us) > 16:
+            fail("%s needs 1 to 16 `units`" % where)
+        pairs_ue = []
+        for u in us:
+            if not isinstance(u, dict) or set(u) != {"unit", "effort"} or u["unit"] not in POLICY_UNITS or u["effort"] not in POLICY_EFFORTS:
+                fail("%s has a unit that is not {unit: one of %s, effort: max|standard}" % (where, ", ".join(POLICY_UNITS)))
+            pairs_ue.append((u["unit"], u["effort"]))
+        out.append((compiled, pairs_ue))
+    return out
+
+def policy_hit(compiled, path):
+    q = path.lower()
+    base_name = q.rsplit("/", 1)[-1]
+    for kind, v in compiled:
+        if kind == "exact" and q == v:
+            return True
+        if kind == "dir" and q.startswith(v):
+            return True
+        if kind == "ext" and base_name.endswith(v) and base_name != v:
+            return True
+    return False
+
+for compiled, pairs_ue in load_policy():
+    for path in paths:
+        if policy_hit(compiled, path):
+            for unit, effort in pairs_ue:
+                rows.add((unit, effort, path))
 for unit, effort, path in sorted(rows):
     print("%s %s %s" % (unit, effort, path))
 PY

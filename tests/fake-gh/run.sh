@@ -1045,6 +1045,78 @@ check "path-floor: git cannot resolve a commit -> 2 (I50)" eq "$r" 2
 nul() { printf '%s\0' "$@"; }
 nul .github/workflows/x.yml package.json "my file.ts" $'odd\nname.ts' >"$W/pf.z"
 "$PF" --files "$W/pf.z" >"$W/pf.out" 2>&1; r=$?
+# ---- the project policy (.github/review-policy.json, read from the base only) -------------------
+POL="$W/policy.json"
+pf_pol() { # <policy json> <path>...: the floor of those paths under that policy
+  printf '%s' "$1" >"$POL"; shift; local lst="$W/pf-list"; : >"$lst"; for x in "$@"; do printf '%s\0' "$x" >>"$lst"; done
+  bash "$PF" --files "$lst" --policy "$POL" 2>"$W/pf.err"; }
+POL_OK='{"version":1,"rules":[{"purpose":"Migrations pass through data integrity at max.","paths":["db/**","*.sql","billing/pay.py"],"units":[{"unit":"data-integrity","effort":"max"}]}]}'
+o="$(pf_pol "$POL_OK" db/x.txt app/Q.SQL billing/pay.py src/a.py)"
+check "policy: dir/**, *.ext (any case, any depth) and an exact path add their units; an uncovered path adds nothing" \
+  eval 'grep -q "^data-integrity max db/x.txt$" <<<"$o" && grep -q "^data-integrity max app/Q.SQL$" <<<"$o" && grep -q "^data-integrity max billing/pay.py$" <<<"$o" && ! grep -q "src/a.py" <<<"$o"'
+o="$(pf_pol '{"version":1,"rules":[{"purpose":"x","paths":["docs/**"],"units":[{"unit":"privacy","effort":"standard"}]}]}' .github/workflows/ci.yml)"
+check "policy: a rule that matches no changed path adds nothing and leaves the built-in floor (security max) alone" \
+  eval 'grep -q "^security max .github/workflows/ci.yml$" <<<"$o" && ! grep -q privacy <<<"$o"'
+o="$(pf_pol '{"version":1,"rules":[{"purpose":"try to lower it","paths":[".github/workflows/**"],"units":[{"unit":"security","effort":"standard"}]}]}' .github/workflows/ci.yml)"
+check "policy: a rule cannot lower a built-in max (the security max row is still there)" eval 'grep -q "^security max .github/workflows/ci.yml$" <<<"$o"'
+o="$(pf_pol "$POL_OK" .github/review-policy.json)"
+check "policy: a change to the policy file itself is security at max" eval 'grep -q "^security max .github/review-policy.json$" <<<"$o"'
+for bad in '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"security","effort":"max"}],"block_at":"warning"}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}],"mode":"observe"}' \
+           '{"version":1,"rules":[{"paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"  ","paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":2,"rules":[]}' '{"version":true,"rules":[]}' '{"rules":[]}' '[]' 'not json' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"correctness","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"security","effort":"high"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["src/*/x"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["../x"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["/etc/x"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a/{b,c}"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["**"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"version":1,"rules":[]}' \
+           '{"version":1,"rules":[{"purpose":"x","purpose":"y","paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}]}'; do
+  pf_pol "$bad" src/a.py >/dev/null; rcb=$?
+  check "policy: invalid policy refused with exit 2 (no floor is never a guess): ${bad:0:70}" eq "$rcb" 2
+done
+big="$(python3 -c 'import json;print(json.dumps({"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}]*513}))')"
+pf_pol "$big" src/a.py >/dev/null; rcb=$?
+check "policy: more than 512 rules is refused with exit 2" eq "$rcb" 2
+# git mode: the policy is the base's, never the head's.
+GR="$W/polrepo"; rm -rf "$GR"; mkdir -p "$GR/.github" "$GR/db"
+gq() { git -C "$GR" -c user.name=t -c user.email=t@example.com "$@"; }
+gq init -q -b main; printf '%s' "$POL_OK" >"$GR/.github/review-policy.json"; printf 'x\n' >"$GR/README.md"; gq add -A; gq commit -q -m base
+BASE_SHA="$(gq rev-parse HEAD)"
+gq checkout -q -b head1; mkdir -p "$GR/db"; printf 'select 1;\n' >"$GR/db/q.sql"; gq add -A; gq commit -q -m "adds a sql file"
+o="$(cd "$GR" && bash "$PF" "$BASE_SHA" head1 2>/dev/null)"; rcb=$?
+check "policy: git mode reads the base's policy: a db/ file gets data-integrity at max" eval '[ $rcb = 0 ] && grep -q "^data-integrity max db/q.sql$" <<<"$o"'
+gq checkout -q main; gq checkout -q -b head2; git -C "$GR" rm -q .github/review-policy.json; mkdir -p "$GR/db"; printf 'select 1;\n' >"$GR/db/q.sql"; gq add -A; gq commit -q -m "deletes the policy and adds a sql file"
+o="$(cd "$GR" && bash "$PF" "$BASE_SHA" head2 2>/dev/null)"
+check "policy: a pull request that deletes the policy is still judged by the base's policy" eval 'grep -q "^data-integrity max db/q.sql$" <<<"$o"'
+gq checkout -q main; gq checkout -q -b head3; printf '{"version":1,"rules":[]}' >"$GR/.github/review-policy.json"; mkdir -p "$GR/db"; printf 'select 1;\n' >"$GR/db/q.sql"; gq add -A; gq commit -q -m "empties the policy"
+o="$(cd "$GR" && bash "$PF" "$BASE_SHA" head3 2>/dev/null)"
+check "policy: a policy emptied in the head is ignored (the base's still applies), and the edit itself is security max" \
+  eval 'grep -q "^data-integrity max db/q.sql$" <<<"$o" && grep -q "^security max .github/review-policy.json$" <<<"$o"'
+# no policy on the base: the head's new policy adds nothing
+gq checkout -q main; gq checkout -q -b nobase; git -C "$GR" rm -q .github/review-policy.json; gq commit -q -m "no policy"; NOPOL_SHA="$(gq rev-parse HEAD)"
+gq checkout -q -b head4; printf '%s' "$POL_OK" >"$GR/.github/review-policy.json"; mkdir -p "$GR/db"; printf 'select 1;\n' >"$GR/db/q.sql"; gq add -A; gq commit -q -m "adds a policy and a sql file"
+o="$(cd "$GR" && bash "$PF" "$NOPOL_SHA" head4 2>/dev/null)"; rcb=$?
+check "policy: a policy that exists only in the head is ignored (a pull request cannot add its own rules)" eval '[ $rcb = 0 ] && ! grep -q "^data-integrity" <<<"$o"'
+# a policy that is a symlink on the base is refused
+gq checkout -q main; gq checkout -q -b symbase; git -C "$GR" rm -q .github/review-policy.json; mkdir -p "$GR/.github"; ln -s ../README.md "$GR/.github/review-policy.json"; gq add -A; gq commit -q -m "policy is a symlink"; SYM_SHA="$(gq rev-parse HEAD)"
+gq checkout -q -b head5; mkdir -p "$GR/db"; printf 'y\n' >"$GR/db/z.txt"; gq add -A; gq commit -q -m "change"
+(cd "$GR" && bash "$PF" "$SYM_SHA" head5 >/dev/null 2>"$W/pf.err"); rcb=$?
+check "policy: a policy that is a symlink on the base is refused with exit 2" eval '[ $rcb = 2 ] && grep -q "not a regular file" "$W/pf.err"'
+# --pr mode: the base's policy through the contents API; absent is none; any other failure is exit 2
+reset "$(mk 7 $D '[{"name":"review:pending"}]' '[]' OPEN)"; printf '[{"filename":"db/q.sql","status":"added"}]' >"$FAKE_DIR/files.json"
+o="$(bash "$PF" --pr 7 2>/dev/null)"; rcb=$?
+check "policy --pr: no policy at the base (404) is no policy" eval '[ $rcb = 0 ] && ! grep -q "^data-integrity" <<<"$o"'
+printf '%s' "$POL_OK" >"$FAKE_DIR/policy.json"
+o="$(bash "$PF" --pr 7 2>/dev/null)"; rcb=$?
+check "policy --pr: the policy at the base's commit is applied" eval '[ $rcb = 0 ] && grep -q "^data-integrity max db/q.sql$" <<<"$o"'
+: >"$FAKE_DIR/policy-fail"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-fail"
+check "policy --pr: a failure that is not a 404 is exit 2" eq "$rcb" 2
+: >"$FAKE_DIR/policy-dir"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-dir"
+check "policy --pr: a directory where the file should be is exit 2" eq "$rcb" 2
 check "path-floor --files: every entry of a NUL list counts, a space or a newline in a name included (I50)" \
   eval '[ $r = 0 ] && pfhas "security max .github/workflows/x.yml" && pfhas "dependencies standard package.json" && [ "$(wc -l <"$W/pf.out")" -eq 2 ]'
 printf '.github/workflows/x.yml\npackage.json\n' >"$W/pf-nl.z"; "$PF" --files "$W/pf-nl.z" >"$W/pf.out" 2>&1; r=$?

@@ -149,9 +149,24 @@ if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/files") and "/pulls/"
     pages = [items[i:i + size] for i in range(0, len(items), size)] or [[]]
     if "--paginate" not in args: pages = pages[:1]
     sys.stdout.write(_colour_json("".join(json.dumps(pg) for pg in pages)) + "\n"); sys.exit(0)
+# ---- the project policy at the base, for path-floor.sh --pr -----------------------------------------------
+# `policy.json` in the fake dir is served as the contents API serves a file at the base commit; without it the
+# answer is the 404 gh prints. `policy-fail` is any other failure; `policy-dir` answers a directory listing.
+if args[:1] == ["api"] and "/contents/" in _fpath and _fpath.split("?")[0].endswith("review-policy.json"):
+    pf = os.path.join(d, "policy.json")
+    if os.path.exists(os.path.join(d, "policy-fail")):
+        print("HTTP 502: Bad Gateway (fake policy-fail)", file=sys.stderr); sys.exit(1)
+    if os.path.exists(os.path.join(d, "policy-dir")):
+        sys.stdout.write(json.dumps([{"type": "file", "name": "x"}])); sys.exit(0)
+    if not os.path.exists(pf):
+        print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
+    import base64
+    sys.stdout.write(json.dumps({"type": "file", "encoding": "base64",
+                                 "content": base64.b64encode(open(pf, "rb").read()).decode()})); sys.exit(0)
 if args[:2] == ["pr", "view"]:
     if not os.path.exists(p): sys.exit(1)
     pr = with_ids(load())
+    pr.setdefault("baseRefOid", "b" * 40)
     f = os.path.join(d, "files.json")
     if "changedFiles" not in pr and os.path.exists(f): pr["changedFiles"] = len(json.load(open(f)))
     # --jq answers the filter's value, as gh does; without it the whole object is printed.

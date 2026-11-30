@@ -163,6 +163,11 @@ sequenceDiagram
   migrations summon security and data integrity; infrastructure and deployment files (Terraform,
   Kubernetes, Helm, Compose) summon security, reliability and operability; privacy-named paths summon privacy;
   manifests and lockfiles summon dependencies. No text in the diff can drop one.
+  A project adds its own rows in `.github/review-policy.json` (version 1: rules with a required
+  `purpose`, `paths` and `units`). The script reads it only from the base commit, so a pull request cannot
+  add, edit or delete its own rules; the policy adds rows and never removes or lowers a built-in one;
+  editing the policy file is a security unit at `max`; a policy that is present and invalid makes every
+  review exit 2 until it is fixed on the base. Protect the file with CODEOWNERS like a workflow.
 - Checks its own findings with `review-cycle.sh lint-report` before publishing: each one must name a
   file and a line the diff shows, the counts must match the open entries, and the coverage note
   must list every unit of the path floor as run. Its scope comes from `--files <file>` or from

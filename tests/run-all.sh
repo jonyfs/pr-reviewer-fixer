@@ -488,7 +488,10 @@ for check in \
   "pr-reviewer/scripts/review-cycle.sh|printf '<''!-- pr-skill-extension: state=granted|the grant marker is written with its opener split, so a change to the line raises no scanner hit (PR 120 N1)" \
   "pr-fixer/SKILL.md|Record each red, green, suite and mutation run|the Finding step names the runs recorded as proof (PR 82 N8)" \
   "pr-fixer/SKILL.md|Leave the behaviour-diff run out of the block|the behaviour-diff run is not a proof entry (PR 82 N8)" \
-  "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop"; do
+  "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop" \
+  "pr-reviewer/scripts/path-floor.sh|read ONLY from the|the project policy is read from the base only (Claude Ship idea 4)" \
+  "pr-reviewer/scripts/path-floor.sh|The policy only ADDS rows|the policy never removes or lowers a built-in unit (Claude Ship idea 4)" \
+  "pr-reviewer/references/agents-and-dispatch.md|which \`path-floor.sh\` reads only from the|the dispatch reference says the policy comes from the base (Claude Ship idea 4)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
