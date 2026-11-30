@@ -136,6 +136,13 @@
 #                          runs it on the pull request before dispatching the reviewer)
 #     ensure-labels        creates or updates the six review:* labels in the current repository
 #                          (gh resolves the repository from the working directory or GH_REPO)
+#     watch [pr]           read-only, whether a PASSED head is still worth watching (harness-loop.md,
+#                          step 7). Prints W_STATE (watching | not-passed | stop-closed | stop-age |
+#                          stop-passes | stop-edited), W_WHY, W_PASS, W_PASSED_AT and W_AGE_HOURS.
+#                          It stops after WATCH_MAX_DAYS (7) from the PASSED marker's own time, or
+#                          when the highest trusted pass= has reached MAX_REVIEW_CYCLES_HARD, so a
+#                          watch that keeps pushing and being reviewed ends. Exit 0 whenever it
+#                          answered, 2 when it could not (a watch that cannot see does not go on)
 #
 # ENVIRONMENT:
 #
@@ -2743,6 +2750,48 @@ cmd_preflight() {
   return "$rc"
 }
 
+# Read-only. Whether a pull request whose head carries a trusted PASSED marker is still worth watching. Every limit is
+# read from the trusted markers on GitHub, never from a counter the session keeps: a session can be resumed, and the
+# marker's own time is what 7 days is counted from. WATCH_NOW (an ISO time) and WATCH_MAX_DAYS exist for tests.
+cmd_watch() {
+  local json at="" hours="" hard days
+  marker_authors_ready || { echo "review-cycle: $NOT_READY_MSG: INCONCLUSIVE" >&2; return 2; }
+  json="$(pr_json "${1:-}")"
+  [ -n "$json" ] || { echo "watch: no such pull request, gh is offline, or comment edits could not be checked: INCONCLUSIVE" >&2; return 2; }
+  parse "$json"
+  [ -n "${NUMBER:-}" ] || { echo "watch: could not read the pull request: INCONCLUSIVE" >&2; return 2; }
+  hard="${MAX_REVIEW_CYCLES_HARD:-10}"; days="${WATCH_MAX_DAYS:-7}"
+  case "$hard" in ''|*[!0-9]*) echo "watch: MAX_REVIEW_CYCLES_HARD is not a number: INCONCLUSIVE" >&2; return 2 ;; esac
+  case "$days" in ''|*[!0-9]*) echo "watch: WATCH_MAX_DAYS is not a number: INCONCLUSIVE" >&2; return 2 ;; esac
+  watch_say() { # state why
+    printf "W_STATE='%s'\nW_WHY='%s'\nW_PASS=%s\nW_PASSED_AT='%s'\nW_AGE_HOURS=%s\n" "$1" "$2" "${MARKER_MAX_PASS:-0}" "${at:--}" "${hours:--}"
+  }
+  if [ "$STATE" != OPEN ]; then watch_say stop-closed "the pull request is $STATE"; return 0; fi
+  if [ "${MARKER_FOREIGN_EDIT:--}" != - ]; then
+    watch_say stop-edited "a trusted comment was edited or deleted by ${MARKER_FOREIGN_EDIT}: the pass count is not trusted"; return 0
+  fi
+  if [ "$MARKER_VERDICT" != PASSED ] || [ -z "${MARKER_SHA:-}" ] || [ "${HEAD:0:${#MARKER_SHA}}" != "$MARKER_SHA" ]; then
+    watch_say not-passed "no trusted PASSED marker at the head: go back to step 1 of the loop"; return 0
+  fi
+  if [ "${MARKER_MAX_PASS:-0}" -ge "$hard" ]; then
+    watch_say stop-passes "the highest pass is ${MARKER_MAX_PASS}, the ceiling is $hard: a person decides"; return 0
+  fi
+  at="$(printf '%s' "$json" | P_ALLOW="$(marker_authors)" P_SHA="$MARKER_SHA" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let at="";try{
+    const p=JSON.parse(s),allow=(process.env.P_ALLOW||"").split(",").filter(Boolean),sha=process.env.P_SHA;
+    const re=/^[ \t\n\r\f\v]*<!--[ \t\n\r\f\v]*adversarial-review:[ \t\n\r\f\v]*sha=([0-9a-f]{7,40})[ \t\n\r\f\v]+verdict=PASSED[ \t\n\r\f\v]/;
+    for(const c of (p.comments||[])){const who=String((c&&c.author&&c.author.login)||"").toLowerCase();
+      if(!allow.includes(who))continue;const m=re.exec((c&&c.body)||"");
+      if(m&&m[1].toLowerCase()===sha&&c.createdAt&&Date.parse(c.createdAt)>0&&(!at||Date.parse(c.createdAt)>Date.parse(at)))at=c.createdAt;}
+    }catch(e){}process.stdout.write(at);});' 2>/dev/null)" || at=""
+  if [ -z "$at" ]; then echo "watch: the PASSED marker has no readable time, so 7 days cannot be counted: INCONCLUSIVE" >&2; return 2; fi
+  hours="$(WATCH_AT="$at" WATCH_NOW_V="${WATCH_NOW:-}" node -e 'const n=process.env.WATCH_NOW_V?Date.parse(process.env.WATCH_NOW_V):Date.now();const a=Date.parse(process.env.WATCH_AT);
+    process.stdout.write(Number.isFinite(n)&&Number.isFinite(a)?String(Math.max(0,Math.floor((n-a)/3600000))):"")' 2>/dev/null)" || hours=""
+  case "$hours" in ''|*[!0-9]*) echo "watch: could not compute the age of the PASSED marker: INCONCLUSIVE" >&2; return 2 ;; esac
+  if [ "$hours" -ge $(( days * 24 )) ]; then watch_say stop-age "the PASSED marker is $hours hours old, the watch lasts $days days"; return 0; fi
+  watch_say watching "PASSED at ${MARKER_SHA:0:12}, $hours hours old, pass ${MARKER_MAX_PASS} of at most $hard"
+  return 0
+}
+
 # Read-only. For a pull request already reviewed, prints the change since the head the last verdict covers
 # (MARKER_SHA..HEAD): a pass can review that range only, carrying the open findings forward. With no earlier
 # verdict, or a verdict whose head is not in this checkout, it says so and the pass is a full review.
@@ -2871,6 +2920,7 @@ case "${1:-status}" in
   next)    shift || true; cmd_next    "${1:-}" ;;
   wait-head) shift || true; cmd_wait_head "$@" ;;
   preflight) shift || true; cmd_preflight "${1:-main}" ;;
+  watch) shift || true; cmd_watch "${1:-}" ;;
   delta)   shift || true; cmd_delta   "${1:-}" ;;
   base-scanner) shift || true; cmd_base_scanner "${1:-main}" ;;
   fix)     shift || true; cmd_fix     "${1:-}" ;;
@@ -2886,6 +2936,6 @@ case "${1:-status}" in
   findings-block) shift || true; cmd_findings_block "$@" ;;
   screen)  shift || true; cmd_screen  "$@" ;;
   ensure-labels) shift || true; cmd_ensure_labels ;;
-  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight takes [base]" ;;
+  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight takes [base]" ;;
 esac
 fi

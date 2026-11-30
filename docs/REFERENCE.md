@@ -451,6 +451,13 @@ export REVIEW_MARKER_AUTHORS="$(gh api user --jq .login)"
 
 `ensure-labels` creates the six `review:*` labels. `status` reports what is owed on the pull
 request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script refuses and says so.
+
+After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
+checking, about every 10 minutes: a merge conflict goes to `pr-merge-fixer`, a failing check to
+`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
+PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
+It never merges.
 Then open your harness in the repository and run `/pr-reviewer` (see
 [Run it by hand](#run-it-by-hand)).
 
