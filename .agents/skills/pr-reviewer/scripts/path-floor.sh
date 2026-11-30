@@ -23,7 +23,7 @@
 # PROJECT POLICY. A repository may add units to the floor in `.github/review-policy.json`, read ONLY from the
 # base commit (`git show <base>:<path>`, or the contents API at the pull request's `baseRefOid`), never from
 # the head: a pull request cannot loosen or reshape its own review. The policy only ADDS rows; it never removes
-# one of the built-in floor, and a rule's `max` never lowers a built-in `max`. A missing file is no policy; a
+# one of the built-in floor, and a rule's `standard` never lowers a built-in `max`. A missing file is no policy; a
 # file that is present and not valid is exit 2 (a broken policy on the base stops every review, which is correct:
 # nothing was read). The file is JSON (no YAML parser is assumed), version 1:
 #
@@ -35,7 +35,7 @@
 # Every key is required and unknown or duplicate keys are refused. `paths` take three forms only, compared
 # case-insensitively like the built-in floor: an exact path, `dir/**` (everything under dir) and `*.ext`
 # (any file ending in .ext, at any depth). `unit` is one of security, data-integrity, reliability, operability,
-# privacy, dependencies; `effort` is max or standard. At most 512 rules, 64 paths per rule, 448 KiB. A change to
+# privacy, dependencies; `effort` is max or standard. At most 512 rules, 64 paths per rule, 16 units per rule, 448 KiB. `*.ext` also matches a file named exactly `.ext`; `./x`, `x/`, `a//b` and `a/./b` are refused. In git mode `<base>` must be the base branch's commit (not a commit of the pull request). A change to
 # the policy file itself is a security unit at `max`. A rule that matches no changed path adds nothing; a changed
 # path that no rule covers is not an error, because the policy is additive.
 #
@@ -152,12 +152,16 @@ esac
 # The project policy, from the base only. POLICY_PATH is where the rules live; an absent file is no policy.
 POLICY_PATH=".github/review-policy.json"
 pol="$(mktemp)" || die2 "could not create a temporary file"
-trap 'rm -f "$tmp" "$meta" "$pol"' EXIT
+trap 'rm -f "$tmp" "$meta" "$pol" "$pol.state" "$pol.err"' EXIT
 : >"$pol"
 case "$mode" in
   git)
     # ls-tree names the entry and its mode, so a symlink or a submodule is refused instead of followed.
-    entry="$(git ls-tree "$base" -- "$POLICY_PATH" 2>/dev/null)" || die2 "git could not read the tree of $base, so the policy is unknown"
+    # --full-tree: without it the path is read relative to the current directory, and from a subdirectory a real policy
+    # read as none (PR 152 C1). A .github that is a symlink or a submodule is refused, not read as no policy (W1).
+    gh_entry="$(git ls-tree --full-tree "$base" -- .github 2>/dev/null)" || die2 "git could not read the tree of $base, so the policy is unknown"
+    case "$gh_entry" in ""|"040000 tree "*) ;; *) die2 ".github at $base is not a directory (a symlink, a submodule or a file), so the policy is unknown" ;; esac
+    entry="$(git ls-tree --full-tree "$base" -- "$POLICY_PATH" 2>/dev/null)" || die2 "git could not read the tree of $base, so the policy is unknown"
     if [ -n "$entry" ]; then
       case "$entry" in
         "100644 blob "*|"100755 blob "*) git show "$base:$POLICY_PATH" >"$pol" 2>/dev/null || die2 "git could not read $POLICY_PATH at $base" ;;
@@ -175,20 +179,43 @@ case "$mode" in
     boid="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh pr view "$pr" --json baseRefOid --jq .baseRefOid 2>/dev/null)" \
       || die2 "gh could not read the base of #$pr, so the policy is unknown"
     case "$boid" in ''|*[!0-9a-f]*) die2 "gh gave no base commit for #$pr, so the policy is unknown" ;; esac
-    if cont="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh api "repos/{owner}/{repo}/contents/$POLICY_PATH?ref=$boid" 2>"$pol.err")"; then
-      printf '%s' "$cont" | python3 -I -c '
+    # A 404 means "absent" only once the base commit is proven readable: an unreadable commit or a token without contents
+    # access also answers 404 (W3). The listing of .github says what the entry is, so a symlink is refused as in git mode (W2).
+    bsha="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh api "repos/{owner}/{repo}/commits/$boid" --jq .sha 2>/dev/null)" || bsha=""
+    [ "$bsha" = "$boid" ] || die2 "gh could not read the base commit $boid of #$pr, so the policy is unknown"
+    if lst="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh api "repos/{owner}/{repo}/contents/.github?ref=$boid" 2>"$pol.err")"; then
+      typ="$(printf '%s' "$lst" | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("bad"); sys.exit(0)
+if not isinstance(d, list):
+    print("notdir"); sys.exit(0)
+e = [x for x in d if isinstance(x, dict) and x.get("name") == "review-policy.json"]
+print(str(e[0].get("type", "?")) if e else "absent")' 2>/dev/null)" || typ="bad"
+      case "$typ" in
+        absent) ;;
+        file)
+          cont="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY gh api "repos/{owner}/{repo}/contents/$POLICY_PATH?ref=$boid" 2>/dev/null)" \
+            || die2 "gh could not read $POLICY_PATH at the base of #$pr, so the policy is unknown"
+          printf '%s' "$cont" | python3 -I -c '
 import base64, json, sys
 d = json.load(sys.stdin)
-if not isinstance(d, dict) or d.get("type") != "file" or d.get("encoding") != "base64":
+if not isinstance(d, dict) or d.get("type") != "file":
     sys.exit(3)
-sys.stdout.buffer.write(base64.b64decode(d["content"]))' >"$pol" 2>/dev/null \
-        || die2 "$POLICY_PATH at the base of #$pr is not a regular file, so the policy is unknown"
-      echo present >"$pol.state"
+if d.get("encoding") != "base64":
+    sys.exit(4)
+sys.stdout.buffer.write(base64.b64decode(d["content"]))' >"$pol" 2>/dev/null
+          prc=$?
+          [ "$prc" = 0 ] || { [ "$prc" = 4 ] && die2 "$POLICY_PATH at the base of #$pr is over 1 MB, so the policy is unknown"; die2 "$POLICY_PATH at the base of #$pr is not a regular file, so the policy is unknown"; }
+          echo present >"$pol.state" ;;
+        *) die2 "$POLICY_PATH (or .github) at the base of #$pr is not a regular file ($typ), so the policy is unknown" ;;
+      esac
     elif ! grep -q "HTTP 404" "$pol.err" 2>/dev/null; then
-      die2 "gh could not read $POLICY_PATH at the base of #$pr, so the policy is unknown"
+      die2 "gh could not list .github at the base of #$pr, so the policy is unknown"
     fi ;;
 esac
-trap 'rm -f "$tmp" "$meta" "$pol" "$pol.state" "$pol.err"' EXIT
 
 X_MODE="$mode" X_IN="$tmp" X_META="$meta" X_POLICY="$pol" X_POLICY_STATE="$pol.state" python3 -I - <<'PY'
 import json, os, re, sys
@@ -384,6 +411,8 @@ def load_policy():
         compiled = []
         for pat in pats:
             q = pat.lower()
+            if any(seg in ("", ".") for seg in q.split("/")):
+                fail("%s has a path pattern with an empty or `.` segment (`./x`, `x/`, `a//b`): %s" % (where, pat[:60]))
             if not q or q.startswith("/") or ".." in q.split("/") or "\\" in q or any(c in q for c in "?[]{}!") or "\0" in q:
                 fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
             if q.endswith("/**"):
@@ -419,7 +448,7 @@ def policy_hit(compiled, path):
             return True
         if kind == "dir" and q.startswith(v):
             return True
-        if kind == "ext" and base_name.endswith(v) and base_name != v:
+        if kind == "ext" and base_name.endswith(v):
             return True
     return False
 

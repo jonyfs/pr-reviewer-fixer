@@ -1059,6 +1059,9 @@ check "policy: a rule that matches no changed path adds nothing and leaves the b
   eval 'grep -q "^security max .github/workflows/ci.yml$" <<<"$o" && ! grep -q privacy <<<"$o"'
 o="$(pf_pol '{"version":1,"rules":[{"purpose":"try to lower it","paths":[".github/workflows/**"],"units":[{"unit":"security","effort":"standard"}]}]}' .github/workflows/ci.yml)"
 check "policy: a rule cannot lower a built-in max (the security max row is still there)" eval 'grep -q "^security max .github/workflows/ci.yml$" <<<"$o"'
+o="$(pf_pol '{"version":1,"rules":[{"purpose":"env files","paths":["*.env"],"units":[{"unit":"security","effort":"max"}]}]}' .env config/.env x.env y.txt)"
+check "policy W4: *.env matches a file named exactly .env, at any depth, and x.env, and not y.txt" \
+  eval 'grep -q "^security max .env$" <<<"$o" && grep -q "^security max config/.env$" <<<"$o" && grep -q "^security max x.env$" <<<"$o" && ! grep -q y.txt <<<"$o"'
 o="$(pf_pol "$POL_OK" .github/review-policy.json)"
 check "policy: a change to the policy file itself is security at max" eval 'grep -q "^security max .github/review-policy.json$" <<<"$o"'
 for bad in '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"unit":"security","effort":"max"}],"block_at":"warning"}]}' \
@@ -1073,6 +1076,10 @@ for bad in '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"units":[{"uni
            '{"version":1,"rules":[{"purpose":"x","paths":["/etc/x"],"units":[{"unit":"security","effort":"max"}]}]}' \
            '{"version":1,"rules":[{"purpose":"x","paths":["a/{b,c}"],"units":[{"unit":"security","effort":"max"}]}]}' \
            '{"version":1,"rules":[{"purpose":"x","paths":["**"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["./db/**"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["db/"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a//b"],"units":[{"unit":"security","effort":"max"}]}]}' \
+           '{"version":1,"rules":[{"purpose":"x","paths":["a/./b"],"units":[{"unit":"security","effort":"max"}]}]}' \
            '{"version":1,"version":1,"rules":[]}' \
            '{"version":1,"rules":[{"purpose":"x","purpose":"y","paths":["a/**"],"units":[{"unit":"security","effort":"max"}]}]}'; do
   pf_pol "$bad" src/a.py >/dev/null; rcb=$?
@@ -1106,6 +1113,16 @@ gq checkout -q main; gq checkout -q -b symbase; git -C "$GR" rm -q .github/revie
 gq checkout -q -b head5; mkdir -p "$GR/db"; printf 'y\n' >"$GR/db/z.txt"; gq add -A; gq commit -q -m "change"
 (cd "$GR" && bash "$PF" "$SYM_SHA" head5 >/dev/null 2>"$W/pf.err"); rcb=$?
 check "policy: a policy that is a symlink on the base is refused with exit 2" eval '[ $rcb = 2 ] && grep -q "not a regular file" "$W/pf.err"'
+# C1: the policy is found from any working directory of the repository.
+gq checkout -q main; mkdir -p "$GR/zz"
+o="$(cd "$GR/zz" && bash "$PF" "$BASE_SHA" head1 2>/dev/null)"; rcb=$?
+check "policy C1: a policy at the base is read when path-floor.sh runs from a subdirectory (it read as none)" eval '[ $rcb = 0 ] && grep -q "^data-integrity max db/q.sql$" <<<"$o"'
+# W1: a symlinked .github on the base is refused, not read as no policy.
+gq checkout -q main; gq checkout -q -b linkparent; git -C "$GR" rm -q -r .github; mkdir -p "$GR/real"; printf '%s' "$POL_OK" >"$GR/real/review-policy.json"; ln -s real "$GR/.github"; gq add -A; gq commit -q -m ".github is a symlink"; LP_SHA="$(gq rev-parse HEAD)"
+gq checkout -q -b head6; mkdir -p "$GR/db"; printf 'y\n' >"$GR/db/z.txt"; gq add -A; gq commit -q -m "change"
+(cd "$GR" && bash "$PF" "$LP_SHA" head6 >/dev/null 2>"$W/pf.err"); rcb=$?
+check "policy W1: a symlinked .github on the base is refused with exit 2, not read as no policy" eval '[ $rcb = 2 ] && grep -q ".github" "$W/pf.err"'
+gq checkout -q main
 # --pr mode: the base's policy through the contents API; absent is none; any other failure is exit 2
 reset "$(mk 7 $D '[{"name":"review:pending"}]' '[]' OPEN)"; printf '[{"filename":"db/q.sql","status":"added"}]' >"$FAKE_DIR/files.json"
 o="$(bash "$PF" --pr 7 2>/dev/null)"; rcb=$?
@@ -1117,6 +1134,19 @@ check "policy --pr: the policy at the base's commit is applied" eval '[ $rcb = 0
 check "policy --pr: a failure that is not a 404 is exit 2" eq "$rcb" 2
 : >"$FAKE_DIR/policy-dir"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-dir"
 check "policy --pr: a directory where the file should be is exit 2" eq "$rcb" 2
+printf 'symlink' >"$FAKE_DIR/policy-type"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-type"
+check "policy W2 --pr: a policy file the listing calls a symlink is refused (exit 2), as in git mode" eq "$rcb" 2
+: >"$FAKE_DIR/commit-fail"; rm -f "$FAKE_DIR/policy.json"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/commit-fail"
+check "policy W3 --pr: a 404 never reads as no policy when the base commit itself cannot be read (exit 2)" eq "$rcb" 2
+: >"$FAKE_DIR/github-file"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/github-file"
+check "policy --pr: a file where the .github directory should be is exit 2" eq "$rcb" 2
+printf '%s' "$POL_OK" >"$FAKE_DIR/policy.json"; : >"$FAKE_DIR/policy-fail"
+# macOS mktemp ignores TMPDIR, so look for what the run left in the directory a bare mktemp uses.
+tdir="$(dirname "$(mktemp -u)")"; : >"$W/stamp"; sleep 1
+bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-fail"
+leaked="$(find "$tdir" -maxdepth 1 -name 'tmp.*' -newer "$W/stamp" 2>/dev/null | grep -c '\.err$\|\.state$')"
+check "policy W5 --pr: a failed run leaves no temporary file behind (exit 2, no .err or .state left)" eval '[ $rcb = 2 ] && [ "$leaked" = 0 ]'
+rm -f "$FAKE_DIR/policy.json"
 check "path-floor --files: every entry of a NUL list counts, a space or a newline in a name included (I50)" \
   eval '[ $r = 0 ] && pfhas "security max .github/workflows/x.yml" && pfhas "dependencies standard package.json" && [ "$(wc -l <"$W/pf.out")" -eq 2 ]'
 printf '.github/workflows/x.yml\npackage.json\n' >"$W/pf-nl.z"; "$PF" --files "$W/pf-nl.z" >"$W/pf.out" 2>&1; r=$?
