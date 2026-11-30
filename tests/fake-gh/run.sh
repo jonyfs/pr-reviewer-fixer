@@ -3,7 +3,7 @@
 set -u
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
-unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
+unset REVIEW_BLOCK_AT REVIEW_GATE_MODE PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:-$T/../../.agents/skills/pr-reviewer/scripts}"
 RC="$SRC/review-cycle.sh"; GATE="$SRC/gate-pr-review-state.py"
@@ -465,6 +465,27 @@ for loc in C en_US.UTF-8; do
       eval '[ $r1 = 2 ] && [ $g1 = 2 ] && [ $y1 = 1 ] && [ "$b1" = "B_NEXT='"'none'"'" ]'
   done
 done
+# Observe mode of the workflow (REVIEW_GATE_MODE). The whole `run:` body of the gate step is run in a scratch tree
+# with a stub review-cycle.sh that exits with the code under test, so the case logic itself is what is checked.
+GATE_RUN="$W/gate-run.sh"
+awk '/^        run: \|$/{f=1;next} f{sub(/^          /,"");print}' "$SRC/../templates/review-gate.yml" >"$GATE_RUN"
+GATE_TREE="$W/gate-tree"; mkdir -p "$GATE_TREE/.agents/skills/pr-reviewer/scripts"
+gate_with() { # gate_with <mode> <status exit code>; prints the job's exit code
+  printf '#!/bin/sh\nexit %s\n' "$2" >"$GATE_TREE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
+  chmod +x "$GATE_TREE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
+  ( cd "$GATE_TREE" && PR=7 REVIEW_MARKER_AUTHORS=github-actions REVIEW_GATE_MODE="$1" GITHUB_STEP_SUMMARY="$W/gate-summary" \
+      bash -e "$GATE_RUN" >"$W/gate-out" 2>&1 ); echo $?
+}
+: >"$W/gate-summary"
+g0="$(gate_with enforce 1)"; g1="$(gate_with '' 1)"; g2="$(gate_with observe 1)"
+check "gate workflow: enforce and unset keep a status exit 1 red; observe turns it into a pass with an (observe mode) notice" \
+  eval '[ "$g0" = 1 ] && [ "$g1" = 1 ] && [ "$g2" = 0 ] && grep -q "title=(observe mode)" "$W/gate-out" && grep -q "(observe mode)" "$W/gate-summary"'
+g3="$(gate_with observe 2)"; g4="$(gate_with observe 0)"; g5="$(gate_with enforce 0)"
+check "gate workflow: observe keeps a status exit 2 red and an exit 0 green" eval '[ "$g3" = 2 ] && [ "$g4" = 0 ] && [ "$g5" = 0 ]'
+g6="$(gate_with Observe 0)"; g7="$(gate_with off 1)"
+check "gate workflow: any other REVIEW_GATE_MODE value fails the job (exit 2), even when status would pass" eval '[ "$g6" = 2 ] && [ "$g7" = 2 ]'
+check "gate workflow template names no literal mode: the mode is the repository variable only" \
+  eval '! grep -qE "^[[:space:]]*REVIEW_GATE_MODE: *(observe|enforce)" "$SRC/../templates/review-gate.yml"'
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' "$RC" status 7 >/dev/null 2>&1; r1=$?
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?

@@ -143,6 +143,15 @@
 #                          when the highest trusted pass= has reached MAX_REVIEW_CYCLES_HARD, so a
 #                          watch that keeps pushing and being reviewed ends. Exit 0 whenever it
 #                          answered, 2 when it could not (a watch that cannot see does not go on)
+#     deliver-check [base] read-only, the refusals of the delivery trigger (harness-loop.md, "Deliver"):
+#                          exit 1, with each reason on stderr, when the branch (read from the symbolic
+#                          ref) is the default branch (read from gh) or `base`, when the push target is
+#                          not the branch's own name, when an open pull request on the branch is by
+#                          another login, when a staged path, or one already committed since
+#                          origin/<base>, is named like a secret (`.env`, `*.pem`, `id_rsa*`, ...)
+#                          whatever it holds, when nothing is staged, when the staged lines fail
+#                          `screen --staged`, or when gh cannot answer (it fails closed).
+#                          Exit 0 prints the staged paths. Writes nothing, stages nothing
 #
 # ENVIRONMENT:
 #
@@ -2746,6 +2755,13 @@ cmd_preflight() {
     echo "preflight: the change adds conflict markers (<<<<<<< / ======= / >>>>>>>) on origin/$base..${head:0:12}: finish the merge first" >&2; rc=1
   fi
   rm -f "$cpf"
+  # A secret-named path is refused by name on the commits the push would send, whatever it holds: the content screen
+  # cannot see a plain password, and a commit made by a hook or by `git commit -- <path>` is not what was staged (PR 150 C2, W1).
+  local named
+  named="$(git -c core.quotePath=false diff --name-only --diff-filter=ACMRT -z "origin/$base...$head" -- 2>/dev/null | secret_named_paths)"
+  if [ -n "$named" ]; then
+    while IFS= read -r cpf; do echo "preflight: $cpf is named like a secret and is on origin/$base..${head:0:12}: remove it from the history before the push" >&2; done <<<"$named"; rc=1
+  fi
   [ "$rc" = 0 ] && echo "preflight: clean at ${head:0:12} against origin/$base"
   return "$rc"
 }
@@ -2790,6 +2806,94 @@ cmd_watch() {
   if [ "$hours" -ge $(( days * 24 )) ]; then watch_say stop-age "the PASSED marker is $hours hours old, the watch lasts $days days"; return 0; fi
   watch_say watching "PASSED at ${MARKER_SHA:0:12}, $hours hours old, pass ${MARKER_MAX_PASS} of at most $hard"
   return 0
+}
+
+# Paths named like a secret, whatever they hold. Reads NUL-separated paths on stdin, prints each offender on its own line.
+# One list for the delivery guard (the index) and for preflight (everything the branch adds), so they cannot drift.
+secret_named_paths() {
+  local path bn
+  while IFS= read -r -d '' path; do
+    bn="$(printf '%s' "${path##*/}" | tr 'A-Z' 'a-z')"
+    case "$bn" in
+      *.pub) ;;
+      .env.example | .env.sample | .env.template | .env.dist) ;;
+      .env | .env.* | *.pem | *.p12 | *.pfx | *.p8 | *.ppk | *.key | *.keystore | *.jks | *.kdbx | *.tfstate | *.tfstate.* \
+        | .netrc | .pgpass | .git-credentials | credentials | service-account*.json \
+        | id_rsa | id_rsa.* | id_dsa | id_dsa.* | id_ecdsa | id_ecdsa.* | id_ed25519 | id_ed25519.*)
+        printf '%s\n' "$path" ;;
+    esac
+  done
+}
+
+# Read-only. The refusals of the delivery trigger, run before the agent commits and pushes a person's work
+# (harness-loop.md, "Deliver"). Every refusal is named on stderr and the exit is 1; a gh that cannot answer is a
+# refusal too, because a delivery that cannot see the pull requests on the branch cannot tell whose they are.
+# It never stages, commits or pushes: the agent stages the paths the person named, never `git add -A`.
+cmd_deliver_check() {
+  local base="${1:-}" ref branch def me prs n a rc=0 path staged=0 list="" self hit pushref pushbranch
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  # The branch is read from the symbolic ref, not from `rev-parse --abbrev-ref`: a tag with the branch's name makes the
+  # latter say heads/<name>, which equals neither the default branch nor the head ref of a pull request (PR 150 C1).
+  ref="$(git symbolic-ref -q HEAD 2>/dev/null)" || ref=""
+  case "$ref" in
+    refs/heads/?*) branch="${ref#refs/heads/}" ;;
+    *) echo "deliver-check: HEAD is detached or not inside a git work tree, so there is no branch to deliver: refused" >&2; return 1 ;;
+  esac
+  def="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null)" || def=""
+  if [ -z "$def" ]; then
+    echo "deliver-check: could not read the default branch from gh (offline, or not signed in): refused" >&2; return 1
+  fi
+  if [ "$branch" = "$def" ] || { [ -n "$base" ] && [ "$branch" = "$base" ]; }; then
+    echo "deliver-check: $branch is the default or base branch: deliver from a feature branch" >&2; rc=1
+  fi
+  # `git push` with push.default=upstream sends the branch to its upstream's name, not its own. The delivery pushes
+  # `git push -u origin <branch>` (harness-loop.md), and this refuses a configuration that would say otherwise (W2).
+  pushref="$(git rev-parse --symbolic-full-name '@{push}' 2>/dev/null)" || pushref=""
+  if [ -n "$pushref" ]; then
+    pushbranch="${pushref#refs/remotes/}"; pushbranch="${pushbranch#*/}"
+    if [ "$pushbranch" != "$branch" ]; then
+      echo "deliver-check: the push target of $branch is $pushbranch, not $branch: fix branch.$branch.merge or push.default" >&2; rc=1
+    fi
+  fi
+  me="$(gh api user --jq .login 2>/dev/null)" || me=""
+  if [ -z "$me" ]; then
+    echo "deliver-check: could not resolve the login gh acts as (gh api user): refused" >&2; return 1
+  fi
+  if ! prs="$(gh pr list --head "$branch" --state open --limit 1000 --json number,author --jq '.[] | "\(.number) \(.author.login)"' 2>/dev/null)"; then
+    echo "deliver-check: could not list the open pull requests on $branch: refused" >&2; return 1
+  fi
+  while read -r n a; do
+    [ -n "$n" ] || continue
+    if [ "$a" != "$me" ]; then
+      echo "deliver-check: pull request #$n on $branch is by $a, not $me: it is not yours to push to" >&2; rc=1
+    fi
+  done <<<"$prs"
+  while IFS= read -r -d '' path; do
+    staged=$((staged+1)); list="$list$path"$'\n'
+  done < <(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT -z 2>/dev/null)
+  hit="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT -z 2>/dev/null | secret_named_paths)"
+  if [ -n "$hit" ]; then
+    while IFS= read -r path; do echo "deliver-check: the staged path $path is named like a secret: unstage it, whatever it holds" >&2; done <<<"$hit"; rc=1
+  fi
+  # What the branch already holds counts too: a secret-named file committed earlier would be pushed with this delivery.
+  if [ -n "$base" ]; then
+    if ! git rev-parse --verify -q "origin/$base^{commit}" >/dev/null; then
+      echo "deliver-check: origin/$base is not fetched, so the commits already on the branch cannot be checked: git fetch origin $base" >&2; rc=1
+    else
+      hit="$(git -c core.quotePath=false diff --name-only --diff-filter=ACMRT -z "origin/$base...HEAD" -- 2>/dev/null | secret_named_paths)"
+      if [ -n "$hit" ]; then
+        while IFS= read -r path; do echo "deliver-check: $path is already committed on this branch and is named like a secret: remove it from the history first" >&2; done <<<"$hit"; rc=1
+      fi
+    fi
+  fi
+  if [ "$staged" = 0 ]; then echo "deliver-check: nothing is staged: stage the paths the person named, one by one" >&2; rc=1; fi
+  if [ "$staged" != 0 ] && ! "$self" screen --staged >/dev/null 2>&1; then
+    echo "deliver-check: the secret screen finds something in the staged changes: run review-cycle.sh screen --staged" >&2; rc=1
+  fi
+  if [ "$rc" = 0 ]; then
+    printf 'deliver-check: ok on %s (%s). Staged:\n%s' "$branch" "$me" "$list"
+  fi
+  return "$rc"
 }
 
 # Read-only. For a pull request already reviewed, prints the change since the head the last verdict covers
@@ -2921,6 +3025,7 @@ case "${1:-status}" in
   wait-head) shift || true; cmd_wait_head "$@" ;;
   preflight) shift || true; cmd_preflight "${1:-main}" ;;
   watch) shift || true; cmd_watch "${1:-}" ;;
+  deliver-check) shift || true; cmd_deliver_check "${1:-}" ;;
   delta)   shift || true; cmd_delta   "${1:-}" ;;
   base-scanner) shift || true; cmd_base_scanner "${1:-main}" ;;
   fix)     shift || true; cmd_fix     "${1:-}" ;;
@@ -2936,6 +3041,6 @@ case "${1:-status}" in
   findings-block) shift || true; cmd_findings_block "$@" ;;
   screen)  shift || true; cmd_screen  "$@" ;;
   ensure-labels) shift || true; cmd_ensure_labels ;;
-  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight takes [base]" ;;
+  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
 esac
 fi
