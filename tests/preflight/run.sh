@@ -48,5 +48,55 @@ g reset -q --hard HEAD~1 2>/dev/null
 printf '%s HEAD\n' '<<<<<<<' > "$R/big.md"; seq 1 40000 | sed 's/^/line /' >> "$R/big.md"; g add -A; g commit -qm "a large conflicted merge"
 ( cd "$R" && "$RC" preflight main >"$W/big.out" 2>&1 ); r=$?
 check "a large change with a conflict marker on its first line is refused (exit 1)" [ "$r" = 1 ]
+
+# deliver-check (the refusals of the delivery trigger): a scratch repository and a fake gh that answers `repo view`, `api user`
+# and `pr list` from the environment, so no network and no GitHub access.
+D="$W/dc"; mkdir -p "$D/bin"
+cat >"$D/bin/gh" <<'GH'
+#!/usr/bin/env bash
+[ -n "${FAKE_OFFLINE:-}" ] && exit 1
+case "$1 $2" in
+  "repo view") printf '%s\n' "${FAKE_DEFAULT:-main}" ;;
+  "api user") printf '%s\n' "${FAKE_LOGIN:-me}" ;;
+  "pr list") printf '%s' "${FAKE_PRS:-}" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$D/bin/gh"
+DR="$D/repo"; mkdir -p "$DR"
+dg() { git -C "$DR" -c user.name=t -c user.email=t@example.com "$@"; }
+dg init -q -b main; printf 'base\n' >"$DR/a.md"; dg add -A; dg commit -q -m base
+dg checkout -q -b feat/delivery
+dcheck() { ( cd "$DR" && PATH="$D/bin:$PATH" "$@" "$RC" deliver-check main >"$D/out" 2>"$D/err" ); echo $?; }
+printf 'work\n' >"$DR/work.md"; dg add work.md
+d0="$(dcheck env)"
+check "deliver-check: a feature branch, one clean staged path and no pull request passes, and prints the path" \
+  eval '[ "$d0" = 0 ] && grep -q "^work.md$" "$D/out"'
+d1="$(dcheck env FAKE_DEFAULT=feat/delivery)"
+check "deliver-check: the default branch (read from gh, not named main) is refused" eval '[ "$d1" = 1 ] && grep -q "default or base branch" "$D/err"'
+d2="$(dcheck env FAKE_PRS=$'12 mallory\n')"
+check "deliver-check: an open pull request on the branch by another login is refused" eval '[ "$d2" = 1 ] && grep -q "#12 on feat/delivery is by mallory" "$D/err"'
+d3="$(dcheck env FAKE_PRS=$'12 me\n')"
+check "deliver-check: an open pull request on the branch by the same login passes" eval '[ "$d3" = 0 ]'
+d4="$(dcheck env FAKE_OFFLINE=1)"
+check "deliver-check: a gh that cannot answer is a refusal (fails closed)" eval '[ "$d4" = 1 ]'
+printf 'harmless\n' >"$DR/.env"; dg add -f .env
+d5="$(dcheck env)"
+check "deliver-check: a staged .env is refused whatever it holds" eval '[ "$d5" = 1 ] && grep -q "named like a secret" "$D/err"'
+dg reset -q .env; rm -f "$DR/.env"
+mkdir -p "$DR/certs"; printf 'x\n' >"$DR/certs/Server.PEM"; dg add certs/Server.PEM
+d6="$(dcheck env)"
+check "deliver-check: a staged secret-named path is refused in a folder and in any letter case" eval '[ "$d6" = 1 ]'
+dg reset -q certs/Server.PEM; rm -rf "$DR/certs"
+printf 'KEY=\n' >"$DR/.env.example"; dg add -f .env.example
+d7="$(dcheck env)"
+check "deliver-check: .env.example is not a secret" eval '[ "$d7" = 0 ]'
+dg reset -q .env.example; dg reset -q work.md
+d8="$(dcheck env)"
+check "deliver-check: nothing staged is refused" eval '[ "$d8" = 1 ] && grep -q "nothing is staged" "$D/err"'
+printf 'token ghp_%s\n' "$(printf 'A%.0s' $(seq 1 36))" >"$DR/t.md"; dg add t.md
+d9="$(dcheck env)"
+check "deliver-check: a staged token-shaped secret is refused by the screen" eval '[ "$d9" = 1 ] && grep -q "secret screen" "$D/err"'
+dg reset -q t.md; rm -f "$DR/t.md"
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

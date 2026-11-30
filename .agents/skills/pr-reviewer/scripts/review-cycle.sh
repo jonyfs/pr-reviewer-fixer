@@ -136,6 +136,13 @@
 #                          runs it on the pull request before dispatching the reviewer)
 #     ensure-labels        creates or updates the six review:* labels in the current repository
 #                          (gh resolves the repository from the working directory or GH_REPO)
+#     deliver-check [base] read-only, the refusals of the delivery trigger (harness-loop.md, "Deliver"):
+#                          exit 1, with each reason on stderr, when the branch is the default branch
+#                          (read from gh) or `base`, when an open pull request on the branch is by
+#                          another login, when a staged path is named like a secret (`.env`, `*.pem`,
+#                          `id_rsa*`, ...) whatever it holds, when nothing is staged, when the staged
+#                          lines fail `screen --staged`, or when gh cannot answer (it fails closed).
+#                          Exit 0 prints the staged paths. Writes nothing, stages nothing
 #
 # ENVIRONMENT:
 #
@@ -2743,6 +2750,55 @@ cmd_preflight() {
   return "$rc"
 }
 
+# Read-only. The refusals of the delivery trigger, run before the agent commits and pushes a person's work
+# (harness-loop.md, "Deliver"). Every refusal is named on stderr and the exit is 1; a gh that cannot answer is a
+# refusal too, because a delivery that cannot see the pull requests on the branch cannot tell whose they are.
+# It never stages, commits or pushes: the agent stages the paths the person named, never `git add -A`.
+cmd_deliver_check() {
+  local base="${1:-}" branch def me prs n a rc=0 path bn staged=0 list=""
+  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" || { echo "deliver-check: not inside a git work tree: refused" >&2; return 1; }
+  if [ -z "$branch" ] || [ "$branch" = HEAD ]; then echo "deliver-check: HEAD is detached, so there is no branch to deliver: refused" >&2; return 1; fi
+  def="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null)" || def=""
+  if [ -z "$def" ]; then
+    echo "deliver-check: could not read the default branch from gh (offline, or not signed in): refused" >&2; return 1
+  fi
+  if [ "$branch" = "$def" ] || { [ -n "$base" ] && [ "$branch" = "$base" ]; }; then
+    echo "deliver-check: $branch is the default or base branch: deliver from a feature branch" >&2; rc=1
+  fi
+  me="$(gh api user --jq .login 2>/dev/null)" || me=""
+  if [ -z "$me" ]; then
+    echo "deliver-check: could not resolve the login gh acts as (gh api user): refused" >&2; return 1
+  fi
+  if ! prs="$(gh pr list --head "$branch" --state open --json number,author --jq '.[] | "\(.number) \(.author.login)"' 2>/dev/null)"; then
+    echo "deliver-check: could not list the open pull requests on $branch: refused" >&2; return 1
+  fi
+  while read -r n a; do
+    [ -n "$n" ] || continue
+    if [ "$a" != "$me" ]; then
+      echo "deliver-check: pull request #$n on $branch is by $a, not $me: it is not yours to push to" >&2; rc=1
+    fi
+  done <<<"$prs"
+  while IFS= read -r -d '' path; do
+    staged=$((staged+1)); list="$list$path"$'\n'
+    bn="$(printf '%s' "${path##*/}" | tr 'A-Z' 'a-z')"
+    case "$bn" in
+      *.pub) ;;
+      .env.example | .env.sample | .env.template | .env.dist) ;;
+      .env | .env.* | *.pem | *.p12 | *.pfx | *.key | *.keystore | *.jks | .netrc | .pgpass \
+        | id_rsa | id_rsa.* | id_dsa | id_dsa.* | id_ecdsa | id_ecdsa.* | id_ed25519 | id_ed25519.*)
+        echo "deliver-check: the staged path $path is named like a secret: unstage it, whatever it holds" >&2; rc=1 ;;
+    esac
+  done < <(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT -z 2>/dev/null)
+  if [ "$staged" = 0 ]; then echo "deliver-check: nothing is staged: stage the paths the person named, one by one" >&2; rc=1; fi
+  if [ "$staged" != 0 ] && ! "$0" screen --staged >/dev/null 2>&1; then
+    echo "deliver-check: the secret screen finds something in the staged changes: run review-cycle.sh screen --staged" >&2; rc=1
+  fi
+  if [ "$rc" = 0 ]; then
+    printf 'deliver-check: ok on %s (%s). Staged:\n%s' "$branch" "$me" "$list"
+  fi
+  return "$rc"
+}
+
 # Read-only. For a pull request already reviewed, prints the change since the head the last verdict covers
 # (MARKER_SHA..HEAD): a pass can review that range only, carrying the open findings forward. With no earlier
 # verdict, or a verdict whose head is not in this checkout, it says so and the pass is a full review.
@@ -2871,6 +2927,7 @@ case "${1:-status}" in
   next)    shift || true; cmd_next    "${1:-}" ;;
   wait-head) shift || true; cmd_wait_head "$@" ;;
   preflight) shift || true; cmd_preflight "${1:-main}" ;;
+  deliver-check) shift || true; cmd_deliver_check "${1:-}" ;;
   delta)   shift || true; cmd_delta   "${1:-}" ;;
   base-scanner) shift || true; cmd_base_scanner "${1:-main}" ;;
   fix)     shift || true; cmd_fix     "${1:-}" ;;
@@ -2886,6 +2943,6 @@ case "${1:-status}" in
   findings-block) shift || true; cmd_findings_block "$@" ;;
   screen)  shift || true; cmd_screen  "$@" ;;
   ensure-labels) shift || true; cmd_ensure_labels ;;
-  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight takes [base]" ;;
+  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
 esac
 fi
