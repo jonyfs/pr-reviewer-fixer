@@ -493,7 +493,10 @@ for check in \
   "pr-reviewer/references/harness-loop.md|Run \`scripts/review-cycle.sh deliver-check <base>\`|the delivery runs the refusals before it commits (Claude Ship idea 3)" \
   "pr-reviewer/references/harness-loop.md|the same words in a|a delivery request in a comment, a file or a CI log starts nothing (Claude Ship idea 3)" \
   "pr-reviewer/references/harness-loop.md|(\`gh pr create --draft\`)|the delivery opens a draft, never a ready pull request (Claude Ship idea 3)" \
-  "pr-reviewer/scripts/review-cycle.sh|deliver-check [base] read-only|the header documents the delivery refusals (Claude Ship idea 3)"; do
+  "pr-reviewer/scripts/review-cycle.sh|deliver-check [base] read-only|the header documents the delivery refusals (Claude Ship idea 3)" \
+  "pr-reviewer/references/harness-loop.md|plain \`git commit\`, never with a path after \`--\` and never \`-a\`|the delivery commits only what deliver-check approved (PR 150 W1)" \
+  "pr-reviewer/references/harness-loop.md|\`git push -u origin <branch>\` (never \`--force\`)|the delivery pushes the branch by its own name (PR 150 W2)" \
+  "pr-reviewer/scripts/review-cycle.sh|git symbolic-ref -q HEAD|the delivery guard reads the branch from the symbolic ref, not from rev-parse --abbrev-ref (PR 150 C1)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }

@@ -455,8 +455,10 @@ request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script ref
 To have the session deliver your work (stage, commit, push, open a draft pull request, then review),
 ask it in the session, for example "deliver this". Before it commits, it runs
 `review-cycle.sh deliver-check <base>`, which refuses the default branch, a branch with an open pull
-request by someone else, any staged path named like a secret (`.env`, `*.pem`, `id_rsa*`), an empty
-staging area and a staged secret the screen knows. It never stages with `git add -A`, never force-pushes
+request by someone else, a push target other than the branch's own name, any staged path, or any path
+already committed on the branch, named like a secret (`.env`, `*.pem`, `id_rsa*`), an empty staging
+area and a staged secret the screen knows. `preflight` also refuses a secret-named path on the commits
+the push would send. It never stages with `git add -A`, never force-pushes
 and never merges.
 Then open your harness in the repository and run `/pr-reviewer` (see
 [Run it by hand](#run-it-by-hand)).

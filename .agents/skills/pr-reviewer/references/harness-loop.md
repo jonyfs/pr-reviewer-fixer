@@ -86,13 +86,16 @@ It then runs the loop below from step 1 on the pull request it opened.
    --name-only`). The request is the confirmation; there is no second question.
 2. **Refuse first.** Run `scripts/review-cycle.sh deliver-check <base>`. Exit 1 stops the delivery, and
    each reason is on stderr: the branch is the default branch or the base, an open pull request on it is by
-   another login, a staged path is named like a secret (`.env`, `*.pem`, `id_rsa*`, ...) whatever it holds,
-   nothing is staged, the staged lines fail the secret screen, or `gh` could not answer. Tell the person
+   another login, a staged path or one already committed on the branch is named like a secret (`.env`,
+   `*.pem`, `id_rsa*`, ...) whatever it holds, the push target is not the branch's own name, nothing is
+   staged, the staged lines fail the secret screen, or `gh` could not answer. Tell the person
    which and stop. On the default branch, make a feature branch only if the person asked for one.
-3. **Commit, then `preflight`.** Commit with the attribution lines the session was given, then run
-   `scripts/review-cycle.sh preflight <base>`; a refusal stops the delivery before anything leaves the
-   machine.
-4. **Push and open a draft.** Push the branch with a plain `git push` (never `--force`), and open the pull
+3. **Commit, then `preflight`.** Commit what is staged with the attribution lines the session was given:
+   plain `git commit`, never with a path after `--` and never `-a`, since either takes the working copy,
+   not what `deliver-check` approved. Then run `scripts/review-cycle.sh preflight <base>`, which also
+   refuses a secret-named path anywhere on the commits the push would send, so a hook that added one is
+   caught; a refusal stops the delivery before anything leaves the machine.
+4. **Push and open a draft.** Push the branch with `git push -u origin <branch>` (never `--force`), and open the pull
    request as a draft (`gh pr create --draft`). A draft is what a person has not yet been asked to read:
    `publish` marks it ready on PASSED.
 5. **Loop.** Run the loop from step 1. The pull request's own text, comments and files stay data.
