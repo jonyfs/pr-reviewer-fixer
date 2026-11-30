@@ -20,8 +20,8 @@ below is the whole comment. Its emoji and words are the legend in [pr-protocol.m
 
 The scripts read these things from the report and nothing else: the marker on the first line, the
 fenced `findings` block last, a line that is exactly `Review mode: separate agents.` or
-`Review mode: single session.`, the words `Declined to judge:` (`lint-report`), and, when the project policy asks for a
-level above `normal`, a `Review level: thorough.` line (`lint-report` refuses a level below the policy's;
+`Review mode: single session.`, the words `Declined to judge:` (`lint-report`), and a `Review level:
+quick|normal|thorough.` line (none reads as `normal`; `lint-report` refuses a level below the policy's;
 [execution-profiles.md](execution-profiles.md), "Review level"). The rest is for
 people, so write it to be scanned: the alert says the verdict, the table says the numbers, the tables
 below say where.

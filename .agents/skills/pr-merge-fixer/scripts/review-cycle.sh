@@ -2440,16 +2440,25 @@ PY
 # but no floor, and the floor is always needed, so that is exit 2. The line anchors read the diff text,
 # from `--diff` or from `gh pr diff --color=never`.
 #
+# The project policy (`.github/review-policy.json`: extra units and the review level) is read from the BASE:
+# a pull request number reads it at the pull request's base commit, `--base`/`--head` at `<base>`, which must be the
+# base branch's commit (it is the caller's claim, so offline use only: a commit of the pull request's own branch would
+# read the head's policy), and `--files` takes it from `--policy <file>`. `--files` with a policy in the repository and
+# no `--policy` is exit 2, never "no policy". The report states `Review level: quick|normal|thorough.` (no line reads
+# normal; when it says it more than once the lowest counts; lines in code blocks do not count) and may run deeper
+# than the policy asks, never shallower.
+#
 # Exit 0 = every check holds · 1 = a finding is not anchored, the report has no valid findings block,
 # or a mandatory unit is not listed as run · 2 = an input could not be read, or the floor could not be
 # computed.
 cmd_lint_report() {
-  local pr="" report="" diff="" files="" fbase="" fhead=""
+  local pr="" report="" diff="" files="" fbase="" fhead="" fpolicy=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --report) [ $# -ge 2 ] || die "review-cycle: --report needs a value"; report="${2:-}"; shift 2 ;;
       --diff)   [ $# -ge 2 ] || die "review-cycle: --diff needs a value"; diff="${2:-}"; shift 2 ;;
       --files)  [ $# -ge 2 ] || die "review-cycle: --files needs a value"; files="${2:-}"; shift 2 ;;
+      --policy) [ $# -ge 2 ] || die "review-cycle: --policy needs a value"; fpolicy="${2:-}"; shift 2 ;;
       --base)   [ $# -ge 2 ] || die "review-cycle: --base needs a value"; fbase="${2:-}"; shift 2 ;;
       --head)   [ $# -ge 2 ] || die "review-cycle: --head needs a value"; fhead="${2:-}"; shift 2 ;;
       *) pr="$1"; shift ;;
@@ -2467,7 +2476,20 @@ cmd_lint_report() {
   elif [ -n "$files" ]; then
     [ -z "$fbase$fhead" ] || { echo "review-cycle: give --files or --base and --head, not both" >&2; return 2; }
     floor_args=(--files "$files")
+    if [ -n "$fpolicy" ]; then
+      floor_args+=(--policy "$fpolicy")
+    else
+      # --files names no base to read the policy from. A policy in this repository that is not given is not "no policy"
+      # (PR 153 C1): the floor units and the level it asks for would read as absent. Name it with --policy, or use a pull
+      # request number or --base/--head, which read the base's.
+      local _top
+      _top="$(git rev-parse --show-toplevel 2>/dev/null)"
+      if [ -n "$_top" ] && [ -e "$_top/.github/review-policy.json" ]; then
+        echo "review-cycle: lint-report --files cannot read the base's .github/review-policy.json: give it with --policy <file>, or use a pull request number or --base/--head. INCONCLUSIVE" >&2; return 2
+      fi
+    fi
   elif [ -n "$fbase" ] && [ -n "$fhead" ]; then
+    [ -z "$fpolicy" ] || { echo "review-cycle: --policy goes with --files; --base and --head read the base's policy" >&2; return 2; }
     floor_args=("$fbase" "$fhead")
   else
     [ -n "$diff" ] || { echo "review-cycle: lint-report needs a pull request number or --diff <file>" >&2; return 2; }
@@ -2627,13 +2649,18 @@ if not mode:
 # The review level (path-floor.sh --level): the report may run deeper than the project policy asks, never shallower.
 # A report with no `Review level:` line says normal. The floor's units are checked below at every level.
 _rank = {"quick": 0, "normal": 1, "thorough": 2}
-_lv = re.search(r"^\s*Review level:\s*(\S+?)\.?\s*$", report, re.M | re.I)
-_stated = (_lv.group(1).lower() if _lv else "normal")
-if _stated not in _rank:
-    problems.append("`Review level:` must be quick, normal or thorough, not `%s`" % _stated)
-elif _rank[_stated] < _rank.get(os.environ.get("X_LEVEL", "normal"), 1):
-    problems.append("the project policy asks for review level %s and the report says %s; write `Review level: %s` or deeper"
-                    % (os.environ.get("X_LEVEL"), _stated, os.environ.get("X_LEVEL")))
+# Fenced blocks are skipped (a quoted line is not the report's own), and when the report says it more than once the
+# lowest level counts (PR 153 W1).
+_body = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```[ \t]*$", "", report)
+_all = [m.lower() for m in re.findall(r"(?mi)^\s*Review level:\s*(\S+?)\.?\s*$", _body)] or ["normal"]
+_bad = [m for m in _all if m not in _rank]
+if _bad:
+    problems.append("`Review level:` must be quick, normal or thorough, not `%s`" % _bad[0])
+else:
+    _stated = min(_all, key=_rank.get)
+    if _rank[_stated] < _rank.get(os.environ.get("X_LEVEL", "normal"), 1):
+        problems.append("the project policy asks for review level %s and the report says %s; write `Review level: %s` or deeper"
+                        % (os.environ.get("X_LEVEL"), _stated, os.environ.get("X_LEVEL")))
 
 # The path floor: each mandatory unit must be in the block's `mandatory_units` field with status `run`,
 # and a unit the floor wants at `max` with `effort: max`. A malformed field is refused whatever the

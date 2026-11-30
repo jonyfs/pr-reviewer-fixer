@@ -420,7 +420,7 @@ def load_policy():
                 or not ("units" in r or "level" in r)):
             fail("%s must have `purpose`, `paths` and at least one of `units` and `level`" % where)
         lvl = r.get("level")
-        if lvl is not None and lvl not in POLICY_LEVELS:
+        if "level" in r and lvl not in POLICY_LEVELS:
             fail("%s has a `level` that is not one of %s" % (where, ", ".join(POLICY_LEVELS)))
         if not isinstance(r["purpose"], str) or not r["purpose"].strip() or len(r["purpose"]) > 300:
             fail("%s needs a `purpose` of 1 to 300 characters" % where)
@@ -438,16 +438,16 @@ def load_policy():
                 d = q[:-3]
                 if not d or "*" in d:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("dir", d + "/"))
+                compiled.append(("dir", d + "/", pat[:-3] + "/"))
             elif q.startswith("*."):
                 ext = q[1:]
                 if "*" in ext or "/" in ext:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("ext", ext))
+                compiled.append(("ext", ext, pat[1:]))
             else:
                 if "*" in q:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("exact", q))
+                compiled.append(("exact", q, pat))
         us = r.get("units", [])
         if not isinstance(us, list) or len(us) > 16 or ("units" in r and not us):
             fail("%s needs 1 to 16 `units` when it has `units`" % where)
@@ -459,10 +459,13 @@ def load_policy():
         out.append((compiled, pairs_ue, lvl))
     return out, default_level
 
-def policy_hit(compiled, path):
-    q = path.lower()
+def policy_hit(compiled, path, exact_case=False):
+    # Units fold case, like the built-in floor: a rule can only ADD a unit, so a path that differs by case only adds
+    # more review. A level rule can LOWER the level, so it matches with the case the author wrote (PR 153 W2).
+    q = path if exact_case else path.lower()
     base_name = q.rsplit("/", 1)[-1]
-    for kind, v in compiled:
+    for kind, lowered, raw in compiled:
+        v = raw if exact_case else lowered
         if kind == "exact" and q == v:
             return True
         if kind == "dir" and q.startswith(v):
@@ -484,8 +487,13 @@ if os.environ.get("X_LEVEL"):
     rank = {n: i for i, n in enumerate(POLICY_LEVELS)}
     best = default_level if not paths else None
     for path in paths:
-        got = [lvl for compiled, _u, lvl in policy_rules if lvl and policy_hit(compiled, path)]
+        got = [lvl for compiled, _u, lvl in policy_rules if lvl and policy_hit(compiled, path, exact_case=True)]
         pl = max(got, key=rank.get) if got else default_level
+        # A path the built-in floor runs at security `max` is never reviewed below the default level (and never below
+        # normal): the rule that lowers it cannot be the one that reviews a workflow or the policy itself (PR 153 W3).
+        if ("security", "max") in units(path):
+            keep = default_level if rank[default_level] > rank["normal"] else "normal"
+            pl = pl if rank[pl] >= rank[keep] else keep
         best = pl if best is None or rank[pl] > rank[best] else best
     print("level %s" % best)
     sys.exit(0)

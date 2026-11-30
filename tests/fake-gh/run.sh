@@ -1166,6 +1166,36 @@ lv4="$(lint_lv doch '' "$LFB0")"
 check "lint-report level: docs only (quick) with no level line passes (a report may run deeper than asked)" eq "$lv4" 0
 lv5="$(lint_lv doch 'Review level: fast.' "$LFB0")"
 check "lint-report level: a level that is not quick, normal or thorough is refused (1)" eval '[ "$lv5" = 1 ] && grep -q "must be quick, normal or thorough" "$W/lv.out"'
+# PR 153 pass 1, each in the form the review gave it.
+# C1: lint-report --files with a policy in the repository and none given is inconclusive; with --policy it is enforced.
+printf 'src/x.c\0' >"$W/lvf.z"
+cp "$LR/.github/review-policy.json" "$W/lvpol.json"
+printf '%s' "$LP" >"$W/lvpol.json"
+printf 'diff --git a/src/x.c b/src/x.c\n--- /dev/null\n+++ b/src/x.c\n@@ -0,0 +1 @@\n+int x;\n' >"$W/lvf.patch"
+printf '## Review\n\n### Coverage note\n\nDeclined to judge: none\nReview mode: single session\n\n%b' "$LFB0" >"$W/lvf.md"
+( cd "$LR" && "$RCABS" lint-report --report "$W/lvf.md" --diff "$W/lvf.patch" --files "$W/lvf.z" ) >"$W/lvf.out" 2>&1; c1a=$?
+check "lint-report C1: --files with a policy in the repository and no --policy is inconclusive (exit 2), never read as no policy" \
+  eval '[ "$c1a" = 2 ] && grep -q "review-policy.json" "$W/lvf.out"'
+( cd "$LR" && "$RCABS" lint-report --report "$W/lvf.md" --diff "$W/lvf.patch" --files "$W/lvf.z" --policy "$W/lvpol.json" ) >"$W/lvf.out" 2>&1; c1b=$?
+check "lint-report C1: --files --policy enforces the level (thorough asked, no level line: refused)" eval '[ "$c1b" = 1 ] && grep -q "asks for review level thorough" "$W/lvf.out"'
+printf '## Review\n\n### Coverage note\n\nDeclined to judge: none\nReview mode: single session\nReview level: thorough.\n\n%b' "$LFB0" >"$W/lvf2.md"
+( cd "$LR" && "$RCABS" lint-report --report "$W/lvf2.md" --diff "$W/lvf.patch" --files "$W/lvf.z" --policy "$W/lvpol.json" ) >"$W/lvf.out" 2>&1; c1c=$?
+check "lint-report C1: --files --policy with the level stated passes (0)" eq "$c1c" 0
+# W1: the lowest level stated outside a code block counts.
+lv6="$(lint_lv codeh $'Review level: thorough.\nReview level: quick.' "$LFB")"
+check "lint-report W1: two Review level lines, the lowest counts (refused)" eval '[ "$lv6" = 1 ] && grep -q "asks for review level thorough" "$W/lv.out"'
+lv7="$(lint_lv codeh $'```text\nReview level: thorough.\n```\nReview level: quick.' "$LFB")"
+check "lint-report W1: a level line inside a code block does not count (refused)" eval '[ "$lv7" = 1 ] && grep -q "asks for review level thorough" "$W/lv.out"'
+# W2: level rules match paths with their case; W3: a security-max path keeps at least the default level; N1: a null level.
+check "level W2: DOCS/x.sh does not match a docs/** quick rule (default normal)" \
+  eq "$(lvl_of '{"version":1,"rules":[{"purpose":"d","paths":["docs/**"],"level":"quick"}]}' DOCS/x.sh)" "level normal"
+check "level W2: the exact-case path still matches" eq "$(lvl_of '{"version":1,"rules":[{"purpose":"d","paths":["docs/**"],"level":"quick"}]}' docs/x.md)" "level quick"
+check "level W3: a quick rule cannot take a workflow below default_level (thorough)" \
+  eq "$(lvl_of '{"version":1,"default_level":"thorough","rules":[{"purpose":"d","paths":[".github/**"],"level":"quick"}]}' .github/workflows/ci.yml)" "level thorough"
+check "level W3: with the default normal a security-max path is at least normal" \
+  eq "$(lvl_of '{"version":1,"rules":[{"purpose":"d","paths":[".github/**"],"level":"quick"}]}' .github/workflows/ci.yml)" "level normal"
+lvl_of '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"level":null}]}' src/a.py >/dev/null; rcb=$?
+check "level N1: a null level is refused with exit 2" eq "$rcb" 2
 lq checkout -q main
 # --pr mode: the base's policy through the contents API; absent is none; any other failure is exit 2
 reset "$(mk 7 $D '[{"name":"review:pending"}]' '[]' OPEN)"; printf '[{"filename":"db/q.sql","status":"added"}]' >"$FAKE_DIR/files.json"
