@@ -37,6 +37,15 @@
 # and fails as inconclusive when REVIEW_BLOCK_AT is neither `critical` nor `warning` or differs
 # from the `block_at` of the marker at the head; that failure is its answer.
 #
+# OBSERVE MODE. Set the repository variable REVIEW_GATE_MODE to `observe` while the skills are new in a
+# repository: the job still runs `status` and prints what it decided, but a `status` exit 1 (no PASSED
+# marker at the head, or a BLOCKED one) passes with a notice titled "(observe mode)" and a line in the job
+# summary. Unset or `enforce` blocks as before; any other value fails the job. An exit 2 (no marker
+# authors, a bad REVIEW_BLOCK_AT) stays red in both modes. A job cannot end neutral by exit code, so a
+# green check in observe mode is not a verdict: read the notice. Switch to `enforce` before you mark
+# `review-gate` as required. The variable is a repository setting, which a pull request cannot edit; the
+# workflow file can be edited by a pull request, as it always could, so CODEOWNERS on it still applies.
+#
 # MARKER AUTHORS. The repository variable REVIEW_MARKER_AUTHORS must list the GitHub login or logins
 # the harness publishes as (the account `gh` is authenticated as, for example `jonyfs`). With it
 # unset, or naming no login (an entry counts only as ASCII letters, digits, hyphens and underscores, starting with a letter or digit, so a value
@@ -75,6 +84,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REVIEW_MARKER_AUTHORS: ${{ vars.REVIEW_MARKER_AUTHORS }}
           REVIEW_BLOCK_AT: ${{ vars.REVIEW_BLOCK_AT }}
+          REVIEW_GATE_MODE: ${{ vars.REVIEW_GATE_MODE }}
         run: |
           # One entry per line; kept only if it is ASCII letters, digits, hyphens and underscores, starting with a letter or digit once spaces and
           # tabs are trimmed, the rule review-cycle.sh applies. A BOM or no-break space is not a login.
@@ -82,4 +92,22 @@ jobs:
             echo "::error::Set the repository variable REVIEW_MARKER_AUTHORS to the login the harness publishes verdicts as (ASCII letters, digits, hyphens and underscores, starting with a letter or digit). Without one any commenter could forge a PASSED marker."
             exit 1
           fi
-          .agents/skills/pr-reviewer/scripts/review-cycle.sh status "$PR"
+          case "${REVIEW_GATE_MODE:-enforce}" in
+            enforce | observe) ;;
+            *)
+              echo "::error::REVIEW_GATE_MODE must be enforce or observe (or unset, which is enforce)."
+              exit 2
+              ;;
+          esac
+          rc=0
+          .agents/skills/pr-reviewer/scripts/review-cycle.sh status "$PR" || rc=$?
+          # Observe mode turns only exit 1 (no trusted PASSED marker at the head, or a BLOCKED one) into a pass. Exit 2
+          # (no marker authors, a bad REVIEW_BLOCK_AT) stays red: a gate that cannot decide is not a gate being watched.
+          case "${REVIEW_GATE_MODE:-enforce}:$rc" in
+            observe:1)
+              echo "::notice title=(observe mode)::review-gate would have failed this pull request. It passes because REVIEW_GATE_MODE is observe."
+              echo "(observe mode) review-gate would have failed this pull request: there is no trusted PASSED marker at the head. It does not block." >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+              exit 0
+              ;;
+          esac
+          exit "$rc"
