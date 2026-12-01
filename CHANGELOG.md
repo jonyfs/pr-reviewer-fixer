@@ -4,16 +4,25 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **`harness-loop.md`** (three copies): sub-step 3 of the watch (loop step 7) says what to do when `pr-fixer`, which ships
+  `fetch-feedback.py`, is not installed.
+- **`docs/index.html`, `docs/llms.txt`**: list `REVIEW_GATE_MODE=observe`.
+- **`docs/OPEN-DEBT.md`**: state on 2026-12-01 for the notes of pull requests 149 to 157.
+
 ## 0.28.1
 
 Debt sweep after 0.28.0 (pull request 156).
 
-- The dispatch prompt in `harness-loop.md` (three copies) now carries the review level that
+- **`harness-loop.md`** (three copies, PR 156): the dispatch prompt carries the review level that
   `path-floor.sh --level` prints, so the reviewer states it in the `Review level:` line.
-- `tests/run-all.sh` checks that no pinned phrase list has a `; do` followed by a continuation.
-- `docs/REFERENCE.md`: a CODEOWNERS entry for the policy file gates a merge only with the branch rule that
-  requires code-owner review.
-- The `deliver-check` changelog line names the detached-HEAD and unfetched `origin/<base>` refusals.
+- **`tests/run-all.sh`** (PR 156): a pinned phrase for that clause, and a check that no pinned phrase list has a
+  `; do` followed by a continuation.
+- **`docs/REFERENCE.md`** (PR 156): a CODEOWNERS entry for the policy file gates a merge only with the branch rule
+  that requires code-owner review.
+- **0.28.0 changelog** (PR 155, 156): the `deliver-check` line names the detached-HEAD and unfetched
+  `origin/<base>` refusals.
 
 ## 0.28.0
 

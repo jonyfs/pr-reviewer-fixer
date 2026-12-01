@@ -504,6 +504,7 @@ for check in \
   "pr-reviewer/scripts/path-floor.sh|A change that mixes a \`quick\` docs|the header states the mixed-change rule (Claude Ship idea 5)" \
   "pr-reviewer/references/harness-loop.md|7. **Watch (only when asked).**|the watch is a step of the loop and is opt-in (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
+  "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
   "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \
