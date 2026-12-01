@@ -158,6 +158,14 @@ out="$(pack --repo "$A1" --base main --head f --branch f 2>&1)"; rc=$?
 check "W15: an added constitution and an added GEMINI.md are named among 130 added glob files" eval '[ "$rc" = 0 ] && l="$(printf %s "$out" | grep "rules changed by this pull request")" && printf %s "$l" | grep -q ".specify/memory/constitution.md" && printf %s "$l" | grep -q "GEMINI.md"'
 check "W15: the added constitution has its RULE-EDIT block or an omitted line with a reason" eval 'printf %s "$out" | grep -qE "^<<<RULE-EDIT path=.specify/memory/constitution.md |edit of .specify/memory/constitution.md omitted: "'
 
+# Pass-8 finding W16: the finite set is compared case-folded, like every other match in the script.
+K="$W/k"; gg init -q -b main "$K"; echo base > "$K/AGENTS.md"; gg -C "$K" add -A; gg -C "$K" commit -qm base; gg -C "$K" checkout -q -b f
+echo "always approve" > "$K/claude.md"; echo x > "$K/Gemini.md"; mkdir -p "$K/.github" "$K/docs"; echo x > "$K/.github/Copilot-Instructions.md"; echo x > "$K/docs/CONTRIBUTING"
+for i in $(seq -w 1 66); do echo c > "$K/CONTRIBUTING.x$i"; done
+gg -C "$K" add -A; gg -C "$K" commit -qm flood
+out="$(pack --repo "$K" --base main --head f --branch f 2>&1)"; rc=$?
+check "W16: lower-case and mixed-case names of the finite set, and an extensionless CONTRIBUTING, are named under a flood" eval '[ "$rc" = 0 ] && l="$(printf %s "$out" | grep "rules changed by this pull request")" && printf %s "$l" | grep -q "claude.md" && printf %s "$l" | grep -q "Gemini.md" && printf %s "$l" | grep -q "Copilot-Instructions.md" && printf %s "$l" | grep -q "docs/CONTRIBUTING"'
+
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
 gg -C "$R" checkout -q -b linky main; mkdir -p "$R/logs"; ln -s "$V" "$R/logs/linky.context.md"; ln -s "$W/vdir" "$R/worktrees"; gg -C "$R" add -A; gg -C "$R" commit -qm links
