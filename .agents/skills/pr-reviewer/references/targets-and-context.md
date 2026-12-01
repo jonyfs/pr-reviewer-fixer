@@ -43,8 +43,8 @@ git ls-tree -r --name-only "$BASE" | grep -E '^(docs/architecture|\.editorconfig
 
 In a remote review (`remote-review.sh`, skills not installed in the target) the loop above is done by
 `scripts/context-pack.py`, which also reads the spec-kit constitution (`.specify/memory/constitution.md`), the spec,
-plan and contracts of the branch's `specs/NNN-name/`, nested `AGENTS.md` and `CLAUDE.md`, ADRs, the README and
-`docs/`. It reads the base commit only, skips symlinks, binaries and files with hidden text, caps what it reads and
+plan and contracts of the branch's `specs/NNN-name/`, nested `AGENTS.md` and `CLAUDE.md`, the architecture files and
+ADR folders (`docs/adr`, `docs/decisions`, `docs/architecture`) and the README. It reads the base commit only, skips symlinks, binaries and files with hidden text, caps what it reads and
 ends in a `Project context:` section. Copy that section into the coverage note; a pack with no file read means the
 review rests on generic practice, and the report says so.
 

@@ -7,9 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## Unreleased
 
 - **`context-pack.py`** (slice 1 of the remote-review context design): reads the project's own rules from the base
-  commit (instruction files, spec-kit constitution and the branch's spec, nested `AGENTS.md`, ADRs, README, docs),
-  skips symlinks, binaries and files with hidden text, caps what it reads and prints a `Project context:` summary.
-  `remote-review.sh` runs it on every run and gains `--context-only`.
+  commit (instruction files, spec-kit constitution and the branch's spec, nested `AGENTS.md`, ADRs, README),
+  skips symlinks, binaries, unusual names and files with hidden text, caps what it reads (binding files first) and
+  prints a computed `Project context:` summary. The pull request's own edits to rule files are shown apart.
+  `remote-review.sh` runs it on every run and gains `--context-only`. Its logs moved out of the clone, to
+  `<cache>/.logs/<owner>/<repo>/`, because a clone's folders are the target's own files (a committed symlink there
+  redirected writes). The script is `.py`, in the `pr-reviewer` skill only.
 
 ## 0.28.2
 
