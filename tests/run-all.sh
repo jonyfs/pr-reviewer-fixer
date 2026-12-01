@@ -300,9 +300,9 @@ for i in "${!names[@]}"; do
   n=$((i + 1)); echo "== ${names[$i]} ($(cat "$OUT/$n.secs" 2>/dev/null || echo ?)s)"; tail -n 3 "$OUT/$n.log"
   if [ "$(cat "$OUT/$n.rc" 2>/dev/null || echo 1)" -ne 0 ]; then fail=1; failed_rows "$n" "${names[$i]}"; fi
 done
-# Every pinned phrase list (`for spec in \` ... `; do`) ends in exactly one `; do`. A joined merge once left a `; do` in
+# No pinned phrase list (`for spec in \` ... `; do`) has a `; do` followed by a continuation, so none is cut short. A joined merge once left a `; do` in
 # the middle of a list, which silently shortened the list to the lines above it (PR 152 N6).
-if awk '/^for [a-z_]+ in \\$/ {inl=1; next} inl { if ($0 ~ /; do \\$/) bad=1; if ($0 !~ /\\$/) inl=0 } END {exit bad}' "$ROOT/tests/run-all.sh"; then
+if awk '/^[ \t]*for [A-Za-z_][A-Za-z_0-9]* in \\$/ {inl=1; next} inl { if ($0 ~ /;[ \t]*do[ \t]*\\$/) bad=1; if ($0 !~ /\\$/) inl=0 } END {exit bad}' "$ROOT/tests/run-all.sh"; then
   echo "== phrase lists end in a single '; do'"
 else
   echo "== phrase lists MISSING a single '; do' terminator (a '; do' followed by a continuation)"; fail=1
