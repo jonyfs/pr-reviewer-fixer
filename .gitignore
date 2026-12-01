@@ -35,3 +35,5 @@ tests/review-metrics/work-*/
 tests/repro-sandbox/work-*/
 tests/golden/work-*/
 tests/golden/runs/
+.claude/skills
+.claude/worktrees/
