@@ -120,6 +120,15 @@ check "W11: with 30 nested rule files added, the root AGENTS.md edit is still na
 out="$(pack --repo "$M" --base main --head f --branch f 2>&1)"
 check "W11: the root edit has its RULE-EDIT block when 30 nested files are added" eval 'printf %s "$out" | grep -q "^<<<RULE-EDIT path=AGENTS.md "'
 
+# Pass-4 finding W12: the constitution and a tainted root edit keep their place when many nested rule files are added.
+N="$W/n"; gg init -q -b main "$N"; mkdir -p "$N/.specify/memory"; echo base > "$N/.specify/memory/constitution.md"; echo base > "$N/AGENTS.md"
+gg -C "$N" add -A; gg -C "$N" commit -qm base; gg -C "$N" checkout -q -b f
+echo "I. new principle" >> "$N/.specify/memory/constitution.md"; printf 'base\nzero\xe2\x80\x8bwidth\n' > "$N/AGENTS.md"
+for i in $(seq -w 0 59); do mkdir -p "$N/$i"; echo r > "$N/$i/AGENTS.md"; done; gg -C "$N" add -A; gg -C "$N" commit -qm flood
+out="$(pack --repo "$N" --base main --head f --branch f 2>&1)"; rc=$?
+check "W12: the constitution edit has its RULE-EDIT block among 60 nested files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.specify/memory/constitution.md "'
+check "W12: a tainted root edit is named as omitted with its reason, not folded into a count" eval 'printf %s "$out" | grep -q "edit of AGENTS.md omitted: tainted: zero-width"'
+
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
 gg -C "$R" checkout -q -b linky main; mkdir -p "$R/logs"; ln -s "$V" "$R/logs/linky.context.md"; ln -s "$W/vdir" "$R/worktrees"; gg -C "$R" add -A; gg -C "$R" commit -qm links

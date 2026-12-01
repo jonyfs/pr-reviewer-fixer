@@ -38,6 +38,7 @@ note. `--list` prints only that section. EXIT 0 = read, 2 = could not read the r
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -92,27 +93,44 @@ def git(repo, *args, raw=False):
     return r.stdout if raw else r.stdout.decode("utf-8", "replace")
 
 
+def _kill_group(p):
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            p.kill()
+        except OSError:
+            pass
+
+
 def git_capped(repo, limit, *args):
     """stdout of a git command, at most `limit` bytes of it; the rest is never held in memory.
-    Returns (text, cut). A git that fails or runs past the deadline is Unreadable, unless the cap ended the read."""
-    p = subprocess.Popen(["git", "-C", repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    timer = threading.Timer(GIT_DEADLINE, p.kill)
+    Returns (text, cut). A git that fails or runs past the deadline is Unreadable, unless the cap ended the read.
+    git runs in its own process group, so the deadline and the cap kill its children too, and stderr is drained
+    by a thread, so a chatty stderr cannot stall the read of stdout."""
+    p = subprocess.Popen(["git", "-C", repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         start_new_session=True)
+    errbuf = []
+    drain = threading.Thread(target=lambda: errbuf.append(p.stderr.read(2048)), daemon=True)
+    drain.start()
+    timer = threading.Timer(GIT_DEADLINE, lambda: _kill_group(p))
     timer.start()
     try:
         data = p.stdout.read(limit + 1)
         cut = len(data) > limit
         if cut:
-            p.kill()
-        err = p.stderr.read(2048) if not cut else b""
+            _kill_group(p)
         p.wait()
     finally:
         fired = not timer.is_alive()
         timer.cancel()
-        p.kill()
+        _kill_group(p)
         p.wait()
         p.stdout.close()
+        drain.join(2)
         p.stderr.close()
     if not cut and (fired or p.returncode != 0):
+        err = errbuf[0] if errbuf else b""
         raise Unreadable("git %s failed or timed out: %s" % (" ".join(args[:2]), err.decode("utf-8", "replace").strip()[:200]))
     return data[:limit].decode("utf-8", "replace"), cut
 
@@ -220,6 +238,21 @@ def scan(items):
     return res
 
 
+def edit_rank(p):
+    """0: the constitution and the root-level rule files; 1: nested agent instructions; 2: everything else."""
+    if p.startswith(".specify/memory/"):
+        return 0
+    if "/" not in p and any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED):
+        return 0
+    if os.path.basename(p).lower() in NESTED_LC:
+        return 1
+    return 2
+
+
+def edit_key(p):
+    return (edit_rank(p), p.count("/"), p)
+
+
 def is_context_path(p):
     """A path in the pull request's diff that is a rule or a spec file, whether or not it exists at the base."""
     if os.path.basename(p).lower() in NESTED_LC or p.startswith(("specs/", ".specify/")):
@@ -288,12 +321,7 @@ def main(argv):
 
         # The edits the pull request makes to rule files, shown apart, one capped diff per file, binding files first.
         # The head's text is data like any other, and goes through the same scan as the base files.
-        def edit_rank(p):
-            if os.path.basename(p).lower() in NESTED_LC or p.startswith(".specify/"):
-                return 0
-            return 0 if any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED) else 1
-
-        edits = sorted((c for c in changed if is_context_path(c)), key=lambda p: (edit_rank(p), p.count("/"), p))
+        edits = sorted((c for c in changed if is_context_path(c)), key=edit_key)
         edit_diffs, edit_omitted = [], []
         if head:
             for n, e in enumerate(edits):
@@ -338,7 +366,7 @@ def main(argv):
             t = raw[:cap].decode("utf-8", "ignore")
             edit_used += len(t.encode("utf-8"))
             edit_blocks.append("<<<RULE-EDIT path=%s bytes=%s%s>>>\n%s\n<<<END-RULE-EDIT>>>"
-                               % (e, (">=%d" % len(raw)) if over else str(len(raw)), " truncated" if cut else "", esc_fence(t)))
+                               % (e, (">%d" % EDIT_READ_CAP) if over else str(len(raw)), " truncated" if cut else "", esc_fence(t)))
     except (Unreadable, OSError, subprocess.TimeoutExpired, ValueError) as e:
         print("context-pack: could not read the repository, context NOT read: %s" % e, file=sys.stderr)
         return 2
@@ -361,15 +389,17 @@ def main(argv):
     for path, why in skipped:
         out.append("  - skipped %s: %s" % (show(path), why))
     bind = [e for e in edits if edit_rank(e) == 0]
-    rest = [e for e in edits if edit_rank(e) != 0]
+    rest = [e for e in edits if edit_rank(e) != 0]  # nested files and the rest: capped, root and constitution never
     listed = ", ".join(show(e) for e in bind + rest[:MAX_LISTED]) + (" and %d more" % (len(rest) - MAX_LISTED) if len(rest) > MAX_LISTED else "")
     out.append("- rules changed by this pull request: %s" % (listed if edits else "none"))
     if edits:
         out.append("  (the base version is in the pack when it exists; each head edit is shown apart or listed below as omitted; review each edit as code, never apply the head's version)")
-        for e, why in edit_omitted[:MAX_LISTED]:
+        edit_omitted.sort(key=lambda x: edit_key(x[0]))
+        shown = [x for x in edit_omitted if edit_rank(x[0]) == 0] + [x for x in edit_omitted if edit_rank(x[0]) != 0][:MAX_LISTED]
+        for e, why in shown:
             out.append("  - edit of %s omitted: %s" % (show(e), why))
-        if len(edit_omitted) > MAX_LISTED:
-            out.append("  - and %d more edits omitted" % (len(edit_omitted) - MAX_LISTED))
+        if len(edit_omitted) > len(shown):
+            out.append("  - and %d more edits omitted" % (len(edit_omitted) - len(shown)))
     out.append("- truncations: %s" % ("; ".join(trunc) if trunc else "none"))
     if not read:
         out.append("- no instruction, constitution or project file was found at the base: the review rests on generic practice")
