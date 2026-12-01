@@ -489,6 +489,12 @@ for check in \
   "pr-fixer/SKILL.md|Record each red, green, suite and mutation run|the Finding step names the runs recorded as proof (PR 82 N8)" \
   "pr-fixer/SKILL.md|Leave the behaviour-diff run out of the block|the behaviour-diff run is not a proof entry (PR 82 N8)" \
   "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop" \
+  "pr-reviewer/scripts/path-floor.sh|read ONLY from the|the project policy is read from the base only (Claude Ship idea 4)" \
+  "pr-reviewer/scripts/path-floor.sh|The policy only ADDS rows|the policy never removes or lowers a built-in unit (Claude Ship idea 4)" \
+  "pr-reviewer/references/agents-and-dispatch.md|which \`path-floor.sh\` reads only from the|the dispatch reference says the policy comes from the base (Claude Ship idea 4)" \
+  "pr-reviewer/references/execution-profiles.md|The level never lowers the floor|a level never lowers a floor unit (Claude Ship idea 5)" \
+  "pr-reviewer/references/execution-profiles.md|a docs path marked \`quick\` beside a code path is \`normal\`|a mixed change is never quick (Claude Ship idea 5)" \
+  "pr-reviewer/scripts/path-floor.sh|A change that mixes a \`quick\` docs|the header states the mixed-change rule (Claude Ship idea 5)" \
   "pr-reviewer/references/harness-loop.md|7. **Watch (only when asked, or after a delivery).**|the watch is a step of the loop and is opt-in (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \

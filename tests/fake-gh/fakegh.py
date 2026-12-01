@@ -149,9 +149,39 @@ if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/files") and "/pulls/"
     pages = [items[i:i + size] for i in range(0, len(items), size)] or [[]]
     if "--paginate" not in args: pages = pages[:1]
     sys.stdout.write(_colour_json("".join(json.dumps(pg) for pg in pages)) + "\n"); sys.exit(0)
+# ---- the project policy at the base, for path-floor.sh --pr -----------------------------------------------
+# `policy.json` in the fake dir is served as the contents API serves a file at the base commit; without it the
+# answer is the 404 gh prints. `policy-fail` is any other failure; `policy-dir` answers a directory listing.
+if args[:1] == ["api"] and "/commits/" in _fpath:
+    if os.path.exists(os.path.join(d, "commit-fail")):
+        print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
+    _jq(_opt("--jq") or ".", {"sha": _fpath.split("/commits/")[1].split("?")[0]}); sys.exit(0)
+if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/contents/.github"):
+    if os.path.exists(os.path.join(d, "policy-fail")):
+        print("HTTP 502: Bad Gateway (fake policy-fail)", file=sys.stderr); sys.exit(1)
+    if os.path.exists(os.path.join(d, "github-file")):
+        sys.stdout.write(json.dumps({"type": "file", "name": ".github"})); sys.exit(0)
+    pt = os.path.join(d, "policy-type")
+    if not os.path.exists(os.path.join(d, "policy.json")) and not os.path.exists(pt):
+        print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
+    typ = open(pt).read().strip() if os.path.exists(pt) else "file"
+    if os.path.exists(os.path.join(d, "policy-dir")): typ = "dir"
+    sys.stdout.write(json.dumps([{"name": "other.md", "type": "file"}, {"name": "review-policy.json", "type": typ}])); sys.exit(0)
+if args[:1] == ["api"] and "/contents/" in _fpath and _fpath.split("?")[0].endswith("review-policy.json"):
+    pf = os.path.join(d, "policy.json")
+    if os.path.exists(os.path.join(d, "policy-fail")):
+        print("HTTP 502: Bad Gateway (fake policy-fail)", file=sys.stderr); sys.exit(1)
+    if os.path.exists(os.path.join(d, "policy-dir")):
+        sys.stdout.write(json.dumps([{"type": "file", "name": "x"}])); sys.exit(0)
+    if not os.path.exists(pf):
+        print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
+    import base64
+    sys.stdout.write(json.dumps({"type": "file", "encoding": "base64",
+                                 "content": base64.b64encode(open(pf, "rb").read()).decode()})); sys.exit(0)
 if args[:2] == ["pr", "view"]:
     if not os.path.exists(p): sys.exit(1)
     pr = with_ids(load())
+    pr.setdefault("baseRefOid", "b" * 40)
     f = os.path.join(d, "files.json")
     if "changedFiles" not in pr and os.path.exists(f): pr["changedFiles"] = len(json.load(open(f)))
     # --jq answers the filter's value, as gh does; without it the whole object is printed.

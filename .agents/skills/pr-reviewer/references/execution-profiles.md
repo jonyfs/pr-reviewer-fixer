@@ -53,6 +53,26 @@ answer. They do not always move together.
 | Probe (a reproduction, a behaviour check, a timing run) | per the unit that asked for it | same tier as that unit | Runs under the read-only probe profile below |
 | Pass 2 re-check | per unit | same tier as the unit that raised the item | A cheaper re-check can miss what the original caught |
 
+## Review level
+
+A project can say how deep the optional units go in `.github/review-policy.json` (see
+[agents-and-dispatch.md](agents-and-dispatch.md), "Path floor"): a `default_level` and a `level` on a rule.
+`scripts/path-floor.sh --level <same arguments as the floor>` prints the level of this change: for each changed
+path the highest level of the rules that match it, or `default_level` (`normal` with no policy); for the change,
+the highest of its paths, so a docs path marked `quick` beside a code path is `normal`. The level is read from
+the base commit like the rest of the policy, never from the head.
+
+| Level | What runs |
+|---|---|
+| `quick` | The units the path floor makes mandatory, at the effort the floor names, and the four always-dispatched units (correctness, design, security, testing). Every other unit is listed in the coverage note as `skipped: level quick` (not `not applicable`, which is for a dimension that plainly does not apply). |
+| `normal` | What this file describes above. The default. |
+| `thorough` | Every applicable unit runs, a unit at the `fast` tier runs at `standard`, and the Architect stance reads the whole change, not only the changed hunks. |
+
+The level never lowers the floor: a unit the floor names runs at the effort it names at every level, and a
+`quick` review of a change that touches a workflow still runs security at `max`. The report says which level it
+ran in a `Review level: quick|normal|thorough.` line of the coverage note; no line reads as `normal`, and
+`review-cycle.sh lint-report` refuses a report whose level is below what the policy asks (it may be deeper). When a report says its level more than once the lowest counts, and a line inside a code block does not count. `lint-report` reads the policy at the base: `--base` is the caller's claim, so give it the base branch's commit.
+
 Escalate one tier on the second failure of the same unit instead of raising effort blindly. Raise
 `security` to `max` only for changes that touch authentication, authorisation, cryptography,
 parsing of untrusted input, or the files that run CI or instruct an agent (workflows and the

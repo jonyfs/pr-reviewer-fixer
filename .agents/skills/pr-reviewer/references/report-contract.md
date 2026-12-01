@@ -18,9 +18,11 @@ coverage, the prior findings and the pass history on a re-review, the summary li
 block last. `review-cycle.sh publish` writes the marker and posts the report as it is. The template
 below is the whole comment. Its emoji and words are the legend in [pr-protocol.md](pr-protocol.md).
 
-The scripts read four things from the report and nothing else: the marker on the first line, the
+The scripts read these things from the report and nothing else: the marker on the first line, the
 fenced `findings` block last, a line that is exactly `Review mode: separate agents.` or
-`Review mode: single session.`, and the words `Declined to judge:` (`lint-report`). The rest is for
+`Review mode: single session.`, the words `Declined to judge:` (`lint-report`), and a `Review level:
+quick|normal|thorough.` line (none reads as `normal`; `lint-report` refuses a level below the policy's;
+[execution-profiles.md](execution-profiles.md), "Review level"). The rest is for
 people, so write it to be scanned: the alert says the verdict, the table says the numbers, the tables
 below say where.
 
