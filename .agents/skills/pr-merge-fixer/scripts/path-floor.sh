@@ -19,6 +19,8 @@
 #                                   (tests and offline use)
 #   path-floor.sh --files <file> --policy <file>
 #                                   the same, with the project policy read from <file> (tests and offline use)
+#   path-floor.sh --level <any of the forms above>
+#                                   print one line, `level quick|normal|thorough`, instead of the units (below)
 #
 # PROJECT POLICY. A repository may add units to the floor in `.github/review-policy.json`, read ONLY from the
 # base commit (`git show <base>:<path>`, or the contents API at the pull request's `baseRefOid`), never from
@@ -38,6 +40,13 @@
 # privacy, dependencies; `effort` is max or standard. At most 512 rules, 64 paths per rule, 16 units per rule, 448 KiB. `*.ext` also matches a file named exactly `.ext`; `./x`, `x/`, `a//b` and `a/./b` are refused. In git mode `<base>` must be the base branch's commit (not a commit of the pull request). A change to
 # the policy file itself is a security unit at `max`. A rule that matches no changed path adds nothing; a changed
 # path that no rule covers is not an error, because the policy is additive.
+#
+# REVIEW LEVEL. The policy may also set how deep the optional units go: a top-level `default_level` and, on a rule,
+# `level` (a rule needs `units`, `level` or both). Levels are `quick`, `normal` (the default) and `thorough`.
+# `--level` prints `level <name>`: for each changed path, the highest level among the rules that match it, or
+# `default_level` when none does; for the change, the highest level of its paths. A change that mixes a `quick` docs
+# path with a code path is `normal`, never `quick`. The level never touches the floor: every unit above stays mandatory
+# at the effort it names, at every level (references/execution-profiles.md defines what each level runs).
 #
 # The floor is read only from a structured list of paths, never from diff text. A unified diff is
 # text the author shapes (a form feed, a coloured `gh pr diff`, a rename section), and three review
@@ -117,9 +126,10 @@
 set -u
 
 die2() { echo "path-floor: $*" >&2; exit 2; }
-USAGE="usage: path-floor.sh <base> <head> | --pr <n> | --files <file> [--policy <file>]"
+USAGE="usage: path-floor.sh [--level] <base> <head> | --pr <n> | --files <file> [--policy <file>]"
 
-mode="" base="" head="" file="" pr="" policy_file=""
+mode="" base="" head="" file="" pr="" policy_file="" want_level=""
+if [ "${1:-}" = "--level" ]; then want_level=1; shift; fi
 case "${1:-}" in
   --files) mode="files"; file="${2:-}"
            case $# in 2) ;; 4) [ "$3" = "--policy" ] || die2 "$USAGE"; policy_file="$4" ;; *) die2 "$USAGE" ;; esac ;;
@@ -217,7 +227,7 @@ sys.stdout.buffer.write(base64.b64decode(d["content"]))' >"$pol" 2>/dev/null
     fi ;;
 esac
 
-X_MODE="$mode" X_IN="$tmp" X_META="$meta" X_POLICY="$pol" X_POLICY_STATE="$pol.state" python3 -I - <<'PY'
+X_MODE="$mode" X_IN="$tmp" X_META="$meta" X_POLICY="$pol" X_POLICY_STATE="$pol.state" X_LEVEL="$want_level" python3 -I - <<'PY'
 import json, os, re, sys
 
 def fail(msg):
@@ -374,6 +384,7 @@ for path in paths:
 # ---- the project policy (read from the base by the shell above; absent means none) -------------------------
 POLICY_UNITS = ("security", "data-integrity", "reliability", "operability", "privacy", "dependencies")
 POLICY_EFFORTS = ("max", "standard")
+POLICY_LEVELS = ("quick", "normal", "thorough")
 
 def pairs(items):
     d = {}
@@ -385,7 +396,7 @@ def pairs(items):
 
 def load_policy():
     if not os.path.exists(os.environ["X_POLICY_STATE"]):
-        return []
+        return [], "normal"
     raw = open(os.environ["X_POLICY"], "rb").read()
     if len(raw) > 448 * 1024:
         fail("the policy file is over 448 KiB")
@@ -393,16 +404,24 @@ def load_policy():
         doc = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs)
     except (ValueError, UnicodeDecodeError) as e:
         fail("the policy file is not valid JSON (%s)" % str(e)[:80])
-    if not isinstance(doc, dict) or set(doc) != {"version", "rules"} or doc["version"] != 1 or type(doc["version"]) is not int:
-        fail("the policy must be an object with exactly `version` (1) and `rules`")
+    if (not isinstance(doc, dict) or not {"version", "rules"} <= set(doc) or not set(doc) <= {"version", "rules", "default_level"}
+            or doc["version"] != 1 or type(doc["version"]) is not int):
+        fail("the policy must be an object with `version` (1), `rules` and optionally `default_level`")
+    default_level = doc.get("default_level", "normal")
+    if default_level not in POLICY_LEVELS:
+        fail("`default_level` must be one of %s" % ", ".join(POLICY_LEVELS))
     rules = doc["rules"]
     if not isinstance(rules, list) or len(rules) > 512:
         fail("`rules` must be a list of at most 512 rules")
     out = []
     for i, r in enumerate(rules):
         where = "rule %d" % (i + 1)
-        if not isinstance(r, dict) or set(r) != {"purpose", "paths", "units"}:
-            fail("%s must have exactly `purpose`, `paths` and `units`" % where)
+        if (not isinstance(r, dict) or not {"purpose", "paths"} <= set(r) or not set(r) <= {"purpose", "paths", "units", "level"}
+                or not ("units" in r or "level" in r)):
+            fail("%s must have `purpose`, `paths` and at least one of `units` and `level`" % where)
+        lvl = r.get("level")
+        if "level" in r and lvl not in POLICY_LEVELS:
+            fail("%s has a `level` that is not one of %s" % (where, ", ".join(POLICY_LEVELS)))
         if not isinstance(r["purpose"], str) or not r["purpose"].strip() or len(r["purpose"]) > 300:
             fail("%s needs a `purpose` of 1 to 300 characters" % where)
         pats = r["paths"]
@@ -419,31 +438,34 @@ def load_policy():
                 d = q[:-3]
                 if not d or "*" in d:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("dir", d + "/"))
+                compiled.append(("dir", d + "/", pat[:-3] + "/"))
             elif q.startswith("*."):
                 ext = q[1:]
                 if "*" in ext or "/" in ext:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("ext", ext))
+                compiled.append(("ext", ext, pat[1:]))
             else:
                 if "*" in q:
                     fail("%s has a path pattern that is not an exact path, `dir/**` or `*.ext`: %s" % (where, pat[:60]))
-                compiled.append(("exact", q))
-        us = r["units"]
-        if not isinstance(us, list) or not us or len(us) > 16:
-            fail("%s needs 1 to 16 `units`" % where)
+                compiled.append(("exact", q, pat))
+        us = r.get("units", [])
+        if not isinstance(us, list) or len(us) > 16 or ("units" in r and not us):
+            fail("%s needs 1 to 16 `units` when it has `units`" % where)
         pairs_ue = []
         for u in us:
             if not isinstance(u, dict) or set(u) != {"unit", "effort"} or u["unit"] not in POLICY_UNITS or u["effort"] not in POLICY_EFFORTS:
                 fail("%s has a unit that is not {unit: one of %s, effort: max|standard}" % (where, ", ".join(POLICY_UNITS)))
             pairs_ue.append((u["unit"], u["effort"]))
-        out.append((compiled, pairs_ue))
-    return out
+        out.append((compiled, pairs_ue, lvl))
+    return out, default_level
 
-def policy_hit(compiled, path):
-    q = path.lower()
+def policy_hit(compiled, path, exact_case=False):
+    # Units fold case, like the built-in floor: a rule can only ADD a unit, so a path that differs by case only adds
+    # more review. A level rule can LOWER the level, so it matches with the case the author wrote (PR 153 W2).
+    q = path if exact_case else path.lower()
     base_name = q.rsplit("/", 1)[-1]
-    for kind, v in compiled:
+    for kind, lowered, raw in compiled:
+        v = raw if exact_case else lowered
         if kind == "exact" and q == v:
             return True
         if kind == "dir" and q.startswith(v):
@@ -452,11 +474,29 @@ def policy_hit(compiled, path):
             return True
     return False
 
-for compiled, pairs_ue in load_policy():
+policy_rules, default_level = load_policy()
+for compiled, pairs_ue, lvl in policy_rules:
     for path in paths:
         if policy_hit(compiled, path):
             for unit, effort in pairs_ue:
                 rows.add((unit, effort, path))
+
+# The review level: for each changed path the highest level among the rules that match it (a path no rule with a
+# level matches gets default_level); for the change, the highest of its paths. Mixed docs and code is never quick.
+if os.environ.get("X_LEVEL"):
+    rank = {n: i for i, n in enumerate(POLICY_LEVELS)}
+    best = default_level if not paths else None
+    for path in paths:
+        got = [lvl for compiled, _u, lvl in policy_rules if lvl and policy_hit(compiled, path, exact_case=True)]
+        pl = max(got, key=rank.get) if got else default_level
+        # A path the built-in floor runs at security `max` is never reviewed below the default level (and never below
+        # normal): the rule that lowers it cannot be the one that reviews a workflow or the policy itself (PR 153 W3).
+        if ("security", "max") in units(path):
+            keep = default_level if rank[default_level] > rank["normal"] else "normal"
+            pl = pl if rank[pl] >= rank[keep] else keep
+        best = pl if best is None or rank[pl] > rank[best] else best
+    print("level %s" % best)
+    sys.exit(0)
 for unit, effort, path in sorted(rows):
     print("%s %s %s" % (unit, effort, path))
 PY

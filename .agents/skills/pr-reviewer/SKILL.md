@@ -163,7 +163,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    the dispatch call, never left to inherit. Agents have no write authority. Run (or take from the
    loop agent) `scripts/path-floor.sh <base> <head>`: every unit it prints is dispatched, at `max`
    where it says `max`, whatever the diff argues, and the findings block lists each in its
-   `mandatory_units:` field.
+   `mandatory_units:` field. When the project's policy sets a review level, `path-floor.sh --level <same
+   arguments>` prints it (`quick`, `normal` or `thorough`); run at least that level and state it in the
+   coverage note ([references/execution-profiles.md](references/execution-profiles.md), "Review level").
    [references/agents-and-dispatch.md](references/agents-and-dispatch.md). Dimensions and checks:
    [references/dimensions.md](references/dimensions.md); stances:
    [references/personas.md](references/personas.md); security:
@@ -265,6 +267,8 @@ selector and a shortcode in a template.
 - [ ] Review agents made no write of any kind
 - [ ] Large changes: size warning, partitioned review, depth map, split recommended
 - [ ] Coverage note carries a `Review mode:` line, `separate agents` or `single session` (a single-session review says so); 
+- [ ] Coverage note carries a `Review level:` line (`quick`, `normal` or `thorough`; none reads as `normal`), at least the
+      level `path-floor.sh --level` prints
 - [ ] Coverage note carries a `Declined to judge:` line, even when it says `none`; a PASSED never
       hides a region the review did not read
 - [ ] `lint-report` exits 0: every finding names a file and line the diff shows, and every unit
