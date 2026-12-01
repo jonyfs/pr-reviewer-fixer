@@ -353,8 +353,8 @@ next      pr-fixer, cycle 2 of 5</pre>
             <tr><th scope="col">Label</th><th scope="col">Meaning</th><th scope="col">Blocks the merge?</th></tr>
           </thead>
           <tbody>
-            <tr class="crit"><td class="sev">CRITICAL</td><td>Data loss, a security breach, an outage, or a broken rule the project declares non-negotiable</td><td>Always</td></tr>
-            <tr class="warn"><td class="sev">WARNING</td><td>A likely bug in an edge case, or a missing test for new logic</td><td>Only if you set <code>REVIEW_BLOCK_AT=warning</code>. To watch the gate before it blocks, set <code>REVIEW_GATE_MODE=observe</code></td></tr>
+            <tr class="crit"><td class="sev">CRITICAL</td><td>Data loss, a security breach, an outage, or a broken rule the project declares non-negotiable</td><td>Always, except while the gate runs with <code>REVIEW_GATE_MODE=observe</code>, which reports without blocking</td></tr>
+            <tr class="warn"><td class="sev">WARNING</td><td>A likely bug in an edge case, or a missing test for new logic</td><td>Only if you set <code>REVIEW_BLOCK_AT=warning</code></td></tr>
             <tr class="note"><td class="sev">NOTE</td><td>Style, documentation, a question</td><td>No</td></tr>
           </tbody>
         </table>
