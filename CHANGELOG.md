@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **`harness-loop.md`** (three copies): sub-step 3 of the watch (loop step 7) says what to do when `pr-fixer`, which ships
   `fetch-feedback.py`, is not installed.
 - **`docs/index.html`, `docs/llms.txt`**: list `REVIEW_GATE_MODE=observe`.
-- **`docs/OPEN-DEBT.md`**: state on 2026-12-01 for the notes of pull requests 149 to 157.
+- **`docs/OPEN-DEBT.md`**: state on 2026-12-01 for the notes of pull requests 149 to 158.
 
 ## 0.28.1
 
