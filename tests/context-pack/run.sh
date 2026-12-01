@@ -107,6 +107,19 @@ check "W9: a renamed rule file is listed as changed" eval 'printf %s "$out" | gr
 check "N8: a path that only shares a prefix with a rule name is not read as a rule" eval '! printf %s "$out" | grep -q "CONTRIBUTING-old"'
 check "N6: an edit of a rule file under an unusual name is listed as omitted" eval 'printf %s "$out" | grep -q "edit of \"src/my dir/AGENTS.md\" omitted: unusual name"'
 
+# Pass-3 findings: W10 (a failing git must not be a silent success), W11 (a flood must not hide the root rule edit).
+D="$W/d"; gg init -q -b main "$D"; echo base > "$D/AGENTS.md"; gg -C "$D" add -A; gg -C "$D" commit -qm base
+gg -C "$D" checkout -q -b f; echo "changed rule" >> "$D/AGENTS.md"; gg -C "$D" commit -qam feat
+HB="$(gg -C "$D" rev-parse f:AGENTS.md)"; rm -f "$D/.git/objects/${HB:0:2}/${HB:2}"
+out="$(pack --repo "$D" --base main --head f --branch f 2>&1)"; rc=$?
+check "W10: a missing head object is exit 2, never a listed edit with no block" eval '[ "$rc" = 2 ] && printf %s "$out" | grep -q "context NOT read"'
+M="$W/m"; gg init -q -b main "$M"; echo base > "$M/AGENTS.md"; gg -C "$M" add -A; gg -C "$M" commit -qm base; gg -C "$M" checkout -q -b f
+echo "rewritten root rule" > "$M/AGENTS.md"; for i in $(seq -w 0 29); do mkdir -p "$M/$i"; echo r > "$M/$i/AGENTS.md"; done; gg -C "$M" add -A; gg -C "$M" commit -qm flood
+out="$(pack --repo "$M" --base main --head f --branch f --list 2>&1)"; rc=$?
+check "W11: with 30 nested rule files added, the root AGENTS.md edit is still named" eval '[ "$rc" = 0 ] && printf %s "$out" | grep "rules changed by this pull request" | grep -qE "(: |, )AGENTS.md(,| |$)"'
+out="$(pack --repo "$M" --base main --head f --branch f 2>&1)"
+check "W11: the root edit has its RULE-EDIT block when 30 nested files are added" eval 'printf %s "$out" | grep -q "^<<<RULE-EDIT path=AGENTS.md "'
+
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
 gg -C "$R" checkout -q -b linky main; mkdir -p "$R/logs"; ln -s "$V" "$R/logs/linky.context.md"; ln -s "$W/vdir" "$R/worktrees"; gg -C "$R" add -A; gg -C "$R" commit -qm links
