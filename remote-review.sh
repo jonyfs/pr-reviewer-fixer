@@ -98,12 +98,14 @@ REVIEW_BRANCH="review/$BRANCH"
 # guess: when it cannot read the base it exits 2, and the run stops instead of reviewing without rules.
 [ -f "$CONTEXT" ] || die "this checkout lacks context-pack.py"
 CTX_LOG="$LOGS/${BRANCH//\//_}.context.md"; [ ! -L "$CTX_LOG" ] || die "$CTX_LOG is a symlink"
+rm -f "$CTX_LOG.tmp"
 python3 -I "$CONTEXT" --repo "$DIR" --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$BRANCH" >"$CTX_LOG.tmp" || { rm -f "$CTX_LOG.tmp"; die "project context NOT read from the base of $BRANCH; nothing prepared"; }
 mv -f "$CTX_LOG.tmp" "$CTX_LOG"
 echo "remote-review: project context (full pack: $CTX_LOG):"
 # The summary is computed by the script from its own state (--list), never cut out of the pack, which holds the
 # repository's own text.
-python3 -I "$CONTEXT" --repo "$DIR" --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$BRANCH" --list | sed 's/^/  /'
+CTX_SUMMARY="$(python3 -I "$CONTEXT" --repo "$DIR" --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$BRANCH" --list)" || die "project context summary could not be computed; nothing prepared"
+printf '%s\n' "$CTX_SUMMARY" | sed 's/^/  /'
 if [ "$CONTEXT_ONLY" = 1 ]; then echo "remote-review: --context-only: nothing else was prepared"; exit 0; fi
 WT="$DIR/worktrees/$BRANCH"
 # A review branch that holds fix commits the author's branch does not have is reused as it is, so a

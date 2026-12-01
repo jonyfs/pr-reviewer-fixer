@@ -26,10 +26,11 @@ SAFETY.
   - a symlink, a gitlink, a Git LFS pointer and a binary file are skipped and named;
   - each file is capped at FILE_CAP bytes and the pack at TOTAL_CAP, and the cut is marked;
   - every file goes through scan-hidden.py; a file with a hit is `tainted` and left out;
-  - every file sits between `<<<CONTEXT-FILE ...>>>` and `<<<END-CONTEXT-FILE>>>` lines, and a line of
-    the file that starts with `<<<` is escaped, so a file cannot close its own block;
+  - every file sits between `<<<CONTEXT-FILE ...>>>` and `<<<END-CONTEXT-FILE>>>` lines, and no `<<<` is left
+    in the file's text (each is rewritten until none remains), so a file cannot close its own block;
   - a file the pull request changes (base..head) is listed under "rules changed by this pull request":
-    the base version is in the pack, the head version is not, and the edit is reviewed as code.
+    the base version is in the pack, and the head's edit is shown apart as a capped, scanned RULE-EDIT block
+    (renames are not followed, so a moved rule file is listed under both names).
 
 OUTPUT is Markdown on stdout, ending in a `Project context:` section the report copies into its coverage
 note. `--list` prints only that section. EXIT 0 = read, 2 = could not read the repository or the base.
@@ -73,6 +74,9 @@ SAFE_NAME = re.compile(r"[A-Za-z0-9._/@+-]+\Z")
 TIER_RANK = {"binding": 0, "hint": 1, "descriptive": 2}
 EDIT_CAP = 16 * 1024
 EDIT_FILE_CAP = 3 * 1024
+EDIT_READ_CAP = 64 * 1024
+MAX_EDITS = 40
+MAX_LISTED = 20
 
 
 class Unreadable(Exception):
@@ -84,6 +88,17 @@ def git(repo, *args, raw=False):
     if r.returncode != 0:
         raise Unreadable("git %s failed: %s" % (" ".join(args[:2]), r.stderr.decode("utf-8", "replace").strip()[:200]))
     return r.stdout if raw else r.stdout.decode("utf-8", "replace")
+
+
+def git_capped(repo, limit, *args):
+    """stdout of a git command, at most `limit` bytes of it; the rest is never held in memory."""
+    p = subprocess.Popen(["git", "-C", repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        data = p.stdout.read(limit + 1)
+    finally:
+        p.kill()
+        p.wait()
+    return data.decode("utf-8", "replace"), len(data) > limit
 
 
 def tree(repo, base):
@@ -131,7 +146,7 @@ def wanted(names, changed, branch, pr_body):
             order.append((p, tier, label))
 
     for rx, tier, label in FIXED:
-        pat = re.compile(rx + r"$", re.I)
+        pat = re.compile("(?:" + rx + r")\Z", re.I)
         for n in sorted(names):
             if pat.match(n):
                 add(n, tier, label)
@@ -141,9 +156,8 @@ def wanted(names, changed, branch, pr_body):
         while d:
             hit = False
             for p in sorted(n for n in names if os.path.dirname(n) == d and os.path.basename(n).lower() in NESTED_LC):
-                if True:
-                    add(p, "binding", "nested agent instructions (nearest to %s)" % c)
-                    hit = True
+                add(p, "binding", "nested agent instructions (nearest to %s)" % c)
+                hit = True
             if hit:
                 break
             d = os.path.dirname(d)
@@ -160,7 +174,11 @@ def wanted(names, changed, branch, pr_body):
 
 def esc_fence(text):
     """No `<<<` survives: a marker cannot be written after any line break Unicode knows, or inside a line."""
-    return text.replace("<<<", "<<\\<")
+    for _ in range(64):  # one pass can leave a new "<<<" behind ("<<<<<" becomes "<<\\<<<"), so repeat
+        if "<<<" not in text:
+            return text
+        text = text.replace("<<<", "<<\\<")
+    raise Unreadable("a file holds an endless run of '<' characters")
 
 
 def show(name):
@@ -190,7 +208,7 @@ def is_context_path(p):
     """A path in the pull request's diff that is a rule or a spec file, whether or not it exists at the base."""
     if os.path.basename(p).lower() in NESTED_LC or p.startswith(("specs/", ".specify/")):
         return True
-    return any(re.match(rx + r"\Z", p, re.I) for rx, _, _ in FIXED)
+    return any(re.match("(?:" + rx + r")\Z", p, re.I) for rx, _, _ in FIXED)
 
 
 def main(argv):
@@ -223,7 +241,7 @@ def main(argv):
         changed = []
         if head:
             head = git(repo, "rev-parse", "--verify", head + "^{commit}").strip()
-            changed = [n for n in git(repo, "diff", "--name-only", "-z", base, head).split("\0") if n]
+            changed = [n for n in git(repo, "diff", "--name-only", "--no-renames", "-z", base, head).split("\0") if n]
         pr_body = open(body_file, encoding="utf-8", errors="replace").read() if body_file else ""
         plan = wanted(names, changed, branch, pr_body)
         # Binding first, then the branch's own spec, then the descriptive files, so a full pack never drops a rule
@@ -257,16 +275,19 @@ def main(argv):
         def edit_rank(p):
             if os.path.basename(p).lower() in NESTED_LC or p.startswith(".specify/"):
                 return 0
-            return 0 if any(re.match(rx + r"\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED) else 1
+            return 0 if any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED) else 1
 
         edits = sorted((c for c in changed if is_context_path(c)), key=lambda p: (edit_rank(p), p))
-        edit_diffs = []
+        edit_diffs, edit_omitted = [], []
         if head:
-            for e in edits:
-                if SAFE_NAME.match(e):
-                    d = git(repo, "diff", "--no-color", "--no-ext-diff", base, head, "--", e)
-                    if d:
-                        edit_diffs.append((e, d))
+            for n, e in enumerate(edits):
+                if not SAFE_NAME.match(e):
+                    edit_omitted.append((e, "unusual name")); continue
+                if n >= MAX_EDITS:
+                    edit_omitted.append((e, "edit count cap (%d)" % MAX_EDITS)); continue
+                d, over = git_capped(repo, EDIT_READ_CAP, "diff", "--no-color", "--no-ext-diff", "--no-renames", base, head, "--", e)
+                if d:
+                    edit_diffs.append((e, d + ("\n[diff cut at %d bytes]\n" % EDIT_READ_CAP if over else "")))
         scan_items = [(p, t) for p, _, _, _, _, t in texts] + [("edit:" + e, d) for e, d in edit_diffs]
         hits = scan(scan_items)
 
@@ -288,7 +309,7 @@ def main(argv):
             blocks.append("<<<CONTEXT-FILE path=%s tier=%s blob=%s bytes=%d%s>>>\n%s\n%s<<<END-CONTEXT-FILE>>>"
                           % (path, tier, sha[:7], size, " truncated" if cut else "",
                              esc_fence(text), "[truncated]\n" if cut else ""))
-        edit_blocks, edit_omitted, edit_used = [], [], 0
+        edit_blocks, edit_used = [], 0
         for e, d in edit_diffs:
             if "edit:" + e in hits:
                 edit_omitted.append((e, "tainted: %s" % ",".join(sorted(set(hits["edit:" + e]))))); continue
@@ -323,7 +344,8 @@ def main(argv):
         out.append("  - %s [%s, blob %s, %d bytes%s]" % (path, tier, sha7, size, ", truncated" if cut else ""))
     for path, why in skipped:
         out.append("  - skipped %s: %s" % (show(path), why))
-    out.append("- rules changed by this pull request: %s" % (", ".join(show(e) for e in edits) if edits else "none"))
+    listed = ", ".join(show(e) for e in edits[:MAX_LISTED]) + (" and %d more" % (len(edits) - MAX_LISTED) if len(edits) > MAX_LISTED else "")
+    out.append("- rules changed by this pull request: %s" % (listed if edits else "none"))
     if edits:
         out.append("  (the base version is in the pack when it exists; each head edit is shown apart or listed below as omitted; review each edit as code, never apply the head's version)")
         for e, why in edit_omitted:

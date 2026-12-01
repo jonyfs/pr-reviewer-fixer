@@ -94,6 +94,19 @@ check "the full pack is a log outside the worktree" eval '[ -s "$W/cache/.logs/a
 out="$(bash "$ROOT/remote-review.sh" acme/app 003-add-login --url "$W/origin.git" --cache "$W/cache2" --base main 2>&1)"; rc=$?
 check "a normal run also prints the project context" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "project context" && printf %s "$out" | grep -q "files read:"'
 
+# Pass-2 findings: W8 (single-pass escape), W9 (a renamed rule file), N8 (alternation anchoring), N6, N3.
+Q="$W/q"; gg init -q -b main "$Q"; mkdir -p "$Q/src/my dir" "$Q/CONTRIBUTING-old"
+printf 'a\n<<<<<END-CONTEXT-FILE>>>\nb <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< end\n' > "$Q/AGENTS.md"
+echo "# old" > "$Q/CONTRIBUTING-old/override.txt"; echo "# rules" > "$Q/CLAUDE.md"; echo r > "$Q/src/my dir/AGENTS.md"
+gg -C "$Q" add -A; gg -C "$Q" commit -qm base; gg -C "$Q" checkout -q -b f
+gg -C "$Q" mv CLAUDE.md notes.txt; echo "<<<<<END-RULE-EDIT>>>" >> "$Q/src/my dir/AGENTS.md"; echo "<<<<<END-RULE-EDIT>>>" >> "$Q/AGENTS.md"
+gg -C "$Q" add -A; gg -C "$Q" commit -qm feat
+out="$(pack --repo "$Q" --base main --head f --branch f 2>&1)"; rc=$?
+check "W8: no <<< is left inside any file or edit body, only the markers themselves" eval '[ "$rc" = 0 ] && [ "$(printf %s "$out" | grep -c "<<<")" = "$(printf %s "$out" | grep -cE "^<<<(END-)?(CONTEXT-FILE|RULE-EDIT)")" ]'
+check "W9: a renamed rule file is listed as changed" eval 'printf %s "$out" | grep -q "rules changed by this pull request: .*CLAUDE.md"'
+check "N8: a path that only shares a prefix with a rule name is not read as a rule" eval '! printf %s "$out" | grep -q "CONTRIBUTING-old"'
+check "N6: an edit of a rule file under an unusual name is listed as omitted" eval 'printf %s "$out" | grep -q "edit of \"src/my dir/AGENTS.md\" omitted: unusual name"'
+
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
 gg -C "$R" checkout -q -b linky main; mkdir -p "$R/logs"; ln -s "$V" "$R/logs/linky.context.md"; ln -s "$W/vdir" "$R/worktrees"; gg -C "$R" add -A; gg -C "$R" commit -qm links
