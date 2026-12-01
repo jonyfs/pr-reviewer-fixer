@@ -212,6 +212,7 @@ start "golden set scorer"                        env TEST_TAG="${P}run" bash "$H
 start "install.sh"                                env TEST_TAG="${P}run" bash "$HERE/install/run.sh" "$ROOT/install.sh"
 start "install-remote.sh"                         env TEST_TAG="${P}run" bash "$HERE/remote/run.sh"
 start "remote-review.sh"                          env TEST_TAG="${P}run" bash "$HERE/remote-review/run.sh"
+start "context-pack.py"                          env TEST_TAG="${P}run" bash "$HERE/context-pack/run.sh"
 start "preflight (scratch repositories)"         env TEST_TAG="${P}run" bash "$HERE/preflight/run.sh"
 start "run-all --only refusals"                env TEST_TAG="${P}run" bash "$HERE/run-only/run.sh"
 start "merge conflict end to end (preflight)"    env TEST_TAG="${P}run" bash "$HERE/merge-integration/run.sh"

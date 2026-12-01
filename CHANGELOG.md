@@ -4,6 +4,13 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **`context-pack.py`** (slice 1 of the remote-review context design): reads the project's own rules from the base
+  commit (instruction files, spec-kit constitution and the branch's spec, nested `AGENTS.md`, ADRs, README, docs),
+  skips symlinks, binaries and files with hidden text, caps what it reads and prints a `Project context:` summary.
+  `remote-review.sh` runs it on every run and gains `--context-only`.
+
 ## 0.28.2
 
 - **`harness-loop.md`** (three copies): sub-step 3 of the watch (loop step 7) says what to do when `pr-fixer`, which ships

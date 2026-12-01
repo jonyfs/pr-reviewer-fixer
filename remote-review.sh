@@ -29,6 +29,8 @@
 #   --cache DIR     cache folder (default: ${PR_REVIEW_CACHE:-$HOME/.cache/pr-reviewer-fixer/remote})
 #   --push          push review/<branch> to origin after the checks
 #   --open-pr       with --push, open a draft pull request from review/<branch> into the base
+#   --context-only  read the project's own rules from the base (AGENTS.md, CLAUDE.md, spec-kit constitution and specs,
+#                   README, docs) with context-pack.py, print what was read, and stop; no worktree is made
 #
 # EXIT CODES. 0 = prepared (and pushed or opened, if asked). 1 = refused or a step failed.
 set -uo pipefail
@@ -37,9 +39,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REVIEW_CYCLE="$HERE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
 SCAN="$HERE/.agents/skills/pr-reviewer/scripts/scan-hidden.py"
 FLOOR="$HERE/.agents/skills/pr-reviewer/scripts/path-floor.sh"
+CONTEXT="$HERE/.agents/skills/pr-reviewer/scripts/context-pack.py"
 die() { echo "remote-review: $*" >&2; exit 1; }
 
-REPO="" BRANCH="" BASE="" TEST_CMD="" URL="" CACHE="${PR_REVIEW_CACHE:-$HOME/.cache/pr-reviewer-fixer/remote}" PUSH=0 OPEN=0 RESET=0
+REPO="" BRANCH="" BASE="" TEST_CMD="" URL="" CACHE="${PR_REVIEW_CACHE:-$HOME/.cache/pr-reviewer-fixer/remote}" PUSH=0 OPEN=0 RESET=0 CONTEXT_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --base)    [ $# -ge 2 ] || die "--base needs a branch"; BASE="$2"; shift 2 ;;
@@ -49,7 +52,8 @@ while [ $# -gt 0 ]; do
     --push)    PUSH=1; shift ;;
     --open-pr) OPEN=1; shift ;;
     --reset)   RESET=1; shift ;;
-    -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --context-only) CONTEXT_ONLY=1; shift ;;
+    -h|--help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*)        die "unknown option '$1'" ;;
     *)         if [ -z "$REPO" ]; then REPO="$1"; elif [ -z "$BRANCH" ]; then BRANCH="$1"; else die "one repository and one branch"; fi; shift ;;
   esac
@@ -80,6 +84,15 @@ HEAD_SHA="$(git -C "$DIR" rev-parse "origin/$BRANCH")"
 BASE_SHA="$(git -C "$DIR" rev-parse "origin/$BASE")"
 SHORT="${HEAD_SHA:0:7}"
 REVIEW_BRANCH="review/$BRANCH"
+# 2b. What the repository says about itself, read from the BASE commit (never the head, never the worktree).
+# The full pack goes to a log file outside the worktree; the summary is printed. context-pack.py refuses to
+# guess: when it cannot read the base it exits 2, and the run stops instead of reviewing without rules.
+[ -f "$CONTEXT" ] || die "this checkout lacks context-pack.py"
+mkdir -p "$DIR/logs"; CTX_LOG="$DIR/logs/${BRANCH//\//_}.context.md"
+python3 -I "$CONTEXT" --repo "$DIR" --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$BRANCH" >"$CTX_LOG" || die "project context NOT read from the base of $BRANCH; nothing prepared"
+echo "remote-review: project context (full pack: $CTX_LOG):"
+sed -n '/^Project context:/,$p' "$CTX_LOG" | sed 's/^/  /'
+if [ "$CONTEXT_ONLY" = 1 ]; then echo "remote-review: --context-only: nothing else was prepared"; exit 0; fi
 WT="$DIR/worktrees/$BRANCH"
 # A review branch that holds fix commits the author's branch does not have is reused as it is, so a
 # second run keeps them and --push publishes them. Only --reset replaces it, and that discards them.
