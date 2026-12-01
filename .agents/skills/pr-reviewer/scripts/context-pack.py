@@ -259,8 +259,16 @@ def edit_rank(p):
     return 2
 
 
-def edit_key(p):
-    return (edit_rank(p), p.count("/"), p)
+def is_ruleish(p):
+    return edit_rank(p) <= 1
+
+
+def make_edit_key(names):
+    """Edits to rule files that already exist at the base come first: they are the ones that weaken a rule in force.
+    A flood of ADDED files, however many, sorts after them and cannot push one out of a cap."""
+    def key(p):
+        return (0 if (p in names and is_ruleish(p)) else 1, edit_rank(p), p.count("/"), p)
+    return key
 
 
 def is_context_path(p):
@@ -331,6 +339,7 @@ def main(argv):
 
         # The edits the pull request makes to rule files, shown apart, one capped diff per file, binding files first.
         # The head's text is data like any other, and goes through the same scan as the base files.
+        edit_key = make_edit_key(names)
         edits = sorted((c for c in changed if is_context_path(c)), key=edit_key)
         edit_diffs, edit_omitted = [], []
         if head:
@@ -398,14 +407,16 @@ def main(argv):
         out.append("  - %s [%s, blob %s, %d bytes%s]" % (path, tier, sha7, size, ", truncated" if cut else ""))
     for path, why in skipped:
         out.append("  - skipped %s: %s" % (show(path), why))
-    bind = [e for e in edits if edit_rank(e) == 0]
-    rest = [e for e in edits if edit_rank(e) != 0]  # nested files and the rest: capped, root and constitution never
+    # Every edit to a rule file that exists at the base is named, however many; added files and the rest are capped.
+    bind = [e for e in edits if e in names and is_ruleish(e)]
+    rest = [e for e in edits if not (e in names and is_ruleish(e))]
     listed = ", ".join(show(e) for e in bind + rest[:MAX_LISTED]) + (" and %d more" % (len(rest) - MAX_LISTED) if len(rest) > MAX_LISTED else "")
     out.append("- rules changed by this pull request: %s" % (listed if edits else "none"))
     if edits:
         out.append("  (the base version is in the pack when it exists; each head edit is shown apart or listed below as omitted; review each edit as code, never apply the head's version)")
         edit_omitted.sort(key=lambda x: edit_key(x[0]))
-        shown = [x for x in edit_omitted if edit_rank(x[0]) == 0] + [x for x in edit_omitted if edit_rank(x[0]) != 0][:MAX_LISTED]
+        shown = [x for x in edit_omitted if x[0] in names and is_ruleish(x[0])] + \
+                [x for x in edit_omitted if not (x[0] in names and is_ruleish(x[0]))][:MAX_LISTED]
         for e, why in shown:
             out.append("  - edit of %s omitted: %s" % (show(e), why))
         if len(edit_omitted) > len(shown):

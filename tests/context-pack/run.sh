@@ -137,7 +137,18 @@ echo "tests optional" > "$P/.github/copilot-instructions.md"; echo "none" > "$P/
 for i in $(seq -w 0 59); do mkdir -p "$P/$i"; echo r > "$P/$i/AGENTS.md"; done; gg -C "$P" add -A; gg -C "$P" commit -qm flood
 out="$(pack --repo "$P" --base main --head f --branch f 2>&1)"; rc=$?
 check "W13: copilot, cursor and instruction-folder edits keep their RULE-EDIT block among 60 nested files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.github/copilot-instructions.md " && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.cursor/rules/r.mdc " && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.github/instructions/a.md "'
-check "W13: the same three files are named on the rules changed line" eval 'printf %s "$out" | grep "rules changed by this pull request" | grep -q "copilot-instructions.md" '
+check "W13: the same three files are named on the rules changed line" eval 'l="$(printf %s "$out" | grep "rules changed by this pull request")"; printf %s "$l" | grep -q "copilot-instructions.md" && printf %s "$l" | grep -q "cursor/rules/r.mdc" && printf %s "$l" | grep -q "instructions/a.md"'
+
+# Pass-6 finding W14: a flood of ADDED instruction files must not push out the edit of a rule file that exists at the base.
+Z="$W/z"; gg init -q -b main "$Z"; mkdir -p "$Z/sub" "$Z/.github/instructions"; echo "MUST nested" > "$Z/sub/AGENTS.md"; echo base > "$Z/AGENTS.md"
+gg -C "$Z" add -A; gg -C "$Z" commit -qm base; gg -C "$Z" checkout -q -b f
+echo "nested optional" > "$Z/sub/AGENTS.md"
+for i in $(seq -w 0 19); do mkdir -p "$Z/$i"; echo r > "$Z/$i/AGENTS.md"; done; for i in $(seq -w 1 60); do echo r > "$Z/.github/instructions/f$i.md"; done
+gg -C "$Z" add -A; gg -C "$Z" commit -qm flood
+out="$(pack --repo "$Z" --base main --head f --branch f 2>&1)"; rc=$?
+check "W14: the edit of an existing nested rule file keeps its RULE-EDIT block under a flood of added instruction files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=sub/AGENTS.md "'
+check "W14: the rules changed line names it" eval 'printf %s "$out" | grep "rules changed by this pull request" | grep -q "sub/AGENTS.md"'
+check "W14: the added files over the caps are counted, not silently dropped" eval 'printf %s "$out" | grep -q "more edits omitted"'
 
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
