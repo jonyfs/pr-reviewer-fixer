@@ -324,9 +324,9 @@ outside the pull request; the person says yes to it knowingly or does not.
    person's decision. With `REVIEW_BLOCK_AT=warning` a WARNING is not debt: it blocks, `budget` says
    `fix`, and the fixer works it like a CRITICAL. Only notes reach this step.
 
-7. **Watch (only when asked, or after a delivery).** After PASSED the loop normally stops. It goes on
-   watching only when the person asked ("watch it", "follow it until it merges") or the pull request was
-   opened by the delivery trigger. A watch is one check per wake-up, repeated by the harness's own
+7. **Watch (only when asked).** After PASSED the loop normally stops. It goes on
+   watching only when the person asked ("watch it", "follow it until it merges"); a delivery does not imply
+   one, because nothing durable records that the pull request came from the delivery trigger. A watch is one check per wake-up, repeated by the harness's own
    scheduler about every 10 minutes (`/loop` in Claude Code, or the harness's equivalent); a harness
    with none makes one check and says the watch is not repeating. Each check:
    1. Run `review-cycle.sh watch <pr>`. `W_STATE=watching` goes on. `not-passed` means a push voided

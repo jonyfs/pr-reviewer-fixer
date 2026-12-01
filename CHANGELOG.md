@@ -4,6 +4,22 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.28.0
+
+Five opt-in ideas from the Claude Ship comparison, all merged (pull requests 149 to 153).
+
+- **`review-gate`** (PR 149): `REVIEW_GATE_MODE=observe` lets the gate report without blocking.
+- **Delivery trigger** (PR 150): `review-cycle.sh deliver-check` refuses the default branch, a branch with another
+  login's open pull request, a push target other than the branch's own name, secret-named paths and an empty
+  staging area before the session commits and pushes.
+- **Watch after PASSED** (PR 151): loop step 7 and `review-cycle.sh watch`; it ends after 7 days, at the pass
+  ceiling or when the pull request closes, and never merges.
+- **Path policy** (PR 152): `.github/review-policy.json`, read from the base only, adds floor units and never
+  removes or lowers a built-in one.
+- **Review level** (PR 153): `quick`, `normal` or `thorough` in the path policy; `path-floor.sh --level`.
+- **`harness-loop.md`** (three copies): step 7 no longer starts a watch after a delivery. Nothing durable records
+  that a pull request came from the delivery trigger, and the pushes a watch dispatches were not asked for.
+
 ## 0.27.1
 
 Fixes found while closing the debt list, and the golden set read by a person.
