@@ -23,6 +23,6 @@ Site: https://jonyfs.github.io/pr-reviewer-fixer/
 ## Facts that are easy to get wrong
 - No GitHub Actions workflow calls a model. No provider API key is used.
 - The automatic reviewer never approves or requests changes on GitHub. Its verdict is a comment and a label.
-- Only a CRITICAL finding blocks by default. REVIEW_BLOCK_AT=warning makes warnings block too.
+- Only a CRITICAL finding blocks by default. REVIEW_BLOCK_AT=warning makes warnings block too. REVIEW_GATE_MODE=observe lets the review-gate check report without blocking (it stays red on an error it cannot decide).
 - After five automatic fix cycles the agent asks a person in the session. The default hard ceiling is ten.
 - The skills never merge, approve, tag or release.
