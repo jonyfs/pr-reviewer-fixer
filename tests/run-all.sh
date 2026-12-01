@@ -300,6 +300,13 @@ for i in "${!names[@]}"; do
   n=$((i + 1)); echo "== ${names[$i]} ($(cat "$OUT/$n.secs" 2>/dev/null || echo ?)s)"; tail -n 3 "$OUT/$n.log"
   if [ "$(cat "$OUT/$n.rc" 2>/dev/null || echo 1)" -ne 0 ]; then fail=1; failed_rows "$n" "${names[$i]}"; fi
 done
+# No pinned phrase list (`for spec in \` ... `; do`) has a `; do` followed by a continuation, so none is cut short. A joined merge once left a `; do` in
+# the middle of a list, which silently shortened the list to the lines above it (PR 152 N6).
+if awk '/^[ \t]*for [A-Za-z_][A-Za-z_0-9]* in \\$/ {inl=1; next} inl { if ($0 ~ /;[ \t]*do[ \t]*\\$/) bad=1; if ($0 !~ /\\$/) inl=0 } END {exit bad}' "$ROOT/tests/run-all.sh"; then
+  echo "== phrase lists end in a single '; do'"
+else
+  echo "== phrase lists MISSING a single '; do' terminator (a '; do' followed by a continuation)"; fail=1
+fi
 # Every skill states the summary shape, so the three reports read the same way to a person: the
 # reviewer's template, the fixer's closure rule, the merge fixer's closure rule and the shared protocol.
 # The phrase is a presence check. Where the file holds a template, one structural line of that
@@ -496,6 +503,7 @@ for check in \
   "pr-reviewer/references/execution-profiles.md|a docs path marked \`quick\` beside a code path is \`normal\`|a mixed change is never quick (Claude Ship idea 5)" \
   "pr-reviewer/scripts/path-floor.sh|A change that mixes a \`quick\` docs|the header states the mixed-change rule (Claude Ship idea 5)" \
   "pr-reviewer/references/harness-loop.md|7. **Watch (only when asked).**|the watch is a step of the loop and is opt-in (Claude Ship idea 2)" \
+  "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
   "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \

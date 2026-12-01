@@ -167,7 +167,8 @@ sequenceDiagram
   `purpose`, `paths` and `units`). The script reads it only from the base commit, so a pull request cannot
   add, edit or delete its own rules; the policy adds rows and never removes or lowers a built-in one;
   editing the policy file is a security unit at `max`; a policy that is present and invalid makes every
-  review exit 2 until it is fixed on the base. Protect the file with CODEOWNERS like a workflow.
+  review exit 2 until it is fixed on the base. Protect the file with CODEOWNERS like a workflow: the script cannot enforce that. An entry gates a merge only when the branch rule requires review from code
+  owners; without both, only the security-unit review stands between a pull request and a policy edit.
   The same file can set how deep the optional units go: a `default_level` and a `level` on a rule
   (`quick`, `normal`, `thorough`). `path-floor.sh --level` prints the level of a change, the highest of its
   paths (a docs path marked `quick` beside a code path is `normal`); the floor's units run at their own effort
