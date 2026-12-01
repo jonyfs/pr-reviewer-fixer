@@ -47,7 +47,7 @@ Nothing. The 20 golden cases were validated by a person on 2026-11-29 (`golden.p
 Checked against `main` after release 0.28.1.
 
 - Closed in 0.28.1 or in this change: PR 152 N5, N6 and N7; PR 156 N1 and N2 (the guard regex and the CODEOWNERS sentence, closed in PR 156); PR 157 N1 and N2 (the 0.28.1 bullets restyled and the pinned phrase listed here, the v0.28.1 release body corrected too); PR 154 N1 and N3 (closed in PR 155); PR 155 N1 and N2 (the changelog line; the GitHub release body of v0.28.0 was corrected too); PR 149 N2 (`REVIEW_GATE_MODE` in `docs/index.html` and `docs/llms.txt`); PR 151 N2 (the watch without `pr-fixer`); PR 151 N4 (step 7 no longer starts after a delivery, 0.28.0).
-- Accepted by design, nothing to do: PR 149 N1 (the observe-mode notice says "no trusted PASSED marker"; exit 1 also covers a BLOCKED marker, and changing the text means editing the workflow, both templates and their test fixtures for no change in behaviour), PR 149 N3, PR 150 N3 and N4, PR 151 N1, N3 and N5, PR 152 N1 and N4, PR 153 N4 and N5, PR 155 N3 and N4, PR 154 N2, PR 156 N3 to N5, PR 157 N3 to N5, PR 158 N5.
+- Accepted by design, nothing to do: PR 149 N1 (the observe-mode notice says "no trusted PASSED marker"; exit 1 also covers a BLOCKED marker, and changing the text means editing the workflow, both templates and their test fixtures for no change in behaviour), PR 149 N3, PR 150 N3 and N4, PR 151 N1, N3 and N5, PR 152 N1 and N4, PR 153 N4 and N5, PR 155 N3 and N4, PR 154 N2, PR 156 N3 to N5, PR 157 N3 to N5, PR 158 N5. PR 158 N1 to N4 (pass 1) and N6 and N7 (pass 2) were closed in the pull request itself.
 
 ## How to use this list
 
