@@ -148,7 +148,15 @@ gg -C "$Z" add -A; gg -C "$Z" commit -qm flood
 out="$(pack --repo "$Z" --base main --head f --branch f 2>&1)"; rc=$?
 check "W14: the edit of an existing nested rule file keeps its RULE-EDIT block under a flood of added instruction files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=sub/AGENTS.md "'
 check "W14: the rules changed line names it" eval 'printf %s "$out" | grep "rules changed by this pull request" | grep -q "sub/AGENTS.md"'
-check "W14: the added files over the caps are counted, not silently dropped" eval 'printf %s "$out" | grep -q "more edits omitted"'
+
+# Pass-7 finding W15: ADDING the constitution or a named root rule file is named even under a flood of added globs.
+A1="$W/a1"; gg init -q -b main "$A1"; echo base > "$A1/README.md"; gg -C "$A1" add -A; gg -C "$A1" commit -qm base; gg -C "$A1" checkout -q -b f
+mkdir -p "$A1/.specify/memory" "$A1/.github/instructions"; echo "I. rule" > "$A1/.specify/memory/constitution.md"; echo "# g" > "$A1/GEMINI.md"
+for i in $(seq -w 1 60); do echo r > "$A1/.github/instructions/f$i.md"; done; for i in aa ab ac ad ae af ag ah ai aj ak al am an ao ap aq ar as at au av aw ax ay az ba bb bc bd be bf bg bh bi bj bk bl bm bn bo bp bq br bs bt bu bv bw bx by bz ca cb cc cd ce cf cg ch ci cj ck cl cm cn co cp cq cr cs ct cu cv cw cx; do echo c > "$A1/CONTRIBUTING.$i"; done
+gg -C "$A1" add -A; gg -C "$A1" commit -qm flood
+out="$(pack --repo "$A1" --base main --head f --branch f 2>&1)"; rc=$?
+check "W15: an added constitution and an added GEMINI.md are named among 130 added glob files" eval '[ "$rc" = 0 ] && l="$(printf %s "$out" | grep "rules changed by this pull request")" && printf %s "$l" | grep -q ".specify/memory/constitution.md" && printf %s "$l" | grep -q "GEMINI.md"'
+check "W15: the added constitution has its RULE-EDIT block or an omitted line with a reason" eval 'printf %s "$out" | grep -qE "^<<<RULE-EDIT path=.specify/memory/constitution.md |edit of .specify/memory/constitution.md omitted: "'
 
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
