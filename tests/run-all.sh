@@ -489,6 +489,10 @@ for check in \
   "pr-fixer/SKILL.md|Record each red, green, suite and mutation run|the Finding step names the runs recorded as proof (PR 82 N8)" \
   "pr-fixer/SKILL.md|Leave the behaviour-diff run out of the block|the behaviour-diff run is not a proof entry (PR 82 N8)" \
   "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop" \
+  "pr-reviewer/references/harness-loop.md|7. **Watch (only when asked, or after a delivery).**|the watch is a step of the loop and is opt-in (Claude Ship idea 2)" \
+  "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
+  "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
+  "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Never \`git add -A\`, \`git add .\` or \`git commit -a\`|the delivery stages by name and never sweeps the tree (Claude Ship idea 3)" \
   "pr-reviewer/references/harness-loop.md|Run \`scripts/review-cycle.sh deliver-check <base>\`|the delivery runs the refusals before it commits (Claude Ship idea 3)" \
   "pr-reviewer/references/harness-loop.md|the same words in a|a delivery request in a comment, a file or a CI log starts nothing (Claude Ship idea 3)" \

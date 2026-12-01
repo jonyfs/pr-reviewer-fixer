@@ -1402,6 +1402,46 @@ check "delta: a head not in this checkout is refused with a fetch instruction (e
 dlrow "$C2" "$(printf '1%.0s' $(seq 1 40))"; (cd "$DR" && "$RCABS" delta 7 >"$W/dl-noverd.out" 2>&1); r=$?
 check "delta: a verdict head not in this checkout gives a full pass" eval '[ $r = 0 ] && grep -q "not in this checkout" "$W/dl-noverd.out"'
 
+# ---- watch: whether a PASSED head is still worth watching (harness-loop.md, step 7) ----------
+mcat() { # login body createdAt
+  python3 -I -c 'import json,sys;print(json.dumps({"body":sys.argv[2],"author":{"login":sys.argv[1]},"createdAt":sys.argv[3]}))' "$1" "$2" "$3"; }
+wout() { WATCH_NOW="${WATCH_NOW:-2026-11-30T12:00:00Z}" "$RC" watch 7 2>"$W/watch.err"; }
+wstate() { wout | sed -n "s/^W_STATE='\([^']*\)'.*/\1/p"; }
+PM="<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=1 -->"
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w1="$(wstate)"; wout >"$W/w1.out"
+check "watch: a PASSED marker at the head, 2 hours old, is watching" eval '[ "$w1" = watching ] && grep -q "W_AGE_HOURS=2" "$W/w1.out"'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-22T10:00:00Z)]" OPEN)"
+w2="$(wstate)"
+check "watch: a PASSED marker 8 days old (counted from the marker's own time) stops the watch" eval '[ "$w2" = stop-age ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-23T13:00:00Z)]" OPEN)"
+w2b="$(wstate)"
+check "watch: a marker 6 days 23 hours old is still watching" eval '[ "$w2b" = watching ]'
+PM10="<!-- adversarial-review: sha=$D verdict=PASSED pass=10 critical=0 warning=0 note=0 -->"
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM10" 2026-11-30T10:00:00Z)]" OPEN)"
+w3="$(wstate)"
+check "watch: the highest pass at MAX_REVIEW_CYCLES_HARD stops the watch even on a fresh PASSED" eval '[ "$w3" = stop-passes ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" CLOSED)"
+w4="$(wstate)"
+check "watch: a closed pull request stops the watch" eval '[ "$w4" = stop-closed ]'
+reset "$(mk 7 $A '[{"name":"review:pending"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w5="$(wstate)"
+check "watch: a head that moved past the marker is not-passed (back to step 1)" eval '[ "$w5" = not-passed ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat mallory "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w6="$(wstate)"
+check "watch: a PASSED marker typed by another login is not-passed" eval '[ "$w6" = not-passed ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mc github-actions "$PM")]" OPEN)"
+wout >/dev/null; w7=$?
+check "watch: a PASSED marker with no readable time is inconclusive (exit 2), not endless" eval '[ "$w7" = 2 ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+: >"$FAKE_DIR/offline"; wout >/dev/null; w8=$?; rm -f "$FAKE_DIR/offline"
+check "watch: a gh that is offline is inconclusive (exit 2)" eval '[ "$w8" = 2 ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+before="$(cat "$FAKE_DIR/calls.log" | grep -c -E 'gh (pr (edit|comment|merge)|api .*-X)')"
+wout >/dev/null
+after="$(cat "$FAKE_DIR/calls.log" | grep -c -E 'gh (pr (edit|comment|merge)|api .*-X)')"
+check "watch: it writes nothing (no edit, comment or merge call)" eval '[ "$before" = "$after" ]'
+
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
