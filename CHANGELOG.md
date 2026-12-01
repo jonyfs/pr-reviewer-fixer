@@ -4,6 +4,17 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.28.1
+
+Debt sweep after 0.28.0 (pull request 156).
+
+- The dispatch prompt in `harness-loop.md` (three copies) now carries the review level that
+  `path-floor.sh --level` prints, so the reviewer states it in the `Review level:` line.
+- `tests/run-all.sh` checks that no pinned phrase list has a `; do` followed by a continuation.
+- `docs/REFERENCE.md`: a CODEOWNERS entry for the policy file gates a merge only with the branch rule that
+  requires code-owner review.
+- The `deliver-check` changelog line names the detached-HEAD and unfetched `origin/<base>` refusals.
+
 ## 0.28.0
 
 Five opt-in ideas from the Claude Ship comparison, all merged (pull requests 149 to 153).
