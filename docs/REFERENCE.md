@@ -460,6 +460,22 @@ export REVIEW_MARKER_AUTHORS="$(gh api user --jq .login)"
 
 `ensure-labels` creates the six `review:*` labels. `status` reports what is owed on the pull
 request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script refuses and says so.
+
+After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
+checking, about every 10 minutes: a merge conflict goes to `pr-merge-fixer`, a failing check to
+`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
+PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
+It never merges.
+
+To have the session deliver your work (stage, commit, push, open a draft pull request, then review),
+ask it in the session, for example "deliver this". Before it commits, it runs
+`review-cycle.sh deliver-check <base>`, which refuses the default branch, a branch with an open pull
+request by someone else, a push target other than the branch's own name, any staged path, or any path
+already committed on the branch, named like a secret (`.env`, `*.pem`, `id_rsa*`), an empty staging
+area and a staged secret the screen knows. `preflight` also refuses a secret-named path on the commits
+the push would send. It never stages with `git add -A`, never force-pushes
+and never merges.
 Then open your harness in the repository and run `/pr-reviewer` (see
 [Run it by hand](#run-it-by-hand)).
 
@@ -610,6 +626,11 @@ The rest hardens the setup and is recommended for a shared repository:
    It runs from the base branch, not from the pull request, so a pull request cannot edit its own
    gate. A comment does not start a `pull_request` workflow, so the agent re-runs the check after it
    publishes a PASSED verdict (after a BLOCKED one the check fails on purpose, so it is left alone).
+   To see the verdicts before they block anyone, set the repository variable `REVIEW_GATE_MODE` to
+   `observe` (`gh variable set REVIEW_GATE_MODE --body observe`): a gate that would fail on a missing or
+   BLOCKED marker passes with an "(observe mode)" notice and a line in the job summary, and a gate that
+   cannot decide (no marker authors, a bad `REVIEW_BLOCK_AT`) stays red. Delete the variable, or set it to
+   `enforce`, before you mark `review-gate` as required.
 4. Add CODEOWNERS entries for `.agents/skills/**` and `.github/workflows/**`.
 5. Pin each third-party action in your workflows to a full commit SHA.
 6. Claude Code only: add a Stop hook that runs `review-cycle.sh debt` and refuses to end a turn

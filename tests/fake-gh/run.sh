@@ -3,7 +3,7 @@
 set -u
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
-unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
+unset REVIEW_BLOCK_AT REVIEW_GATE_MODE PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:-$T/../../.agents/skills/pr-reviewer/scripts}"
 RC="$SRC/review-cycle.sh"; GATE="$SRC/gate-pr-review-state.py"
@@ -465,6 +465,27 @@ for loc in C en_US.UTF-8; do
       eval '[ $r1 = 2 ] && [ $g1 = 2 ] && [ $y1 = 1 ] && [ "$b1" = "B_NEXT='"'none'"'" ]'
   done
 done
+# Observe mode of the workflow (REVIEW_GATE_MODE). The whole `run:` body of the gate step is run in a scratch tree
+# with a stub review-cycle.sh that exits with the code under test, so the case logic itself is what is checked.
+GATE_RUN="$W/gate-run.sh"
+awk '/^        run: \|$/{f=1;next} f{sub(/^          /,"");print}' "$SRC/../templates/review-gate.yml" >"$GATE_RUN"
+GATE_TREE="$W/gate-tree"; mkdir -p "$GATE_TREE/.agents/skills/pr-reviewer/scripts"
+gate_with() { # gate_with <mode> <status exit code>; prints the job's exit code
+  printf '#!/bin/sh\nexit %s\n' "$2" >"$GATE_TREE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
+  chmod +x "$GATE_TREE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
+  ( cd "$GATE_TREE" && PR=7 REVIEW_MARKER_AUTHORS=github-actions REVIEW_GATE_MODE="$1" GITHUB_STEP_SUMMARY="$W/gate-summary" \
+      bash -e "$GATE_RUN" >"$W/gate-out" 2>&1 ); echo $?
+}
+: >"$W/gate-summary"
+g0="$(gate_with enforce 1)"; g1="$(gate_with '' 1)"; g2="$(gate_with observe 1)"
+check "gate workflow: enforce and unset keep a status exit 1 red; observe turns it into a pass with an (observe mode) notice" \
+  eval '[ "$g0" = 1 ] && [ "$g1" = 1 ] && [ "$g2" = 0 ] && grep -q "title=(observe mode)" "$W/gate-out" && grep -q "(observe mode)" "$W/gate-summary"'
+g3="$(gate_with observe 2)"; g4="$(gate_with observe 0)"; g5="$(gate_with enforce 0)"
+check "gate workflow: observe keeps a status exit 2 red and an exit 0 green" eval '[ "$g3" = 2 ] && [ "$g4" = 0 ] && [ "$g5" = 0 ]'
+g6="$(gate_with Observe 0)"; g7="$(gate_with off 1)"
+check "gate workflow: any other REVIEW_GATE_MODE value fails the job (exit 2), even when status would pass" eval '[ "$g6" = 2 ] && [ "$g7" = 2 ]'
+check "gate workflow template names no literal mode: the mode is the repository variable only" \
+  eval '! grep -qE "^[[:space:]]*REVIEW_GATE_MODE: *(observe|enforce)" "$SRC/../templates/review-gate.yml"'
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' "$RC" status 7 >/dev/null 2>&1; r1=$?
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -1556,6 +1577,46 @@ dlrow "$(printf 'f%.0s' $(seq 1 40))" "$C1"; (cd "$DR" && "$RCABS" delta 7 >"$W/
 check "delta: a head not in this checkout is refused with a fetch instruction (exit 1)" eval '[ $r = 1 ] && grep -q "fetch it" "$W/dl-nohead.out"'
 dlrow "$C2" "$(printf '1%.0s' $(seq 1 40))"; (cd "$DR" && "$RCABS" delta 7 >"$W/dl-noverd.out" 2>&1); r=$?
 check "delta: a verdict head not in this checkout gives a full pass" eval '[ $r = 0 ] && grep -q "not in this checkout" "$W/dl-noverd.out"'
+
+# ---- watch: whether a PASSED head is still worth watching (harness-loop.md, step 7) ----------
+mcat() { # login body createdAt
+  python3 -I -c 'import json,sys;print(json.dumps({"body":sys.argv[2],"author":{"login":sys.argv[1]},"createdAt":sys.argv[3]}))' "$1" "$2" "$3"; }
+wout() { WATCH_NOW="${WATCH_NOW:-2026-11-30T12:00:00Z}" "$RC" watch 7 2>"$W/watch.err"; }
+wstate() { wout | sed -n "s/^W_STATE='\([^']*\)'.*/\1/p"; }
+PM="<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=1 -->"
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w1="$(wstate)"; wout >"$W/w1.out"
+check "watch: a PASSED marker at the head, 2 hours old, is watching" eval '[ "$w1" = watching ] && grep -q "W_AGE_HOURS=2" "$W/w1.out"'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-22T10:00:00Z)]" OPEN)"
+w2="$(wstate)"
+check "watch: a PASSED marker 8 days old (counted from the marker's own time) stops the watch" eval '[ "$w2" = stop-age ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-23T13:00:00Z)]" OPEN)"
+w2b="$(wstate)"
+check "watch: a marker 6 days 23 hours old is still watching" eval '[ "$w2b" = watching ]'
+PM10="<!-- adversarial-review: sha=$D verdict=PASSED pass=10 critical=0 warning=0 note=0 -->"
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM10" 2026-11-30T10:00:00Z)]" OPEN)"
+w3="$(wstate)"
+check "watch: the highest pass at MAX_REVIEW_CYCLES_HARD stops the watch even on a fresh PASSED" eval '[ "$w3" = stop-passes ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" CLOSED)"
+w4="$(wstate)"
+check "watch: a closed pull request stops the watch" eval '[ "$w4" = stop-closed ]'
+reset "$(mk 7 $A '[{"name":"review:pending"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w5="$(wstate)"
+check "watch: a head that moved past the marker is not-passed (back to step 1)" eval '[ "$w5" = not-passed ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat mallory "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+w6="$(wstate)"
+check "watch: a PASSED marker typed by another login is not-passed" eval '[ "$w6" = not-passed ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mc github-actions "$PM")]" OPEN)"
+wout >/dev/null; w7=$?
+check "watch: a PASSED marker with no readable time is inconclusive (exit 2), not endless" eval '[ "$w7" = 2 ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+: >"$FAKE_DIR/offline"; wout >/dev/null; w8=$?; rm -f "$FAKE_DIR/offline"
+check "watch: a gh that is offline is inconclusive (exit 2)" eval '[ "$w8" = 2 ]'
+reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
+before="$(cat "$FAKE_DIR/calls.log" | grep -c -E 'gh (pr (edit|comment|merge)|api .*-X)')"
+wout >/dev/null
+after="$(cat "$FAKE_DIR/calls.log" | grep -c -E 'gh (pr (edit|comment|merge)|api .*-X)')"
+check "watch: it writes nothing (no edit, comment or merge call)" eval '[ "$before" = "$after" ]'
 
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"

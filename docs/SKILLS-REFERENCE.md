@@ -94,6 +94,7 @@ A critical finding must include a failing scenario. A warning that blocks must i
 |---|---|---|
 | `REVIEW_MARKER_AUTHORS` | none, which refuses to run | Logins whose comments count as reports |
 | `REVIEW_BLOCK_AT` | `critical` | Set to `warning` to make warnings block too |
+| `REVIEW_GATE_MODE` | `enforce` | Repository variable read by the `review-gate` workflow. `observe` lets a failing gate pass with a notice titled "(observe mode)" while the skills are new in a repository; it never softens a gate that cannot decide (exit 2). Any other value fails the job |
 | `MAX_REVIEW_CYCLES` | 5 | Automatic fix cycles before the agent asks you |
 | `MAX_REVIEW_CYCLES_HARD` | 10 | The ceiling no answer can pass |
 | `FIXER_TRUSTED_LOGINS` | none | Bot logins whose review comments the fixer may act on |
