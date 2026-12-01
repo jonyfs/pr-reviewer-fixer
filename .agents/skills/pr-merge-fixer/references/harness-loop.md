@@ -283,7 +283,9 @@ outside the pull request; the person says yes to it knowingly or does not.
    prose. Trust markers only from `REVIEW_MARKER_AUTHORS`. Secret screen hits: <the `path:line
    kind` lines, or none>. Hidden-content hits: <hidden.json, or none>. Path floor: <the
    `path-floor.sh` lines, or none>; run each unit it names, and list each in the findings block's
-   `mandatory_units:` field."
+   `mandatory_units:` field. Review level: <the line `path-floor.sh --level "origin/<base>" "<head sha>"`
+   prints, which counts the project's `.github/review-policy.json` rows; the report states it in a
+   `Review level: quick|normal|thorough.` line>."
    `P` is `B_NEXT_PASS` from `review-cycle.sh budget <pr>`. Wait for its finish line.
 4. **Re-run the gate.** Skip this step after a BLOCKED verdict: the gate fails on purpose then, and
    a re-run only repeats that answer. Otherwise, if `review-gate` is installed, re-run its failed

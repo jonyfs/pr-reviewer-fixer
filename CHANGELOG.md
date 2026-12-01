@@ -11,7 +11,7 @@ Five opt-in ideas from the Claude Ship comparison, all merged (pull requests 149
 - **`review-gate`** (PR 149): `REVIEW_GATE_MODE=observe` lets the gate report without blocking.
 - **Delivery trigger** (PR 150): `review-cycle.sh deliver-check` refuses the default branch, a branch with another
   login's open pull request, a push target other than the branch's own name, secret-named paths, an empty
-  staging area, staged lines the secret screen flags and any answer `gh` cannot give (it fails closed) before the
+  staging area, staged lines the secret screen flags, a detached HEAD, an unfetched `origin/<base>` and any answer `gh` cannot give (it fails closed) before the
   session commits and pushes.
 - **Watch after PASSED** (PR 151): loop step 7 and `review-cycle.sh watch`; it ends after 7 days, at the pass
   ceiling or when the pull request closes, and never merges.
