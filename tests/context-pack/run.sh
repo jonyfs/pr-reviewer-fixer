@@ -129,6 +129,16 @@ out="$(pack --repo "$N" --base main --head f --branch f 2>&1)"; rc=$?
 check "W12: the constitution edit has its RULE-EDIT block among 60 nested files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.specify/memory/constitution.md "'
 check "W12: a tainted root edit is named as omitted with its reason, not folded into a count" eval 'printf %s "$out" | grep -q "edit of AGENTS.md omitted: tainted: zero-width"'
 
+# Pass-5 finding W13: a binding file named with a path ranks with the root rules, not after the nested files.
+P="$W/p"; gg init -q -b main "$P"; mkdir -p "$P/.github/instructions" "$P/.cursor/rules" "$P/docs"
+echo "MUST add tests" > "$P/.github/copilot-instructions.md"; echo base > "$P/AGENTS.md"; echo "MUST x" > "$P/.cursor/rules/r.mdc"; echo "MUST y" > "$P/.github/instructions/a.md"
+gg -C "$P" add -A; gg -C "$P" commit -qm base; gg -C "$P" checkout -q -b f
+echo "tests optional" > "$P/.github/copilot-instructions.md"; echo "none" > "$P/.cursor/rules/r.mdc"; echo "none" > "$P/.github/instructions/a.md"
+for i in $(seq -w 0 59); do mkdir -p "$P/$i"; echo r > "$P/$i/AGENTS.md"; done; gg -C "$P" add -A; gg -C "$P" commit -qm flood
+out="$(pack --repo "$P" --base main --head f --branch f 2>&1)"; rc=$?
+check "W13: copilot, cursor and instruction-folder edits keep their RULE-EDIT block among 60 nested files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.github/copilot-instructions.md " && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.cursor/rules/r.mdc " && printf %s "$out" | grep -q "^<<<RULE-EDIT path=.github/instructions/a.md "'
+check "W13: the same three files are named on the rules changed line" eval 'printf %s "$out" | grep "rules changed by this pull request" | grep -q "copilot-instructions.md" '
+
 # C1: a symlink the target repository commits (logs, and a log file) must not receive the pack.
 V="$W/victim.txt"; echo untouched > "$V"
 gg -C "$R" checkout -q -b linky main; mkdir -p "$R/logs"; ln -s "$V" "$R/logs/linky.context.md"; ln -s "$W/vdir" "$R/worktrees"; gg -C "$R" add -A; gg -C "$R" commit -qm links

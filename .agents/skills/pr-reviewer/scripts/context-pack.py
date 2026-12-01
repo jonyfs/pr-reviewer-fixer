@@ -111,7 +111,17 @@ def git_capped(repo, limit, *args):
     p = subprocess.Popen(["git", "-C", repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          start_new_session=True)
     errbuf = []
-    drain = threading.Thread(target=lambda: errbuf.append(p.stderr.read(2048)), daemon=True)
+    def _drain():
+        head = b""
+        while True:  # keep the first 2 KB for the message, read the rest to EOF so git never blocks on a full pipe
+            chunk = p.stderr.read(4096)
+            if not chunk:
+                break
+            if len(head) < 2048:
+                head += chunk[:2048 - len(head)]
+        errbuf.append(head)
+
+    drain = threading.Thread(target=_drain, daemon=True)
     drain.start()
     timer = threading.Timer(GIT_DEADLINE, lambda: _kill_group(p))
     timer.start()
@@ -239,11 +249,11 @@ def scan(items):
 
 
 def edit_rank(p):
-    """0: the constitution and the root-level rule files; 1: nested agent instructions; 2: everything else."""
+    """0: the constitution and every file a binding FIXED pattern names; 1: nested agent instructions; 2: the rest."""
     if p.startswith(".specify/memory/"):
         return 0
-    if "/" not in p and any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED):
-        return 0
+    if any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED):
+        return 0  # a binding pattern written with a path (.github/copilot-instructions.md) counts like a root name
     if os.path.basename(p).lower() in NESTED_LC:
         return 1
     return 2
