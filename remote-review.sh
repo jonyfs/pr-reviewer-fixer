@@ -40,6 +40,7 @@ REVIEW_CYCLE="$HERE/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
 SCAN="$HERE/.agents/skills/pr-reviewer/scripts/scan-hidden.py"
 FLOOR="$HERE/.agents/skills/pr-reviewer/scripts/path-floor.sh"
 CONTEXT="$HERE/.agents/skills/pr-reviewer/scripts/context-pack.py"
+CHECK="$HERE/.agents/skills/pr-reviewer/scripts/context-check.py"
 die() { echo "remote-review: $*" >&2; exit 1; }
 
 REPO="" BRANCH="" BASE="" TEST_CMD="" URL="" CACHE="${PR_REVIEW_CACHE:-$HOME/.cache/pr-reviewer-fixer/remote}" PUSH=0 OPEN=0 RESET=0 CONTEXT_ONLY=0
@@ -106,6 +107,10 @@ echo "remote-review: project context (full pack: $CTX_LOG):"
 # repository's own text.
 CTX_SUMMARY="$(python3 -I "$CONTEXT" --repo "$DIR" --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$BRANCH" --list)" || die "project context summary could not be computed; nothing prepared"
 printf '%s\n' "$CTX_SUMMARY" | sed 's/^/  /'
+[ -f "$CHECK" ] || die "this checkout lacks context-check.py"
+CTX_LINES="$(python3 -I "$CHECK" lines --pack "$CTX_LOG")" || die "the context pack could not be summarised for the report; nothing prepared"
+echo "remote-review: paste these two lines into the report's coverage note (the report is held to them):"
+printf '%s\n' "$CTX_LINES" | sed 's/^/  /'
 if [ "$CONTEXT_ONLY" = 1 ]; then echo "remote-review: --context-only: nothing else was prepared"; exit 0; fi
 WT="$DIR/worktrees/$BRANCH"
 # A review branch that holds fix commits the author's branch does not have is reused as it is, so a
@@ -167,6 +172,7 @@ fi
 echo "remote-review: next, the review and fix run on $WT with this repository's skills:"
 echo "  reviewer: read $HERE/.agents/skills/pr-reviewer/SKILL.md; target = the worktree's branch diff $BASE_SHA..$HEAD_SHA (no PR)"
 echo "  fixer:    read $HERE/.agents/skills/pr-fixer/SKILL.md; commits go on $REVIEW_BRANCH in $WT"
+echo "  report:   beside lint-report, run: python3 -I $CHECK check --pack $CTX_LOG --report <report>"
 
 # 6. Publish only the review branch, never the author's branch.
 if [ "$PUSH" = 1 ]; then
