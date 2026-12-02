@@ -265,9 +265,9 @@ def is_ruleish(p):
 
 # The finite set of rule files an author can ADD without it being a flood: the constitution and the named root files.
 # An added file matched only by a glob (.github/instructions/*.md, CONTRIBUTING.<ext>) or a nested AGENTS.md is capped.
-# Compared case-folded: every other match in this script is case-insensitive, and a case-insensitive checkout reads
-# `claude.md` as CLAUDE.md.
-FINITE_RULES = frozenset(n.lower() for n in [
+# Matched with the same engine as every other rule match in this script (re.I). str.lower() and casefold() fold
+# differently (U+017F, U+0130, U+0131), and a case-insensitive checkout reads those names as the rule file.
+FINITE_RULES = tuple(re.compile(re.escape(n), re.I) for n in [
     ".specify/memory/constitution.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONVENTIONS.md",
     ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md",
     "CONTRIBUTING", "CONTRIBUTING.md", ".github/CONTRIBUTING", ".github/CONTRIBUTING.md",
@@ -277,7 +277,7 @@ FINITE_RULES = frozenset(n.lower() for n in [
 def never_capped(p, names):
     """Named in the summary however many edits there are: a rule file that exists at the base, or one of the finite
     set an author may add (so a flood of added globs cannot hide the add of a constitution)."""
-    return (p in names and is_ruleish(p)) or p.lower() in FINITE_RULES
+    return (p in names and is_ruleish(p)) or any(rx.fullmatch(p) for rx in FINITE_RULES)
 
 
 def make_edit_key(names):
