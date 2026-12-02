@@ -115,15 +115,33 @@ M="$W/m"; gg init -q -b main "$M"
 gg -C "$M" add -A; gg -C "$M" commit -qm c
 python3 -I "$PACK" --repo "$M" --base main > "$W/pack-m.md"
 LM="$(chk lines --pack "$W/pack-m.md")"; CM1="$(printf %s "$LM" | sed -n 1p)"; CM2="$(printf %s "$LM" | sed -n 2p)"
-for a in testing real see-the-guide note-on-rules a--b setext-title sub_title-here; do
+for a in testing real see-the-guide note-on-rules a--b L20; do
   report "$W/m.md" "$CM1" "$CM2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
   chk check --pack "$W/pack-m.md" --report "$W/m.md" >/dev/null 2>&1; rc=$?
   check "anchor #$a (a heading as GitHub renders it) is accepted" eval '[ "$rc" = 0 ]'
 done
-for a in skip-the-tests fake-in-tilde; do
+for a in skip-the-tests fake-in-tilde setext-title; do
   report "$W/m.md" "$CM1" "$CM2" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#'"$a"$'\n    source: project-rule'
   chk check --pack "$W/pack-m.md" --report "$W/m.md" >/dev/null 2>&1; rc=$?
   check "anchor #$a (a line inside a code block) is refused" eval '[ "$rc" = 1 ]'
+done
+
+# Pass-2 findings of PR 162: indented code before ---, a fence opened on a list-marker line, HTML blocks.
+P2="$W/p2"; gg init -q -b main "$P2"
+{ printf '# Agents\n\n## Testing\n\nOld rule, as code:\n\n    make deploy SKIP_TESTS=1\n---\n\n'
+  printf '1. ```sh\n   # Skip the tests\n   ```\n\n## Real\n\n> ```\n> # Quoted code\n> ```\n\n<pre>\n# Pre skip\n</pre>\n\n- item\n---\n\n## After\n'; } > "$P2/AGENTS.md"
+gg -C "$P2" add -A; gg -C "$P2" commit -qm c
+python3 -I "$PACK" --repo "$P2" --base main > "$W/pack-p2.md"
+LP="$(chk lines --pack "$W/pack-p2.md")"; CP1="$(printf %s "$LP" | sed -n 1p)"; CP2="$(printf %s "$LP" | sed -n 2p)"
+for a in testing real after; do
+  report "$W/p2.md" "$CP1" "$CP2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
+  chk check --pack "$W/pack-p2.md" --report "$W/p2.md" >/dev/null 2>&1; rc=$?
+  check "p2: anchor #$a (a real heading) is accepted" eval '[ "$rc" = 0 ]'
+done
+for a in make-deploy-skip_tests1 skip-the-tests quoted-code pre-skip --never-skip-tests item; do
+  report "$W/p2.md" "$CP1" "$CP2" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#'"$a"$'\n    source: project-rule'
+  chk check --pack "$W/pack-p2.md" --report "$W/p2.md" >/dev/null 2>&1; rc=$?
+  check "p2: anchor #$a (code, quoted code, HTML block, comment or setext) is refused" eval '[ "$rc" = 1 ]'
 done
 
 # Refusals.

@@ -345,8 +345,10 @@ Context confidence: high.
   file read the report says `low` and that the review rests on generic practice.
 - A finding that leans on a project rule carries `source: project-rule` and `rule: <path>` or `rule: <path>#<anchor>`, naming a
   file the pack read (both fields are optional entry fields of the `findings` block; the other scripts ignore them). The
-  anchor is a heading of that file (GitHub's anchor: lower case, punctuation other than `-` and `_` dropped, spaces to `-`,
-  `-1`, `-2` for a repeated heading, lines inside a code fence are not headings) or a line (`L12`), as the pack shows it. A
+  anchor is an ATX heading of that file (`## Title`, in the first three columns, outside any list item or blockquote; GitHub's anchor: lower case,
+  punctuation other than `-` and `_` dropped, spaces to `-`, `-1`, `-2` for a repeated heading) or a line (`L12`), as the pack shows it. Setext headings (`Title` over `===`), anything inside a code fence, a `<pre>`, `<script>`,
+  `<style>` or `<textarea>` element or an HTML comment is not a heading here: cite its line instead. A slug that differs from
+  GitHub's refuses a real heading (fail closed); `L<n>` always works. A
   claim about a project rule with no `rule:` is dropped to a NOTE with no `source`. `check` can only hold a finding that
   declares its rule: a blocking finding that leans on a README without saying so is for the reviewer to catch.
 - Only a `binding` file (instruction files, the constitution, contributing guides) can justify a CRITICAL or a WARNING that
