@@ -29,6 +29,7 @@ the file that states the rule. It reads two files and nothing else, and it never
 
 Exit 0 = ok, 1 = problems, 2 = a file could not be read. A pack that read no file requires `Context confidence: low`.
 """
+import html
 import re
 import sys
 
@@ -97,34 +98,52 @@ def lines(base, read, conf):
 
 
 def slug(heading):
-    """GitHub's heading anchor: lower-case, emphasis marks and backticks removed, punctuation other than `-` and `_`
-    removed, spaces to `-`. Repeated slugs in a document get `-1`, `-2` ... (done in anchors())."""
-    h = re.sub(r"[`*]", "", heading.strip().lower())
-    h = re.sub(r"[^\w\- ]", "", h, flags=re.U)
+    """GitHub's heading anchor, from the rendered text: links keep their text, emphasis marks and backticks go, an HTML
+    entity is decoded, punctuation other than `-` and `_` is dropped, the text is lower-cased and spaces become `-`.
+    Repeated slugs in a document get `-1`, `-2` ... (done in anchors())."""
+    h = heading.strip()
+    h = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", h)          # [text](url) and ![alt](url)
+    h = re.sub(r"\[([^\]]*)\]\[[^\]]*\]", r"\1", h)           # [text][ref]
+    h = html.unescape(h)
+    h = re.sub(r"[`*]", "", h)
+    h = re.sub(r"(?<![\w])_+([^_]+?)_+(?![\w])", r"\1", h)       # _emphasis_ at word boundaries; snake_case stays
+    h = re.sub(r"[^\w\- ]", "", h.lower(), flags=re.U)
     return h.replace(" ", "-")
 
 
+FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
 def anchors(body):
-    """Anchors of a file as the pack shows it: every line (`L<n>`) and every heading outside a fenced code block."""
+    """Anchors of a file as the pack shows it: every line (`L<n>`) and every ATX or setext heading outside a fenced code
+    block. A fence closes only on the same character, at least as long as the opener, with nothing after it."""
     out, seen, fence = set(), {}, None
-    for i, ln in enumerate(body.split("\n"), 1):
+    lines_ = body.replace("\r\n", "\n").split("\n")
+
+    def add(text):
+        s_ = slug(text)
+        n = seen.get(s_, 0)
+        seen[s_] = n + 1
+        out.add(s_ if n == 0 else "%s-%d" % (s_, n))
+
+    for i, ln in enumerate(lines_, 1):
         out.add("L%d" % i)
-        fm = re.match(r"^ {0,3}(`{3,}|~{3,})", ln)
-        if fm:
-            mark = fm.group(1)[0]
-            if fence is None:
-                fence = mark
-            elif fence == mark:
+        if fence is not None:
+            if re.match(r"^ {0,3}%s{%d,}\s*$" % (re.escape(fence[0]), len(fence)), ln):
                 fence = None
             continue
-        if fence is not None:
+        fm = FENCE_OPEN.match(ln)
+        if fm and not (fm.group(1)[0] == "`" and "`" in fm.group(2)):
+            fence = fm.group(1)
             continue
-        m = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", ln)
-        if m:
-            s = slug(m.group(1))
-            n = seen.get(s, 0)
-            seen[s] = n + 1
-            out.add(s if n == 0 else "%s-%d" % (s, n))
+        m = re.match(r"^ {0,3}#{1,6}(?:\s+(.+?))?\s*#*\s*$", ln)
+        if m and m.group(1):
+            add(m.group(1))
+            continue
+        # setext: a text line followed by === or ---
+        if i < len(lines_) and ln.strip() and not re.match(r"^\s*([-*_=]\s*)+$", ln) \
+                and re.match(r"^ {0,3}(=+|-+)\s*$", lines_[i]):
+            add(ln)
     return out
 
 

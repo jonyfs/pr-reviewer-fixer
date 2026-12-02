@@ -108,6 +108,24 @@ printf '%s\n' "$CS1" "$CS2" '```findings' 'findings:' '  - id: N1' '    severity
 out="$(chk check --pack "$W/pack-s.md" --report "$W/two.md")"; rc=$?
 check "W1: two findings openers -> FAIL, never ok" eval '[ "$rc" = 1 ] && printf %s "$out" | grep -q "2 lines that are exactly"'
 
+# Pass-1 (published) findings of PR 162: nested fences (W1), rendered-text slugs and setext headings (N1).
+M="$W/m"; gg init -q -b main "$M"
+{ printf '# Agents\n\n## Testing\n\n````markdown\n```bash\n# Skip the tests\n```\n````\n\n```x```\n\n## Real\n\n~~~\n# Fake in tilde\n~~~\n\n'
+  printf '## See [the guide](x)\n\n## _Note_ on rules\n\n## a &amp; b\n\nSetext title\n============\n\nsub_title here\n---\n'; } > "$M/AGENTS.md"
+gg -C "$M" add -A; gg -C "$M" commit -qm c
+python3 -I "$PACK" --repo "$M" --base main > "$W/pack-m.md"
+LM="$(chk lines --pack "$W/pack-m.md")"; CM1="$(printf %s "$LM" | sed -n 1p)"; CM2="$(printf %s "$LM" | sed -n 2p)"
+for a in testing real see-the-guide note-on-rules a--b setext-title sub_title-here; do
+  report "$W/m.md" "$CM1" "$CM2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
+  chk check --pack "$W/pack-m.md" --report "$W/m.md" >/dev/null 2>&1; rc=$?
+  check "anchor #$a (a heading as GitHub renders it) is accepted" eval '[ "$rc" = 0 ]'
+done
+for a in skip-the-tests fake-in-tilde; do
+  report "$W/m.md" "$CM1" "$CM2" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#'"$a"$'\n    source: project-rule'
+  chk check --pack "$W/pack-m.md" --report "$W/m.md" >/dev/null 2>&1; rc=$?
+  check "anchor #$a (a line inside a code block) is refused" eval '[ "$rc" = 1 ]'
+done
+
 # Refusals.
 out="$(chk check --pack "$W/missing.md" --report "$W/ok.md" 2>&1)"; rc=$?
 check "an unreadable pack -> exit 2" eval '[ "$rc" = 2 ]'

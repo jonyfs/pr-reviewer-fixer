@@ -193,7 +193,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    "$REVIEW_SUPPRESS_SINCE" --report FILE --floor <base> <head>`, apply its `demote` and `list`
    lines, recount, and copy its `suppressed:` lines into Coverage; it never touches a CRITICAL,
    security, a mandatory unit or a blocking WARNING, and exit 2 changes nothing
-   ([references/review-metrics.md](references/review-metrics.md)). Then run
+   ([references/review-metrics.md](references/review-metrics.md)). In a remote review (`remote-review.sh` printed a context pack), the report also copies the two lines
+   `scripts/context-check.py lines --pack <pack>` prints, and `scripts/context-check.py check --pack <pack> --report FILE` must exit 0
+   before `publish` ([references/report-contract.md](references/report-contract.md), "Project context in a remote review"). Then run
    `scripts/review-cycle.sh lint-report <pr> --report FILE` and fix every problem it prints (a
    finding whose file or line the diff does not show, a `counts:` line that disagrees with the
    entries, or a mandatory unit of the path floor not listed as run), then run
@@ -207,9 +209,6 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    comments and status comment look like, and the comment budget:
    [references/pr-protocol.md](references/pr-protocol.md). In the automatic run, post no GitHub
    review event at all.
-   In a remote review (`remote-review.sh` printed a context pack), also run `scripts/context-check.py check --pack <pack> --report FILE`
-   and fix every problem it prints before `publish`; the report copies the two lines `context-check.py lines` prints
-   ([references/report-contract.md](references/report-contract.md), "Project context in a remote review").
 9. **Pass 2 and later check exactly two things:** did the conditions fixed at pass 1 close, and did
    a new blocking finding appear (a CRITICAL, or a WARNING with a `scenario:` under
    `REVIEW_BLOCK_AT=warning`, including one the correction introduced). Every prior blocking
