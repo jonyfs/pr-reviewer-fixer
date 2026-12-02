@@ -115,7 +115,7 @@ M="$W/m"; gg init -q -b main "$M"
 gg -C "$M" add -A; gg -C "$M" commit -qm c
 python3 -I "$PACK" --repo "$M" --base main > "$W/pack-m.md"
 LM="$(chk lines --pack "$W/pack-m.md")"; CM1="$(printf %s "$LM" | sed -n 1p)"; CM2="$(printf %s "$LM" | sed -n 2p)"
-for a in testing real see-the-guide note-on-rules a--b L20; do
+for a in testing L20; do
   report "$W/m.md" "$CM1" "$CM2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
   chk check --pack "$W/pack-m.md" --report "$W/m.md" >/dev/null 2>&1; rc=$?
   check "anchor #$a (a heading as GitHub renders it) is accepted" eval '[ "$rc" = 0 ]'
@@ -133,15 +133,42 @@ P2="$W/p2"; gg init -q -b main "$P2"
 gg -C "$P2" add -A; gg -C "$P2" commit -qm c
 python3 -I "$PACK" --repo "$P2" --base main > "$W/pack-p2.md"
 LP="$(chk lines --pack "$W/pack-p2.md")"; CP1="$(printf %s "$LP" | sed -n 1p)"; CP2="$(printf %s "$LP" | sed -n 2p)"
-for a in testing real after; do
+for a in testing; do
   report "$W/p2.md" "$CP1" "$CP2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
   chk check --pack "$W/pack-p2.md" --report "$W/p2.md" >/dev/null 2>&1; rc=$?
   check "p2: anchor #$a (a real heading) is accepted" eval '[ "$rc" = 0 ]'
 done
-for a in make-deploy-skip_tests1 skip-the-tests quoted-code pre-skip --never-skip-tests item; do
+for a in make-deploy-skip_tests1 skip-the-tests quoted-code pre-skip --never-skip-tests item real after; do
   report "$W/p2.md" "$CP1" "$CP2" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#'"$a"$'\n    source: project-rule'
   chk check --pack "$W/pack-p2.md" --report "$W/p2.md" >/dev/null 2>&1; rc=$?
   check "p2: anchor #$a (code, quoted code, HTML block, comment or setext) is refused" eval '[ "$rc" = 1 ]'
+done
+# A clean file: a top-level fence, then ATX headings in every rendered form, all accepted; a fence-like line that
+# cannot be classified (here an indented one) stops the anchors after it.
+C2="$W/c2"; gg init -q -b main "$C2"
+printf '# Agents\n\n## Testing\n\n```sh\n# a comment in code\n```\n\n## See [the guide](x)\n\n## _Note_ on rules\n\n## a &amp; b\n\n## Real\n\nText.\n\n    ```\n\n## Late\n' > "$C2/AGENTS.md"
+gg -C "$C2" add -A; gg -C "$C2" commit -qm c
+python3 -I "$PACK" --repo "$C2" --base main > "$W/pack-c2.md"
+LC="$(chk lines --pack "$W/pack-c2.md")"; CC1="$(printf %s "$LC" | sed -n 1p)"; CC2="$(printf %s "$LC" | sed -n 2p)"
+for a in testing see-the-guide note-on-rules a--b real; do
+  report "$W/c2.md" "$CC1" "$CC2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
+  chk check --pack "$W/pack-c2.md" --report "$W/c2.md" >/dev/null 2>&1; rc=$?
+  check "clean file: anchor #$a is accepted" eval '[ "$rc" = 0 ]'
+done
+for a in a-comment-in-code late; do
+  report "$W/c2.md" "$CC1" "$CC2" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#'"$a"$'\n    source: project-rule'
+  chk check --pack "$W/pack-c2.md" --report "$W/c2.md" >/dev/null 2>&1; rc=$?
+  check "clean file: anchor #$a (code, or after an unclassifiable fence-like line) is refused" eval '[ "$rc" = 1 ]'
+done
+# The four inputs the pass-3 review found (a fence-like line that is indented, prefixed or inside a fence).
+I=0
+for body in $'Old way:\n\n    ````\n\n```\n# Skip the tests\n```\n' $'```\n    ```\n# Skip the tests\n```\n' $'```md\n> ```\n# Skip the tests\n```\n' $'- ```sh\n  echo\n\n```\n# Skip the tests\n```\n'; do
+  I=$((I+1)); X="$W/x$I"; gg init -q -b main "$X"; printf '# Agents\n\n## Testing\n\n%s' "$body" > "$X/AGENTS.md"; gg -C "$X" add -A; gg -C "$X" commit -qm c
+  python3 -I "$PACK" --repo "$X" --base main > "$W/pack-x$I.md"
+  LX="$(chk lines --pack "$W/pack-x$I.md")"
+  report "$W/x$I.md" "$(printf %s "$LX" | sed -n 1p)" "$(printf %s "$LX" | sed -n 2p)" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#skip-the-tests\n    source: project-rule'
+  chk check --pack "$W/pack-x$I.md" --report "$W/x$I.md" >/dev/null 2>&1; rc=$?
+  check "pass-3 input $I: a line of code is not an anchor" eval '[ "$rc" = 1 ]'
 done
 
 # Refusals.

@@ -111,46 +111,66 @@ def slug(heading):
     return h.replace(" ", "-")
 
 
-PREFIX = re.compile(r"^(?: {0,3}(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+))*")
-FENCE_OPEN = re.compile(r"^ *(`{3,}|~{3,})(.*)$")
+FENCE_ANY = re.compile(r"^[ \t>+*\-0-9.)]*(`{3,}|~{3,})")
+FENCE_TOP = re.compile(r"^(`{3,}|~{3,})(.*)$")
 
 
 def anchors(body):
-    """Anchors of a file as the pack shows it: every line (`L<n>`) and every ATX heading (`## Title`) that is surely a
-    heading. Deliberately conservative, because a wrong accept lets a line of code pass as a rule: setext headings
-    (`Title` over `===`) are NOT anchors (cite `L<n>`), and nothing counts inside a fenced code block (a fence closes only
-    on the same character, at least as long as the opener, with nothing after it; list-item and blockquote prefixes are
-    looked through), inside a `<pre>`, `<script>`, `<style>` or `<textarea>` element, or inside an HTML comment. A heading
-    must start in the first three columns and outside a list item or blockquote."""
-    out, seen, fence, html_end = set(), {}, None, None
+    """Anchors of a file as the pack shows it: every line (`L<n>`) and the ATX headings that are surely headings.
+
+    Deliberately conservative, because a false accept lets a line of code pass as a rule, and a false refusal costs
+    nothing (cite `L<n>`). A heading counts only if it starts in column 0, follows a blank line (or the start of the
+    file), is outside a fenced block, outside an HTML block, and no earlier line of the file made fence parity
+    uncertain. Setext headings are never anchors.
+
+      - a fence opens only on a column-0 line of 3 or more backticks or tildes (a backtick opener whose info string holds
+        a backtick is not one) and closes only on a column-0 line of the same character, at least as long, with nothing
+        after it;
+      - a fence-like line anywhere else (indented, in a list item, in a blockquote), also inside a fence, is something
+        this reader will not classify: no heading after it counts;
+      - an HTML block (a column-0 line that starts with `<` and a letter, `/`, `!` or `?`, until the next blank line, and
+        for <pre>, <script>, <style>, <textarea> and comments until their closing text) holds no heading and no fence."""
+    out, seen, fence, html_end, html_run, stop, prev_blank = set(), {}, None, None, False, False, True
     for i, ln in enumerate(body.replace("\r\n", "\n").split("\n"), 1):
         out.add("L%d" % i)
-        inner = ln[PREFIX.match(ln).end():]
+        blank = not ln.strip()
         if fence is not None:
-            if re.match(r"^ *%s{%d,}\s*$" % (re.escape(fence[0]), len(fence)), inner):
+            if re.match(r"^%s{%d,}[ \t]*$" % (re.escape(fence[0]), len(fence)), ln):
                 fence = None
+            elif FENCE_ANY.match(ln) and not FENCE_TOP.match(ln):
+                stop = True
+            prev_blank = blank
             continue
         if html_end is not None:
             if re.search(html_end, ln, re.I):
                 html_end = None
+            prev_blank = blank
             continue
-        fm = FENCE_OPEN.match(inner)
-        if fm and not (fm.group(1)[0] == "`" and "`" in fm.group(2)):
-            fence = fm.group(1)
+        if blank:
+            html_run, prev_blank = False, True
             continue
+        if not html_run:
+            ft = FENCE_TOP.match(ln)
+            if ft and not (ft.group(1)[0] == "`" and "`" in ft.group(2)):
+                fence = ft.group(1)
+                prev_blank = False
+                continue
+            if FENCE_ANY.match(ln):
+                stop = True
+        if re.match(r"^<[A-Za-z/!?]", ln):
+            html_run = True
         hm = re.search(r"<(pre|script|style|textarea)\b", ln, re.I)
-        if hm and not re.search(r"</%s\s*>" % hm.group(1), ln[hm.end():], re.I):
-            html_end = r"</%s\s*>" % hm.group(1)
-            continue
-        if "<!--" in ln and "-->" not in ln[ln.index("<!--") + 4:]:
+        if hm and not re.search(r"</%s[ \t]*>" % hm.group(1), ln[hm.end():], re.I):
+            html_end = r"</%s[ \t]*>" % hm.group(1)
+        elif "<!--" in ln and "-->" not in ln[ln.index("<!--") + 4:]:
             html_end = r"-->"
-            continue
-        m = re.match(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", ln)
-        if m and inner == ln:
+        m = re.match(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", ln)
+        if m and prev_blank and not stop and not html_run and html_end is None:
             s_ = slug(m.group(1))
             n = seen.get(s_, 0)
             seen[s_] = n + 1
             out.add(s_ if n == 0 else "%s-%d" % (s_, n))
+        prev_blank = False
     return out
 
 
