@@ -83,6 +83,31 @@ python3 -I "$PACK" --repo "$F" --base main > "$W/pack-f.md"
 L4="$(chk lines --pack "$W/pack-f.md")"
 check "a README that fakes a summary and a binding entry does not change what the pack says" eval 'printf %s "$L4" | sed -n 1p | grep -q "read 1 (binding 0, descriptive 1, hint 0)" && [ "$(printf %s "$L4" | sed -n 2p)" = "Context confidence: low." ]'
 
+# Pass-1 findings of PR 162: W1 (a report whose findings block cannot be found is not ok), W2 (GitHub's anchors), N3.
+S="$W/s"; gg init -q -b main "$S"
+printf '# Agents\n\n## snake_case rule\n\n## Testing\n\n## Testing\n\n```\n# fenced not heading\n```\n\n## `Code` and **bold**!\n' > "$S/AGENTS.md"
+echo "# readme" > "$S/README.md"; ln -s README.md "$S/CLAUDE.md"; gg -C "$S" add -A; gg -C "$S" commit -qm c
+python3 -I "$PACK" --repo "$S" --base main > "$W/pack-s.md"
+LS="$(chk lines --pack "$W/pack-s.md")"; CS1="$(printf %s "$LS" | sed -n 1p)"; CS2="$(printf %s "$LS" | sed -n 2p)"
+check "N3: a skipped symlink lowers the derived confidence to medium" eval '[ "$CS2" = "Context confidence: medium." ]'
+for a in "snake_case-rule" "testing" "testing-1" "code-and-bold" "L3"; do
+  report "$W/anc.md" "$CS1" "$CS2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
+  chk check --pack "$W/pack-s.md" --report "$W/anc.md" >/dev/null 2>&1; rc=$?
+  check "W2: anchor #$a is GitHub's and is accepted" eval '[ "$rc" = 0 ]'
+done
+for a in "snakecase-rule" "testing-2" "fenced-not-heading"; do
+  report "$W/anc.md" "$CS1" "$CS2" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#'"$a"
+  chk check --pack "$W/pack-s.md" --report "$W/anc.md" >/dev/null 2>&1; rc=$?
+  check "W2: anchor #$a is not a GitHub anchor and is refused" eval '[ "$rc" = 1 ]'
+done
+EOPEN='```findings'
+printf '%s\n' "$CS1" "$CS2" "$EOPEN " 'findings:' '  - id: W1' '    severity: WARNING' '    rule: README.md' '```' > "$W/sp.md"
+out="$(chk check --pack "$W/pack-s.md" --report "$W/sp.md")"; rc=$?
+check "W1: an opener with a trailing space is not a findings block -> FAIL, never ok" eval '[ "$rc" = 1 ] && printf %s "$out" | grep -q "0 lines that are exactly"'
+printf '%s\n' "$CS1" "$CS2" '```findings' 'findings:' '  - id: N1' '    severity: NOTE' '```' '' '```findings' 'findings:' '  - id: W1' '    severity: WARNING' '    rule: README.md' '```' > "$W/two.md"
+out="$(chk check --pack "$W/pack-s.md" --report "$W/two.md")"; rc=$?
+check "W1: two findings openers -> FAIL, never ok" eval '[ "$rc" = 1 ] && printf %s "$out" | grep -q "2 lines that are exactly"'
+
 # Refusals.
 out="$(chk check --pack "$W/missing.md" --report "$W/ok.md" 2>&1)"; rc=$?
 check "an unreadable pack -> exit 2" eval '[ "$rc" = 2 ]'

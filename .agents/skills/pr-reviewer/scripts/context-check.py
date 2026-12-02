@@ -18,7 +18,7 @@ the file that states the rule. It reads two files and nothing else, and it never
   1. the report has no `Project context:` line, has more than one, or its numbers or base differ from the pack's;
   2. the report has no `Context confidence:` line, or states a level higher than the one derived from the pack
      (a report may be more modest than the pack, never bolder). Derived: `low` with no binding file read;
-     `medium` with a binding file read but a file tainted, cut, left out for size or a pack that is full;
+     `medium` with a binding file read but any file skipped (tainted, symlink, binary, unusual name, too large, pack full) or cut;
      `high` otherwise;
   3. a finding has a `rule:` field (`<path>` or `<path>#<anchor>`) whose path is not a file the pack read, or whose
      anchor is not a heading (GitHub's slug of it) or a line (`L<n>`) of that file as the pack shows it;
@@ -79,8 +79,7 @@ def parse_pack(text):
 def derive(read, skipped):
     if not any(t == "binding" for _, t, _ in read):
         return "low"
-    degraded = any(cut for _, _, cut in read) or any(
-        re.match(r"(tainted|pack full|too large|file count cap)", why) for _, why in skipped)
+    degraded = any(cut for _, _, cut in read) or bool(skipped)  # any file left out lowers it: it may have been a rule
     return "medium" if degraded else "high"
 
 
@@ -98,18 +97,34 @@ def lines(base, read, conf):
 
 
 def slug(heading):
-    h = re.sub(r"[`*_]", "", heading.strip().lower())
+    """GitHub's heading anchor: lower-case, emphasis marks and backticks removed, punctuation other than `-` and `_`
+    removed, spaces to `-`. Repeated slugs in a document get `-1`, `-2` ... (done in anchors())."""
+    h = re.sub(r"[`*]", "", heading.strip().lower())
     h = re.sub(r"[^\w\- ]", "", h, flags=re.U)
     return h.replace(" ", "-")
 
 
 def anchors(body):
-    out = set()
+    """Anchors of a file as the pack shows it: every line (`L<n>`) and every heading outside a fenced code block."""
+    out, seen, fence = set(), {}, None
     for i, ln in enumerate(body.split("\n"), 1):
         out.add("L%d" % i)
-        m = re.match(r"^#{1,6}\s+(.+?)\s*#*\s*$", ln)
+        fm = re.match(r"^ {0,3}(`{3,}|~{3,})", ln)
+        if fm:
+            mark = fm.group(1)[0]
+            if fence is None:
+                fence = mark
+            elif fence == mark:
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        m = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", ln)
         if m:
-            out.add(slug(m.group(1)))
+            s = slug(m.group(1))
+            n = seen.get(s, 0)
+            seen[s] = n + 1
+            out.add(s if n == 0 else "%s-%d" % (s, n))
     return out
 
 
@@ -137,6 +152,8 @@ def check(pack_text, report_text):
     c = counts(read)
     head, entries, nblocks = report_parts(report_text)
     problems = []
+    if nblocks != 1:
+        problems.append("the report has %d lines that are exactly ```findings; write exactly one (a quoted example counts, so quote it without that line), so no rule can be checked" % nblocks)
     ctx = [REPORT_CTX.match(ln.strip()) for ln in head if ln.strip().startswith("Project context:")]
     if not ctx:
         problems.append("the report has no `Project context:` line; paste `context-check.py lines --pack <pack>`")
@@ -174,7 +191,7 @@ def check(pack_text, report_text):
             elif anchor not in anchors(bodies[path]):
                 problems.append("finding %s cites anchor `#%s`, which is not a heading or `L<n>` line of %s as the pack shows it" % (eid, anchor, path))
         if sev in ("CRITICAL", "WARNING") and tiers[path] != "binding":
-            problems.append("finding %s is %s but its rule is in %s, a %s file; only a binding file (instructions, constitution, contributing) can justify a blocking severity, so make it a NOTE" % (eid, sev, path, tiers[path]))
+            problems.append("finding %s is %s but its rule is in %s, a %s file; only a binding file (instructions, constitution, contributing) can justify a CRITICAL or a WARNING that cites a rule, so make it a NOTE" % (eid, sev, path, tiers[path]))
     return problems
 
 

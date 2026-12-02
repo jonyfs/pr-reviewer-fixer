@@ -207,6 +207,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    comments and status comment look like, and the comment budget:
    [references/pr-protocol.md](references/pr-protocol.md). In the automatic run, post no GitHub
    review event at all.
+   In a remote review (`remote-review.sh` printed a context pack), also run `scripts/context-check.py check --pack <pack> --report FILE`
+   and fix every problem it prints before `publish`; the report copies the two lines `context-check.py lines` prints
+   ([references/report-contract.md](references/report-contract.md), "Project context in a remote review").
 9. **Pass 2 and later check exactly two things:** did the conditions fixed at pass 1 close, and did
    a new blocking finding appear (a CRITICAL, or a WARNING with a `scenario:` under
    `REVIEW_BLOCK_AT=warning`, including one the correction introduced). Every prior blocking
@@ -273,6 +276,8 @@ selector and a shortcode in a template.
       hides a region the review did not read
 - [ ] `lint-report` exits 0: every finding names a file and line the diff shows, and every unit
       `path-floor.sh` printed is in the findings block's `mandatory_units:` field as run
+- [ ] Remote review only: `context-check.py check` exits 0 (the report carries the `Project context:` and `Context confidence:` lines,
+      and every finding that cites a project rule names a file the pack read)
 - [ ] Marker published through the script at the current head; marker plus report under 60000 bytes
 - [ ] Every prior blocking finding is verified, refusal accepted, or refusal rejected (pass 2+)
 - [ ] Automatic run: no `--request-changes`, no `--approve`

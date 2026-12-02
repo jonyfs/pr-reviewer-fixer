@@ -172,7 +172,7 @@ fi
 echo "remote-review: next, the review and fix run on $WT with this repository's skills:"
 echo "  reviewer: read $HERE/.agents/skills/pr-reviewer/SKILL.md; target = the worktree's branch diff $BASE_SHA..$HEAD_SHA (no PR)"
 echo "  fixer:    read $HERE/.agents/skills/pr-fixer/SKILL.md; commits go on $REVIEW_BRANCH in $WT"
-echo "  report:   beside lint-report, run: python3 -I $CHECK check --pack $CTX_LOG --report <report>"
+printf '  report:   beside lint-report, run: python3 -I %q check --pack %q --report <report>\n' "$CHECK" "$CTX_LOG"
 
 # 6. Publish only the review branch, never the author's branch.
 if [ "$PUSH" = 1 ]; then
