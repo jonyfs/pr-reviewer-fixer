@@ -193,7 +193,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    "$REVIEW_SUPPRESS_SINCE" --report FILE --floor <base> <head>`, apply its `demote` and `list`
    lines, recount, and copy its `suppressed:` lines into Coverage; it never touches a CRITICAL,
    security, a mandatory unit or a blocking WARNING, and exit 2 changes nothing
-   ([references/review-metrics.md](references/review-metrics.md)). Then run
+   ([references/review-metrics.md](references/review-metrics.md)). In a remote review (`remote-review.sh` printed a context pack), the report also copies the two lines
+   `scripts/context-check.py lines --pack <pack>` prints, and `scripts/context-check.py check --pack <pack> --report FILE` must exit 0
+   before `publish` ([references/report-contract.md](references/report-contract.md), "Project context in a remote review"). Then run
    `scripts/review-cycle.sh lint-report <pr> --report FILE` and fix every problem it prints (a
    finding whose file or line the diff does not show, a `counts:` line that disagrees with the
    entries, or a mandatory unit of the path floor not listed as run), then run
@@ -273,6 +275,8 @@ selector and a shortcode in a template.
       hides a region the review did not read
 - [ ] `lint-report` exits 0: every finding names a file and line the diff shows, and every unit
       `path-floor.sh` printed is in the findings block's `mandatory_units:` field as run
+- [ ] Remote review only: `context-check.py check` exits 0 (the report carries the `Project context:` and `Context confidence:` lines,
+      and every finding that cites a project rule names a file the pack read)
 - [ ] Marker published through the script at the current head; marker plus report under 60000 bytes
 - [ ] Every prior blocking finding is verified, refusal accepted, or refusal rejected (pass 2+)
 - [ ] Automatic run: no `--request-changes`, no `--approve`

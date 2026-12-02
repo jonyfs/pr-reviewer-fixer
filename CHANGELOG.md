@@ -4,6 +4,14 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **`context-check.py`** (slice 2 of the remote-review context design): a remote review's report is held to the pack
+  `context-pack.py` made. It copies a `Project context:` line and a `Context confidence:` line (never bolder than the pack
+  supports), a finding that leans on a project rule cites `rule: <path>#<anchor>` in a file the pack read, only a binding
+  file (instructions, constitution, contributing) can justify a CRITICAL or a WARNING, and a `source: project-rule` claim
+  with no rule is dropped. `remote-review.sh` prints the lines to paste and the command to run.
+
 ## 0.29.0
 
 - **`context-pack.py`** (slice 1 of the remote-review context design): reads the project's own rules from the base

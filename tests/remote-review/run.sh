@@ -68,6 +68,13 @@ git -C "$CACHE/acme/app" config --unset "branch.review/rewind.remoteReviewFrom" 
 out="$(bash "$S" acme/app rewind --url "$REMOTE" --cache "$CACHE" --base main 2>&1)"; rc=$?
 check "W9: a review branch with no recorded head is refused" eval '[ "$rc" = 1 ] && printf %s "$out" | grep -q "not at the head"'
 
+# PR 162 (slice 2) W3 and N5: the two report lines are printed, and the printed check command is safe to paste even for a hostile branch name.
+g -C "$W/src" checkout -q -b 'x;touch${IFS}pwned' main && echo h > "$W/src/h.txt" && echo "# rules" > "$W/src/AGENTS.md" && (cd "$W/src" && g add -A && g commit -qm hostile) && g -C "$W/src" push -q "$REMOTE" 'x;touch${IFS}pwned' 2>/dev/null
+out="$(bash "$S" acme/app 'x;touch${IFS}pwned' --url "$REMOTE" --cache "$CACHE" --base main 2>&1)"; rc=$?
+check "N5: the run prints the two report lines" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -qE "^  Project context: base [0-9a-f]{12}, read [0-9]+ \(binding [0-9]+, descriptive [0-9]+, hint [0-9]+\)\.$" && printf %s "$out" | grep -qE "^  Context confidence: (high|medium|low)\.$"'
+cmd="$(printf %s "$out" | grep "report:   beside lint-report" | sed 's/^.*run: //; s/<report>/REPORT/')"
+check "W3: the printed check command is one shell word list, not a command chain" eval 'cd "$W" && eval "set -- $cmd" && [ "$#" -eq 8 ] && [ ! -e "$W/pwned.context.md" ] && printf %s "$cmd" | grep -q "x.\\\\\?;touch"'
+
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
