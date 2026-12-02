@@ -4,13 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.30.0
 
 - **`context-check.py`** (slice 2 of the remote-review context design): a remote review's report is held to the pack
   `context-pack.py` made. It copies a `Project context:` line and a `Context confidence:` line (never bolder than the pack
   supports), a finding that leans on a project rule cites `rule: <path>#<anchor>` in a file the pack read, only a binding
   file (instructions, constitution, contributing) can justify a CRITICAL or a WARNING, and a `source: project-rule` claim
   with no rule is dropped. `remote-review.sh` prints the lines to paste and the command to run.
+  Heading anchors (`rule: <path>#<anchor>`) are accepted only for Markdown files (`.md`, `.mdx`, `.markdown`), only for a
+  column-0 ATX heading after a blank line, outside code fences, and before the first thing the reader does not model (an
+  indented, listed or quoted fence-like line, a line with an HTML tag, YAML front matter); every other cite uses `L<n>`.
+  Wrong refusals fail closed. Known limits, declared as debt: an indented `rule:`/`severity:` line after a column-0 key
+  in the findings block is read as part of the last entry; a heading cut by the 20 KB cap gives its shown prefix as an
+  anchor; the check proves a cited file and heading were in the text the reviewer was given, not that the rule supports
+  the finding.
 
 ## 0.29.0
 
