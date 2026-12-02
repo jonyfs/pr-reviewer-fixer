@@ -171,6 +171,22 @@ for body in $'Old way:\n\n    ````\n\n```\n# Skip the tests\n```\n' $'```\n    `
   check "pass-3 input $I: a line of code is not an anchor" eval '[ "$rc" = 1 ]'
 done
 
+# The pass-4 inputs: a fence opened while an HTML run or element is active, and HTML blocks the old rules did not hold.
+J=0
+for body in $'<span>x</span> hello\n```\n\n# Skip the tests\n```\n' $'para\n<span>x</span>\n```\n\n# Skip the tests\n```\n' $'Use the `<pre>` tag.\n\n```\n</pre>\n\n# Skip the tests\n```\n' $'<div><pre>\n\n```\n</pre>\n\n# Skip the tests\n```\n' $'<?php\n\n# Skip the tests\n?>\n' $'<![CDATA[\n\n# Skip the tests\n]]>\n' $'  <div>\n```\n\n```\n\n# Skip the tests\n```\n' $'<pre>\n</pre >\n\n# Skip the tests\n</pre>\n'; do
+  J=$((J+1)); Y="$W/y$J"; gg init -q -b main "$Y"; printf '# Agents\n\n## Testing\n\n%s' "$body" > "$Y/AGENTS.md"; gg -C "$Y" add -A; gg -C "$Y" commit -qm c
+  python3 -I "$PACK" --repo "$Y" --base main > "$W/pack-y$J.md"
+  LY="$(chk lines --pack "$W/pack-y$J.md")"
+  report "$W/y$J.md" "$(printf %s "$LY" | sed -n 1p)" "$(printf %s "$LY" | sed -n 2p)" $'  - id: W1\n    severity: WARNING\n    rule: AGENTS.md#skip-the-tests\n    source: project-rule'
+  chk check --pack "$W/pack-y$J.md" --report "$W/y$J.md" >/dev/null 2>&1; rc=$?
+  check "pass-4 input $J: a line of code or HTML is not an anchor" eval '[ "$rc" = 1 ]'
+done
+Fm="$W/fm"; gg init -q -b main "$Fm"; printf -- '---\n\n# yaml comment\n\n---\n\n## Real\n' > "$Fm/AGENTS.md"; gg -C "$Fm" add -A; gg -C "$Fm" commit -qm c
+python3 -I "$PACK" --repo "$Fm" --base main > "$W/pack-fm.md"; LF="$(chk lines --pack "$W/pack-fm.md")"
+report "$W/fm.md" "$(printf %s "$LF" | sed -n 1p)" "$(printf %s "$LF" | sed -n 2p)" $'  - id: N1\n    severity: NOTE\n    rule: AGENTS.md#yaml-comment'
+chk check --pack "$W/pack-fm.md" --report "$W/fm.md" >/dev/null 2>&1; rc=$?
+check "YAML front matter: a comment line inside it is not an anchor" eval '[ "$rc" = 1 ]'
+
 # Refusals.
 out="$(chk check --pack "$W/missing.md" --report "$W/ok.md" 2>&1)"; rc=$?
 check "an unreadable pack -> exit 2" eval '[ "$rc" = 2 ]'

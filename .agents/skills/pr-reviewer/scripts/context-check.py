@@ -113,25 +113,30 @@ def slug(heading):
 
 FENCE_ANY = re.compile(r"^[ \t>+*\-0-9.)]*(`{3,}|~{3,})")
 FENCE_TOP = re.compile(r"^(`{3,}|~{3,})(.*)$")
+HTML_TAG = re.compile(r"<[A-Za-z/!?]")
 
 
 def anchors(body):
     """Anchors of a file as the pack shows it: every line (`L<n>`) and the ATX headings that are surely headings.
 
     Deliberately conservative, because a false accept lets a line of code pass as a rule, and a false refusal costs
-    nothing (cite `L<n>`). A heading counts only if it starts in column 0, follows a blank line (or the start of the
-    file), is outside a fenced block, outside an HTML block, and no earlier line of the file made fence parity
-    uncertain. Setext headings are never anchors.
+    nothing (cite `L<n>`). Rather than model Markdown's container and HTML-block rules, the reader gives up at the first
+    thing it will not model: from that line on no heading counts. A heading counts only if
 
-      - a fence opens only on a column-0 line of 3 or more backticks or tildes (a backtick opener whose info string holds
-        a backtick is not one) and closes only on a column-0 line of the same character, at least as long, with nothing
-        after it;
-      - a fence-like line anywhere else (indented, in a list item, in a blockquote), also inside a fence, is something
-        this reader will not classify: no heading after it counts;
-      - an HTML block (a column-0 line that starts with `<` and a letter, `/`, `!` or `?`, until the next blank line, and
-        for <pre>, <script>, <style>, <textarea> and comments until their closing text) holds no heading and no fence."""
-    out, seen, fence, html_end, html_run, stop, prev_blank = set(), {}, None, None, False, False, True
-    for i, ln in enumerate(body.replace("\r\n", "\n").split("\n"), 1):
+      - it starts in column 0 (`## Title`) and follows a blank line (or the start of the file);
+      - it is outside a fenced block: a fence opens only on a column-0 line of 3 or more backticks or tildes (a backtick
+        opener whose info string holds a backtick is not one) and closes only on a column-0 line of the same character, at
+        least as long, with nothing after it;
+      - nothing before it was one of these, each of which ends all anchors: a fence-like line anywhere else (indented, in
+        a list item, in a blockquote, or indented inside a fence), any line outside a fence that holds an HTML tag
+        (`<` and a letter, `/`, `!` or `?`: block or inline, `<pre>`, comments, `<?php`, `<![CDATA[`), or YAML front
+        matter (a first line of `---`).
+    Setext headings are never anchors."""
+    out, seen, fence, stop, prev_blank = set(), {}, None, False, True
+    text = body.replace("\r\n", "\n")
+    if text.startswith("---"):
+        stop = True
+    for i, ln in enumerate(text.split("\n"), 1):
         out.add("L%d" % i)
         blank = not ln.strip()
         if fence is not None:
@@ -141,36 +146,21 @@ def anchors(body):
                 stop = True
             prev_blank = blank
             continue
-        if html_end is not None:
-            if re.search(html_end, ln, re.I):
-                html_end = None
-            prev_blank = blank
-            continue
-        if blank:
-            html_run, prev_blank = False, True
-            continue
-        if not html_run:
-            ft = FENCE_TOP.match(ln)
-            if ft and not (ft.group(1)[0] == "`" and "`" in ft.group(2)):
-                fence = ft.group(1)
-                prev_blank = False
-                continue
-            if FENCE_ANY.match(ln):
-                stop = True
-        if re.match(r"^<[A-Za-z/!?]", ln):
-            html_run = True
-        hm = re.search(r"<(pre|script|style|textarea)\b", ln, re.I)
-        if hm and not re.search(r"</%s[ \t]*>" % hm.group(1), ln[hm.end():], re.I):
-            html_end = r"</%s[ \t]*>" % hm.group(1)
-        elif "<!--" in ln and "-->" not in ln[ln.index("<!--") + 4:]:
-            html_end = r"-->"
-        m = re.match(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", ln)
-        if m and prev_blank and not stop and not html_run and html_end is None:
-            s_ = slug(m.group(1))
-            n = seen.get(s_, 0)
-            seen[s_] = n + 1
-            out.add(s_ if n == 0 else "%s-%d" % (s_, n))
-        prev_blank = False
+        if HTML_TAG.search(ln):
+            stop = True
+        ft = FENCE_TOP.match(ln)
+        if ft and not (ft.group(1)[0] == "`" and "`" in ft.group(2)):
+            fence = ft.group(1)
+        elif FENCE_ANY.match(ln):
+            stop = True
+        elif not blank:
+            m = re.match(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", ln)
+            if m and prev_blank and not stop:
+                s_ = slug(m.group(1))
+                n = seen.get(s_, 0)
+                seen[s_] = n + 1
+                out.add(s_ if n == 0 else "%s-%d" % (s_, n))
+        prev_blank = blank
     return out
 
 
