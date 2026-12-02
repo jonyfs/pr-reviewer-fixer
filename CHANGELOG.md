@@ -4,7 +4,7 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.29.0
 
 - **`context-pack.py`** (slice 1 of the remote-review context design): reads the project's own rules from the base
   commit (instruction files, spec-kit constitution and the branch's spec, nested `AGENTS.md`, ADRs, README),
@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `remote-review.sh` runs it on every run and gains `--context-only`. Its logs moved out of the clone, to
   `<cache>/.logs/<owner>/<repo>/`, because a clone's folders are the target's own files (a committed symlink there
   redirected writes). The script is `.py`, in the `pr-reviewer` skill only.
+  Known limits, declared as debt: rule files whose names differ only by a Unicode ligature that a case-insensitive
+  disk folds (`ﬆ` for `st`) are not recognised as rule files; non-ASCII rule paths are skipped by name;
+  `--pr-body` is not passed by `remote-review.sh`, which has no pull request; output grows with the number of rule
+  files that already exist at the base.
 
 ## 0.28.2
 
