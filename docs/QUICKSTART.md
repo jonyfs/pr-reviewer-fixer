@@ -38,6 +38,7 @@ Without installing anything in that repository:
 
 ```bash
 bash remote-review.sh owner/repo feature-branch --base main --test "npm test" --push --open-pr
+bash remote-review.sh owner/repo feature-branch --base main --context-only   # only print what the repository says about itself
 ```
 
 It makes a worktree on `review/feature-branch`, runs the checks, and pushes that branch. A second run keeps fix commits already on the review branch; `--reset` discards them.

@@ -4,6 +4,16 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **`context-pack.py`** (slice 1 of the remote-review context design): reads the project's own rules from the base
+  commit (instruction files, spec-kit constitution and the branch's spec, nested `AGENTS.md`, ADRs, README),
+  skips symlinks, binaries, unusual names and files with hidden text, caps what it reads (binding files first) and
+  prints a computed `Project context:` summary. The pull request's own edits to rule files are shown apart.
+  `remote-review.sh` runs it on every run and gains `--context-only`. Its logs moved out of the clone, to
+  `<cache>/.logs/<owner>/<repo>/`, because a clone's folders are the target's own files (a committed symlink there
+  redirected writes). The script is `.py`, in the `pr-reviewer` skill only.
+
 ## 0.28.2
 
 - **`harness-loop.md`** (three copies): sub-step 3 of the watch (loop step 7) says what to do when `pr-fixer`, which ships

@@ -46,7 +46,7 @@ check "C1: a planted json.py in the reviewed branch is not imported" eval '[ ! -
 # W2: a branch name with a slash works, its log is named after it.
 g -C "$W/src" checkout -q -b feat/slash main && echo s > "$W/src/s.txt" && (cd "$W/src" && g add s.txt && g commit -qm slash) && g -C "$W/src" push -q "$REMOTE" feat/slash 2>/dev/null
 out="$(bash "$S" acme/app feat/slash --url "$REMOTE" --cache "$CACHE" --base main --test "true" 2>&1)"; rc=$?
-check "W2: a branch with a slash prepares and logs its test" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "tests: exit 0" && [ -f "$CACHE/acme/app/logs/feat_slash.test.log" ]'
+check "W2: a branch with a slash prepares and logs its test" eval '[ "$rc" = 0 ] && printf %s "$out" | grep -q "tests: exit 0" && [ -f "$CACHE/.logs/acme/app/feat_slash.test.log" ]'
 # W7: the author pushes after a fix exists; a second run must refuse to reuse the old review branch.
 bash "$S" acme/app feature --url "$REMOTE" --cache "$CACHE" --base main >/dev/null 2>&1
 echo "fix" > "$CACHE/acme/app/worktrees/feature/fix2.txt" && (cd "$CACHE/acme/app/worktrees/feature" && g add fix2.txt && g commit -qm fix2)
