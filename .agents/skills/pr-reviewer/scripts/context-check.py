@@ -116,7 +116,10 @@ FENCE_TOP = re.compile(r"^(`{3,}|~{3,})(.*)$")
 HTML_TAG = re.compile(r"<[A-Za-z/!?]")
 
 
-def anchors(body):
+MARKDOWN_PATH = re.compile(r"\.(md|mdx|markdown)\Z", re.I)
+
+
+def anchors(body, path=""):
     """Anchors of a file as the pack shows it: every line (`L<n>`) and the ATX headings that are surely headings.
 
     Deliberately conservative, because a false accept lets a line of code pass as a rule, and a false refusal costs
@@ -131,9 +134,11 @@ def anchors(body):
         a list item, in a blockquote, or indented inside a fence), any line outside a fence that holds an HTML tag
         (`<` and a letter, `/`, `!` or `?`: block or inline, `<pre>`, comments, `<?php`, `<![CDATA[`), or YAML front
         matter (a first line of `---`).
-    Setext headings are never anchors."""
-    out, seen, fence, stop, prev_blank = set(), {}, None, False, True
-    text = body.replace("\r\n", "\n")
+    Setext headings are never anchors. `path` names the file: only a Markdown file (`.md`, `.mdx`, `.markdown`) has
+    heading anchors at all; `CONTRIBUTING.rst`, `.cursorrules` and the other rule files that are not Markdown give `L<n>` only.
+    """
+    out, seen, fence, stop, prev_blank = set(), {}, None, not MARKDOWN_PATH.search(path), True
+    text = re.sub(r"\r\n|\r", "\n", body)  # CommonMark ends a line on CR, LF or CRLF
     if text.startswith("---"):
         stop = True
     for i, ln in enumerate(text.split("\n"), 1):
@@ -224,7 +229,7 @@ def check(pack_text, report_text):
         if anchor:
             if path not in bodies:
                 problems.append("finding %s cites `%s`, whose text the pack does not show, so the anchor cannot be checked" % (eid, rule))
-            elif anchor not in anchors(bodies[path]):
+            elif anchor not in anchors(bodies[path], path):
                 problems.append("finding %s cites anchor `#%s`, which is not a heading or `L<n>` line of %s as the pack shows it" % (eid, anchor, path))
         if sev in ("CRITICAL", "WARNING") and tiers[path] != "binding":
             problems.append("finding %s is %s but its rule is in %s, a %s file; only a binding file (instructions, constitution, contributing) can justify a CRITICAL or a WARNING that cites a rule, so make it a NOTE" % (eid, sev, path, tiers[path]))

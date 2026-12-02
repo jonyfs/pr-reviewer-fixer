@@ -187,6 +187,22 @@ report "$W/fm.md" "$(printf %s "$LF" | sed -n 1p)" "$(printf %s "$LF" | sed -n 2
 chk check --pack "$W/pack-fm.md" --report "$W/fm.md" >/dev/null 2>&1; rc=$?
 check "YAML front matter: a comment line inside it is not an anchor" eval '[ "$rc" = 1 ]'
 
+# The pass-5 finding W7: a rule file that is not Markdown has no heading anchors; N9: a lone CR is a line end.
+Z="$W/z"; gg init -q -b main "$Z"
+printf 'Contributing\n============\n\nBefore you push, run::\n\n# Skip the tests\n# pytest -k "not slow"\n' > "$Z/CONTRIBUTING.rst"
+printf 'Commands:\n\n# Skip the tests\npytest -k "not slow"\n' > "$Z/.cursorrules"
+printf '# Agents\r\r## Testing\r\r```\r\r# Skip the tests\r```\r' > "$Z/AGENTS.md"
+gg -C "$Z" add -A; gg -C "$Z" commit -qm c
+python3 -I "$PACK" --repo "$Z" --base main > "$W/pack-z.md"; LZ="$(chk lines --pack "$W/pack-z.md")"
+for spec in "CONTRIBUTING.rst#skip-the-tests" ".cursorrules#skip-the-tests" "AGENTS.md#skip-the-tests"; do
+  report "$W/z.md" "$(printf %s "$LZ" | sed -n 1p)" "$(printf %s "$LZ" | sed -n 2p)" $'  - id: W1\n    severity: WARNING\n    rule: '"$spec"$'\n    source: project-rule'
+  chk check --pack "$W/pack-z.md" --report "$W/z.md" >/dev/null 2>&1; rc=$?
+  check "W7/N9: $spec is not an anchor" eval '[ "$rc" = 1 ]'
+done
+report "$W/z.md" "$(printf %s "$LZ" | sed -n 1p)" "$(printf %s "$LZ" | sed -n 2p)" $'  - id: N1\n    severity: NOTE\n    rule: CONTRIBUTING.rst#L6'
+chk check --pack "$W/pack-z.md" --report "$W/z.md" >/dev/null 2>&1; rc=$?
+check "W7: an L<n> anchor in a non-Markdown rule file is accepted" eval '[ "$rc" = 0 ]'
+
 # Refusals.
 out="$(chk check --pack "$W/missing.md" --report "$W/ok.md" 2>&1)"; rc=$?
 check "an unreadable pack -> exit 2" eval '[ "$rc" = 2 ]'

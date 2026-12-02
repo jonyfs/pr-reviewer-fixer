@@ -345,7 +345,8 @@ Context confidence: high.
   file read the report says `low` and that the review rests on generic practice.
 - A finding that leans on a project rule carries `source: project-rule` and `rule: <path>` or `rule: <path>#<anchor>`, naming a
   file the pack read (both fields are optional entry fields of the `findings` block; the other scripts ignore them). The
-  anchor is an ATX heading of that file (`## Title` in column 0, after a blank line; GitHub's anchor: lower case, punctuation other
+  anchor is an ATX heading of a Markdown file (`.md`, `.mdx`, `.markdown`; any other rule file, such as `CONTRIBUTING.rst` or `.cursorrules`, has `L<n>` anchors only)
+  (`## Title` in column 0, after a blank line; GitHub's anchor: lower case, punctuation other
   than `-` and `_` dropped, spaces to `-`, `-1`, `-2` for a repeated heading) or a line (`L12`), as the pack shows it. Setext headings (`Title` over `===`), anything inside a code fence, and every heading after the first thing the reader will not
   model are not anchors here: cite the line instead. That first thing is a fence-like line that is not a column-0 fence (an indented,
   listed or quoted fence, or an indented line inside a fence), a line with an HTML tag (`<pre>`, `<div>`, a comment, an inline
