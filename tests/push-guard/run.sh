@@ -250,7 +250,7 @@ done
 # Every caller text starts the guard with bash -p and pushes only on exit 0 with the ok line.
 ROOT="$(cd "$T/../.." && pwd)"; docs_ok=0
 # PR 75 N9: the reference and the two docs that describe the guard's run say the same.
-for f in .agents/skills/pr-fixer/SKILL.md .agents/skills/pr-merge-fixer/SKILL.md .agents/skills/pr-merge-fixer/references/conflicts.md \
+for f in .agents/skills/pr-fixer/SKILL.md .agents/skills/pr-fixer/references/conflicts.md \
   .agents/skills/pr-fixer/references/cycles-and-races.md docs/HOW-IT-WORKS.md docs/REFERENCE.md; do
   grep -qF 'bash -p scripts/push-guard.sh' "$ROOT/$f" && grep -qF '`push-guard: ok.`' "$ROOT/$f" || { docs_ok=1; echo "caller text without bash -p or the ok line: $f" >&2; }
 done

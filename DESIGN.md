@@ -69,7 +69,7 @@ components:
 ## Overview
 
 **Creative North Star:** A reviewed pull request states its verdict in plain text, bound to a commit, and a person still decides. The page looks like the review record itself, not a product screenshot.
-**Product context:** Three open Agent Skills for developers who use AI coding agents on GitHub pull requests: pr-reviewer, pr-fixer, pr-merge-fixer. The skills never merge, approve or release.
+**Product context:** Two open Agent Skills for developers who use AI coding agents on GitHub pull requests: pr-reviewer, pr-fixer. The skills never merge, approve or release.
 **Mode per surface:** Persuade (first viewport), Read (the rest of the page and the docs).
 **Reference sites:** Mintlify and Storybook DESIGN.md files (semantic tokens); GitHub Page Generator (official, for project pages).
 **Key characteristics:**

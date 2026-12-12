@@ -3,13 +3,12 @@
 Facts you look up while using the skills: commands, labels, markers, settings. For the reasons
 behind them, read [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
-## The three skills
+## The two skills
 
 | Skill | Use it when | Ask for it with | Ends with |
 |---|---|---|---|
 | `pr-reviewer` | A pull request was opened or pushed, or you want a second opinion | "review PR #12" | `PASSED` or `BLOCKED` |
-| `pr-fixer` | The verdict is `BLOCKED`, a comment needs an answer, or CI failed | "fix the findings on #12" | A closure comment, one line per finding |
-| `pr-merge-fixer` | The branch conflicts with its base | "resolve the conflicts on #12" | A merge comment with a table of files |
+| `pr-fixer` | The verdict is `BLOCKED`, a comment needs an answer, CI failed, or the branch conflicts with its base | "fix the findings on #12", "resolve the conflicts on #12" | A closure comment, one line per finding; after a merge, a comment with a table of files |
 
 The review loop agent, the coding agent in your session, starts these on its own after a pull request
 is opened or pushed. You can also start any of them by hand.
@@ -44,9 +43,9 @@ Options:
 |---|---|
 | `--yes` | Really install. Without it, you only see the plan |
 | `--scope user` | Install under your home folder instead of the project |
-| `--skill all` | Default. The three skills |
-| `--skill both` | The 0.19 pair: `pr-reviewer` and `pr-fixer` |
-| `--skill pr-reviewer,pr-merge-fixer` | Any comma-separated list |
+| `--skill all` | Default. Both skills |
+| `--skill both` | Same as `all` |
+| `--skill pr-reviewer,pr-fixer` | Any comma-separated list |
 | `--target <dir>` | Install into a folder you name, without a harness |
 
 Aider has no skills feature, so `install.sh` refuses it and tells you why.
@@ -72,7 +71,7 @@ Each agent comment starts with one marker line. The scripts read these markers, 
 |---|---|---|
 | `<!-[-] adversarial-review: sha=… verdict=… pass=… -->` | reviewer | The verdict for one commit, with its counts |
 | `<!-[-] pr-fixer-closure: cycle=… head=… -->` | fixer | Its work in one cycle |
-| `<!-[-] pr-merge-fixer-closure: head=… resolved=… escalated=… -->` | merge fixer | The conflicts it resolved or escalated |
+| `<!-[-] pr-merge-fixer-closure: head=… resolved=… escalated=… -->` | fixer | The conflicts it resolved or escalated |
 | `<!-[-] pr-skill-status: skill=… … -->` | any | The live status of one run, edited in place |
 | `<!-[-] pr-skill-extension: state=granted\|halted … -->` | `extend` or `halt` | Your answer to the cycle question |
 
@@ -117,7 +116,7 @@ All scripts live in each skill's `scripts/` folder.
 | `review-cycle.sh extend <pr> --n N` | Grants more cycles after your answer |
 | `review-cycle.sh halt <pr> --reason …` | Stops the loop and asks for a person |
 | `review-cycle.sh export-sarif <pr> [--out FILE]` | Writes the verdict's open findings as SARIF 2.1.0, for you to upload; uploads nothing |
-| `push-guard.sh <pr>` | Checks a push before it happens (fixer and merge fixer) |
+| `push-guard.sh <pr>` | Checks a push before it happens (fixer) |
 | `proof-check.sh --pr <pr>` | Re-runs the proofs a fixer closure claims and compares exit codes (fixer; needs an allowlist you set) |
 | `behaviour-diff.sh <base> <head> <probes>` | Runs the same probes before and after a fix and flags changes no finding names (fixer only) |
 | `fix-ledger.sh --since DATE` | Records how many fixer commits were kept in a local ledger; `audit` checks how many refusals were wrong (fixer only) |
@@ -135,6 +134,6 @@ Run any script with no arguments, or with `--help` where it has one, to see its 
 - **Head**: the commit at the tip of the pull request branch.
 - **Pass**: one verdict from the reviewer. Pass 1 is the first.
 - **Cycle**: one fix attempt by the fixer, between two passes.
-- **Closure**: the comment the fixer or merge fixer posts when it finishes.
+- **Closure**: a comment the fixer posts when it finishes.
 - **Debt**: a warning or note recorded with an owner, in the `pr-debt` block of the PR body.
 - **Trusted marker**: a comment from an allowed login, never edited after it was posted.

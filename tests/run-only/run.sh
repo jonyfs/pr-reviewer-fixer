@@ -33,7 +33,7 @@ only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
   eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 1 ]'
 check "--only push-guard still runs the shared-script cmp checks (PR 87 N3)" \
-  eval 'has "^== [0-9]+ shared scripts checked$" && has "^== references/pr-protocol.md identical in pr-merge-fixer$"'
+  eval 'has "^== [0-9]+ shared scripts checked$" && has "^== references/pr-protocol.md identical$"'
 check "--only push-guard still runs the model-key scan (PR 87 N3)" has "^== no model action or provider key in [0-9]+ files"
 check "--only push-guard runs the suite-check.yml check, and the real workflow passes it (PR 87 N4)" \
   has "^== suite-check.yml: pull_request only"

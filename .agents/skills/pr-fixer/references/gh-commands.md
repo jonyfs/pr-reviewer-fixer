@@ -105,8 +105,8 @@ git rev-parse "origin/$HEAD_REF"   # must equal the SHA you planned against
 git push                           # to the PR head branch only, never the protected base
 ```
 
-Never `git push --force`, `--force-with-lease` or `--force-if-includes`. A conflict is not resolved
-here: `pr-merge-fixer` merges the base into the head, which pushes as a fast-forward. A rebase of a pushed branch is
+Never `git push --force`, `--force-with-lease` or `--force-if-includes`. A conflict is resolved by
+merging ([conflicts.md](conflicts.md)): the skill merges the base into the head, which pushes as a fast-forward. A rebase of a pushed branch is
 never pushed: if the project requires linear history, hand the rebase to a person.
 
 ## Head Writability & Check Re-Runs

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# install-remote.sh: install pr-reviewer, pr-fixer and pr-merge-fixer from a GitHub release.
+# install-remote.sh: install pr-reviewer and pr-fixer from a GitHub release.
 #
 # Use it when you have no clone of the repository:
 #

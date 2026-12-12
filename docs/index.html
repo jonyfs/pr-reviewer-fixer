@@ -21,7 +21,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "pr-reviewer-fixer",
-  "description": "Three Agent Skills (pr-reviewer, pr-fixer, pr-merge-fixer) that review pull requests, fix findings with failing-first tests, and resolve merge conflicts with the base branch.",
+  "description": "Two Agent Skills (pr-reviewer, pr-fixer) that review pull requests, fix findings with failing-first tests, and resolve merge conflicts with the base branch.",
   "codeRepository": "https://github.com/jonyfs/pr-reviewer-fixer",
   "programmingLanguage": ["Shell", "Python", "Markdown"],
   "url": "https://jonyfs.github.io/pr-reviewer-fixer/",
@@ -264,7 +264,7 @@ footer p { margin: 0 0 8px; }
           <li>Fixed</li>
           <li>PASSED</li>
         </ol>
-        <p class="lead">Three skills work together on your GitHub pull requests. One reviews. One fixes, with a test that fails first. One resolves merge conflicts. Each comment says who wrote it, and nothing merges without you.</p>
+        <p class="lead">Two skills work together on your GitHub pull requests. One reviews. One fixes, with a test that fails first, and resolves merge conflicts. Each comment says who wrote it, and nothing merges without you.</p>
       </div>
 
       <div class="install">
@@ -294,7 +294,7 @@ next      pr-fixer, cycle 2 of 5</pre>
 
   <section>
     <div class="wrap">
-      <h2>Three skills, one pull request</h2>
+      <h2>Two skills, one pull request</h2>
       <p class="intro">Each skill does one job and says so in its report. They never call each other. They talk through the pull request itself.</p>
       <ul class="ledger">
         <li>
@@ -311,17 +311,8 @@ next      pr-fixer, cycle 2 of 5</pre>
             <h3 class="name">pr-fixer</h3>
           </div>
           <div>
-            <p class="role">Fixes what was found. Reproduces each finding, writes a test that fails first, fixes it, and posts a checklist with the evidence for every box.</p>
+            <p class="role">Fixes what was found. Reproduces each finding, writes a test that fails first, fixes it, and posts a checklist with the evidence for every box. Merges the base branch into a conflicting branch, and stops only when a decision belongs to a person.</p>
             <p class="ends">Ends with <span>a closure comment,</span> one line per finding.</p>
-          </div>
-        </li>
-        <li>
-          <div>
-            <h3 class="name">pr-merge-fixer</h3>
-          </div>
-          <div>
-            <p class="role">Resolves conflicts. Merges the base branch in, sorts each conflicted file by difficulty, and stops only when a decision really belongs to a person.</p>
-            <p class="ends">Ends with <span>a merge comment</span> and a table of files.</p>
           </div>
         </li>
       </ul>
@@ -334,7 +325,7 @@ next      pr-fixer, cycle 2 of 5</pre>
       <p class="intro">The loop runs by itself, in the agent session you already use. It asks you only when the budget of automatic cycles is spent or a decision belongs to you.</p>
       <ol class="path">
         <li>A pull request is opened or updated.</li>
-        <li>If it conflicts with its base, the merge fixer resolves what it can.</li>
+        <li>If it conflicts with its base, the fixer resolves what it can.</li>
         <li>The reviewer checks the head and publishes one verdict, PASSED or BLOCKED.</li>
         <li>If BLOCKED, the fixer works the findings, then the reviewer runs again.</li>
         <li>Repeat until PASSED. When the cycle budget is spent, the question goes to you.</li>

@@ -310,7 +310,7 @@ else
   echo "== phrase lists MISSING a single '; do' terminator (a '; do' followed by a continuation)"; fail=1
 fi
 # Every skill states the summary shape, so the three reports read the same way to a person: the
-# reviewer's template, the fixer's closure rule, the merge fixer's closure rule and the shared protocol.
+# reviewer's template, the fixer's two closure rules and the shared protocol.
 # The phrase is a presence check. Where the file holds a template, one structural line of that
 # template must also be there (the `Next` row that ends the summary table), so a template
 # that drops its summary fails even when the sentence describing it stays. The protocol holds no
@@ -318,8 +318,8 @@ fi
 for spec in \
   "pr-reviewer/references/report-contract.md|## Summary standard|^\| \*\*Next\*\* \| pr-fixer" \
   "pr-fixer/references/falsify-and-prove.md|Summary first, same shape|^\| \*\*Next\*\* \| reviewer pass" \
-  "pr-merge-fixer/SKILL.md|Same summary shape as the other two skills|^\| \*\*Next\*\* \| reviewer pass" \
-  "pr-reviewer/references/pr-protocol.md|Summary shape, the same in all three skills|" \
+  "pr-fixer/references/conflicts.md|Same summary shape as the other comments|^\| \*\*Next\*\* \| reviewer pass" \
+  "pr-reviewer/references/pr-protocol.md|Summary shape, the same in all three comments|" \
   "pr-reviewer/references/pr-protocol.md|Links in a comment or in a pull request body are absolute|"; do
   rel="${spec%%|*}"; rest="${spec#*|}"; phrase="${rest%%|*}"; shape="${rest#*|}"
   f="$ROOT/.agents/skills/$rel"
@@ -470,21 +470,20 @@ fi
 # 0.20.1 wording rules: each must stay in its file, or the defect it closes returns.
 for check in \
   "pr-reviewer/references/harness-loop.md|json mergeable,mergeStateStatus|read both fields (N1)" \
-  "pr-merge-fixer/references/conflicts.md|Stage the resolved files, then run|the staged screen runs before the commit (N9)" \
-  "pr-merge-fixer/SKILL.md|screen --file <file>|the closure is screened before posting (N10)" \
-  "pr-merge-fixer/SKILL.md|Never set \`PUSH_GUARD_ALLOW_SENSITIVE\` yourself|the merge fixer never sets the allow variable (N11)" \
-  "pr-merge-fixer/SKILL.md|**Start the review loop again.**|the merge fixer starts the review loop after a merge push" \
-  "pr-merge-fixer/SKILL.md|runs [references/harness-loop.md](references/harness-loop.md) from|a direct run takes the loop agent's role" \
-  "pr-merge-fixer/SKILL.md|The merge fixer does not review its own merge|the merge is never reviewed in the context that wrote it (PR 83 N5)" \
-  "pr-merge-fixer/SKILL.md|A run that stopped after the push still owes the pass|a stop after the push still starts the loop (PR 83 W1)" \
-  "pr-merge-fixer/SKILL.md|A fresh-context sub-agent never takes the loop role|a sub-agent never runs a second loop (PR 83 N1)" \
-  "pr-merge-fixer/SKILL.md|harness can start a fresh-context sub-agent; when it cannot, do not run \`start\`|the direct run checks for a sub-agent before start (PR 83 N8)" \
-  "pr-reviewer/references/harness-loop.md|directly and it pushed a merge, the session's agent takes the loop agent's role|the direct handover is keyed on the push (PR 83 W2)" \
+  "pr-fixer/references/conflicts.md|Stage the resolved files, then run|the staged screen runs before the commit (N9)" \
+  "pr-fixer/references/conflicts.md|screen --file <file>|the closure is screened before posting (N10)" \
+  "pr-fixer/references/conflicts.md|Never set \`PUSH_GUARD_ALLOW_SENSITIVE\` yourself|a conflict run never sets the allow variable (N11)" \
+  "pr-fixer/references/conflicts.md|A merge push always owes a review, and the fixer never reviews its own merge|the merge is never reviewed in the context that wrote it (PR 83 N5)" \
+  "pr-fixer/references/conflicts.md|takes the loop agent's role and runs|a direct run takes the loop agent's role" \
+  "pr-fixer/references/conflicts.md|stopped after the push still owes the pass|a stop after the push still starts the loop (PR 83 W1)" \
+  "pr-fixer/references/conflicts.md|A fresh-context sub-agent never takes the|a sub-agent never runs a second loop (PR 83 N1)" \
+  "pr-fixer/references/conflicts.md|harness can start a fresh-context sub-agent; when it cannot, do not run \`start\`|the direct run checks for a sub-agent before start (PR 83 N8)" \
+  "pr-reviewer/references/harness-loop.md|directly on a conflict and it pushed a merge, the session's agent takes the loop agent's role|the direct handover is keyed on the push (PR 83 W2)" \
   "pr-reviewer/references/harness-loop.md|once the merge run ends (after its closure comment, or after the step that stopped it)|a stop after the push still hands the loop over (PR 83 W2)" \
   "pr-reviewer/references/harness-loop.md|not an escalation: the merge was pushed, so go on to step 1|step 0 goes on after a stop past the push (PR 83 N9)" \
   "pr-reviewer/references/harness-loop.md|Wait for its closure comment or its stopped line, then compare the head|step 0 waits for the merge run's end, then reads the head (PR 83 N10)" \
   "pr-reviewer/references/harness-loop.md|A merge that escalates, or stops before|an escalation or a stop before the push stops the loop (PR 83 N10)" \
-  "pr-reviewer/references/harness-loop.md|Note the pull request's head sha, then dispatch the merge fixer|step 0 notes the head before the merge dispatch (PR 83 N11, PR 85 N1)" \
+  "pr-reviewer/references/harness-loop.md|Note the pull request's head sha, then dispatch the fixer in conflict-only mode|step 0 notes the head before the merge dispatch (PR 83 N11, PR 85 N1)" \
   "pr-reviewer/references/harness-loop.md|with the one before the dispatch, and read that comment or line for pushed or escalated|step 0 reads the merge run's closure or stopped line, not only the head (PR 85 N3)" \
   "pr-reviewer/references/harness-loop.md|merge was pushed only when the head moved and the closure marker says|a pushed merge needs the moved head and the merge run's own line (PR 85 N3)" \
   "pr-reviewer/references/harness-loop.md|\`head=\` other than the first 12 characters of the noted head|the closure marker's 12-character head is compared with the noted head's first 12 characters (PR 85 N7)" \
@@ -497,7 +496,7 @@ for check in \
   "pr-reviewer/scripts/review-cycle.sh|printf '<''!-- pr-skill-extension: state=granted|the grant marker is written with its opener split, so a change to the line raises no scanner hit (PR 120 N1)" \
   "pr-fixer/SKILL.md|Record each red, green, suite and mutation run|the Finding step names the runs recorded as proof (PR 82 N8)" \
   "pr-fixer/SKILL.md|Leave the behaviour-diff run out of the block|the behaviour-diff run is not a proof entry (PR 82 N8)" \
-  "pr-reviewer/references/harness-loop.md|the \`pr-merge-fixer\` skill finishes a merge push|a merge push triggers the loop" \
+  "pr-reviewer/references/harness-loop.md|the \`pr-fixer\` skill finishes a merge push|a merge push triggers the loop" \
   "pr-reviewer/scripts/path-floor.sh|read ONLY from the|the project policy is read from the base only (Claude Ship idea 4)" \
   "pr-reviewer/scripts/path-floor.sh|The policy only ADDS rows|the policy never removes or lowers a built-in unit (Claude Ship idea 4)" \
   "pr-reviewer/references/agents-and-dispatch.md|which \`path-floor.sh\` reads only from the|the dispatch reference says the policy comes from the base (Claude Ship idea 4)" \
@@ -575,10 +574,10 @@ for d, _, fs in os.walk(root):
 for rel in sorted(briefs):
     if "read-only probe" not in open(os.path.join(root, rel), encoding="utf-8").read():
         bad.append("%s holds a dispatch call or brief but does not name the read-only probe profile" % rel)
-for rel in ("pr-fixer/SKILL.md", "pr-merge-fixer/SKILL.md", "pr-reviewer/references/agents-and-dispatch.md"):
+for rel in ("pr-fixer/SKILL.md", "pr-reviewer/references/agents-and-dispatch.md"):
     if not calls.get(rel):
         bad.append("%s has no dispatch call (an Agent( fence with model, effort and profile)" % rel)
-for s in ("pr-reviewer", "pr-fixer", "pr-merge-fixer"):
+for s in ("pr-reviewer", "pr-fixer"):
     if s + "/references/harness-loop.md" not in briefs:
         bad.append("%s/references/harness-loop.md is not seen as a file that writes dispatch briefs" % s)
 if probes < 2:
@@ -602,7 +601,7 @@ if not hd:
     bad.append("harness-matrix.md has no 'Checked: YYYY-MM-DD' header line")
 elif dates and datetime.date.fromisoformat(hd.group(1)) != max(dates):
     bad.append("harness-matrix.md header date %s is not its newest source date %s" % (hd.group(1), max(dates)))
-for s in ("pr-reviewer", "pr-fixer", "pr-merge-fixer"):
+for s in ("pr-reviewer", "pr-fixer"):
     ep = open(os.path.join(root, s, "references/execution-profiles.md"), encoding="utf-8").read()
     m = re.search(r"checked on\s+\*\*(\d{4}-\d{2}-\d{2})\*\*", ep)
     if not hd or not m or m.group(1) != hd.group(1):
@@ -620,14 +619,12 @@ else
 fi
 # 0.25.2 profile rows and wording: each must stay in its file.
 for check in \
-  "pr-reviewer/references/execution-profiles.md|| Fixer and merge fixer on security-sensitive files | none | deep |the reviewer's profile names the security-sensitive fixer row at deep" \
+  "pr-reviewer/references/execution-profiles.md|| Fixer on security-sensitive files, conflicts included | none | deep |the reviewer's profile names the security-sensitive fixer row at deep" \
   "pr-fixer/references/execution-profiles.md|| Any lane on a security-sensitive file | deep, never lowered |the fixer runs security-sensitive files at deep" \
-  "pr-merge-fixer/references/execution-profiles.md|| Security-sensitive file | deep |the merge fixer classifies security-sensitive files at deep" \
-  "pr-merge-fixer/references/execution-profiles.md|Posture rules 3 and 8 still hold|the deep row does not loosen the merge fixer's escalation" \
+  "pr-fixer/references/execution-profiles.md|only when a person set \`PUSH_GUARD_ALLOW_SENSITIVE\`|the deep row does not loosen the conflict escalation" \
   "pr-fixer/SKILL.md|Pass \`model\` and \`effort\` on every dispatch call, never inherit|the fixer passes model and effort explicitly" \
-  "pr-merge-fixer/SKILL.md|Pass \`model\` and \`effort\` on every dispatch call, never inherit|the merge fixer passes model and effort explicitly" \
   "pr-reviewer/references/harness-loop.md|Every dispatch of a skill passes \`model\`, \`effort\` and a profile on the call, never inherited|the review loop passes model, effort and profile when it dispatches a skill" \
-  "pr-merge-fixer/references/orchestration.md|| The file is security-sensitive (|the merge fixer's tier ladder scores a security-sensitive file deep" \
+  "pr-fixer/references/conflict-orchestration.md|| The file is security-sensitive (|the conflict's tier ladder scores a security-sensitive file deep" \
   "pr-reviewer/references/execution-profiles.md|## Read-only probe profile|the reviewer's profile defines the read-only probe profile" \
   "pr-fixer/references/execution-profiles.md|## Read-only probe profile|the fixer's profile defines the read-only probe profile" \
   "pr-reviewer/references/execution-profiles.md|## Orchestrator tier|the reviewer's profile states the orchestrator's floor" \
@@ -646,12 +643,11 @@ done
 v_root="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 v_rev="$("$ROOT/.agents/skills/pr-reviewer/scripts/check-version.sh" --installed)"
 v_fix="$("$ROOT/.agents/skills/pr-fixer/scripts/check-version.sh" --installed)"
-v_mrg="$("$ROOT/.agents/skills/pr-merge-fixer/scripts/check-version.sh" --installed)"
 v_log="$(grep -m1 -E '^## \[?[0-9]+\.[0-9]+\.[0-9]+' "$ROOT/CHANGELOG.md" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+')"
-if [ -n "$v_root" ] && [ "$v_root" = "$v_rev" ] && [ "$v_root" = "$v_fix" ] && [ "$v_root" = "$v_mrg" ] && [ "$v_root" = "$v_log" ]; then
+if [ -n "$v_root" ] && [ "$v_root" = "$v_rev" ] && [ "$v_root" = "$v_fix" ] && [ "$v_root" = "$v_log" ]; then
   echo "== versions agree ($v_root)"
 else
-  echo "== versions DIFFER: VERSION=$v_root pr-reviewer=$v_rev pr-fixer=$v_fix pr-merge-fixer=$v_mrg CHANGELOG=$v_log"; fail=1
+  echo "== versions DIFFER: VERSION=$v_root pr-reviewer=$v_rev pr-fixer=$v_fix CHANGELOG=$v_log"; fail=1
 fi
 # Every script that ships in both skills must be byte-identical: the suites above run them from the
 # reviewer's copy only. The list is found, not written down, so a new shared script is covered too.
@@ -662,26 +658,10 @@ for f in "$ROOT"/.agents/skills/pr-reviewer/scripts/*; do
   cmp -s "$f" "$g" || { echo "== scripts/$b DIFFERS between the skills"; fail=1; }
 done
 [ "$n_shared" -ge 6 ] && echo "== $n_shared shared scripts checked" || { echo "== only $n_shared shared scripts found; expected at least 6"; fail=1; }
-# The merge fixer's copies of the shared scripts are compared, file by file, with the reviewer's copy,
-# or with pr-fixer's when the reviewer does not ship it (push-guard.sh). A script no other skill ships
-# fails: every script in the merge fixer is a copy.
-for f in "$ROOT"/.agents/skills/pr-merge-fixer/scripts/*; do
-  [ -f "$f" ] || continue; b="$(basename "$f")"; g=""
-  for s in pr-reviewer pr-fixer; do
-    [ -e "$ROOT/.agents/skills/$s/scripts/$b" ] && { g="$ROOT/.agents/skills/$s/scripts/$b"; break; }
-  done
-  [ -n "$g" ] || { echo "== scripts/$b in pr-merge-fixer has no copy in another skill"; fail=1; continue; }
-  cmp -s "$f" "$g" || { echo "== scripts/$b DIFFERS between pr-merge-fixer and $(basename "$(dirname "$(dirname "$g")")")"; fail=1; }
-done
-# Shared reference files ship in all three skills and must stay identical. The gate template ships in
-# the two skills that run the gate; pr-merge-fixer has none.
+# Shared reference files and the gate template ship in both skills and must stay identical.
 for f in references/pr-protocol.md references/harness-matrix.md references/harness-loop.md templates/review-gate.yml; do
   cmp -s "$ROOT/.agents/skills/pr-reviewer/$f" "$ROOT/.agents/skills/pr-fixer/$f" \
     && echo "== $f identical" || { echo "== $f DIFFERS between the skills"; fail=1; }
-done
-for f in references/pr-protocol.md references/harness-matrix.md references/harness-loop.md; do
-  cmp -s "$ROOT/.agents/skills/pr-reviewer/$f" "$ROOT/.agents/skills/pr-merge-fixer/$f" \
-    && echo "== $f identical in pr-merge-fixer" || { echo "== $f DIFFERS in pr-merge-fixer"; fail=1; }
 done
 # Each skill's improvements catalog (pr-fixer and pr-reviewer) has a Counts section that must agree
 # with its tables: 100 rows, each Target one of
@@ -753,21 +733,21 @@ if grep -q 'no step uploads it' "$ROOT/.agents/skills/pr-reviewer/references/imp
 else
   echo "== catalog row 64 agrees with the workflows on SARIF upload"
 fi
-# The merge fixer runs the project's build, tests and lockfile regeneration on the pull request's code,
+# A conflict run executes the project's build, tests and lockfile regeneration on the pull request's code,
 # so `review-cycle.sh fix` (the fork and collaborator guard) must run before its first write on every
 # pull request, reviewed or not. Its text may not make that step conditional or skippable.
-mrg_skill="$ROOT/.agents/skills/pr-merge-fixer/SKILL.md"; mrg_conf="$ROOT/.agents/skills/pr-merge-fixer/references/conflicts.md"
+mrg_skill="$ROOT/.agents/skills/pr-fixer/SKILL.md"; mrg_conf="$ROOT/.agents/skills/pr-fixer/references/conflicts.md"
 mrg_bad="$(grep -nE 'no cycle to take|Take the cycle when the review owes one|only when a verdict is owed|when a verdict is owed or present' "$mrg_skill" "$mrg_conf")"
 if [ -z "$mrg_bad" ] \
-   && grep -qE '^1\. \*\*Run the guard on every pull request\.\*\* `scripts/review-cycle\.sh fix <pr>`' "$mrg_skill" \
+   && grep -qE '^1\. \*\*Guard first\*\*: `scripts/review-cycle\.sh fix <pr>` before the merge' "$mrg_skill" \
    && grep -qE '^1\. `scripts/review-cycle\.sh fix <pr>` on every pull request' "$mrg_conf"; then
-  echo "== pr-merge-fixer runs review-cycle.sh fix before any write on every pull request"
+  echo "== pr-fixer runs review-cycle.sh fix before a conflict merge on every pull request"
 else
-  echo "== pr-merge-fixer may skip review-cycle.sh fix before its first write:"; printf '%s\n' "$mrg_bad"; fail=1
+  echo "== pr-fixer may skip review-cycle.sh fix before a conflict merge:"; printf '%s\n' "$mrg_bad"; fail=1
 fi
 # `review-cycle.sh fix` with no number reads the pull request of the checked-out branch (pr-json.py
 # calls `gh pr view` with none), so the guard can pass for a PR other than the one being worked on.
-# One mechanical rule over every Markdown file of the three skills, descriptive mentions included:
+# One mechanical rule over every Markdown file of both skills, descriptive mentions included:
 # each occurrence carries the `<pr>` argument. Checked per occurrence, not per line, with a floor so
 # a wrong path cannot pass with nothing found.
 fix_all="$(cd "$ROOT" && grep -rnoE 'review-cycle\.sh fix.{0,5}' --include='*.md' .agents/skills || true)"
@@ -804,34 +784,26 @@ if [ "$(printf '%s\n' "$rba_src" | wc -l)" -ge 5 ] && [ "$(rba_run set)" = warni
 else
   echo "== loop setup misreads REVIEW_BLOCK_AT (set: '$(rba_run set)', 404: '$(rba_run 404)', 403: '$(rba_run 403)')"; fail=1
 fi
-# A fixer that stops with `conflict owed to pr-merge-fixer` sends the loop back to step 0 (the merge
-# fixer), not to step 2, or every cycle ends the same way until the budget is spent.
+# A conflict seen before a fixer dispatch goes to step 0, and a loop without the fixer installed stops
+# and names the install command. This guards the wording only, not the path the loop agent takes.
 fix_row="$(grep -E '^ *\| `fix` \|' "$ROOT/.agents/skills/pr-reviewer/references/harness-loop.md")"
-if printf %s "$fix_row" | grep -qE 'reports `conflict owed to pr-merge-fixer`[^|]*then go to step 0'; then
-  echo "== the loop's fix row returns to step 0 on conflict owed"
+if printf %s "$fix_row" | grep -qE 'on `DIRTY` or `CONFLICTING` go to step 0 instead' \
+   && printf %s "$fix_row" | grep -qE 'pr-fixer/SKILL.md` is not installed, stop, and tell the person' \
+   && printf %s "$fix_row" | grep -qF 'install.sh --harness <name> --skill pr-fixer --yes'; then
+  echo "== the loop's fix row merges a conflict first and stops when pr-fixer is not installed"
 else
-  echo "== the loop's fix row does not return to step 0 when the fixer reports conflict owed"; fail=1
+  echo "== the loop's fix row mishandles a conflict or a missing pr-fixer"; fail=1
 fi
-# Without pr-merge-fixer installed, step 0 skips itself, so a fix row that sent a conflict there
-# would circle with no dispatch, no cycle spent and no stop. The row stops and names the install
-# command instead. This guards the wording only, not the path the loop agent takes.
-if printf %s "$fix_row" | grep -qE 'pr-merge-fixer/SKILL.md` is not installed, do not go to step 0[^|]*stop, and tell the person' \
-   && printf %s "$fix_row" | grep -qF 'install.sh --harness <name> --skill pr-merge-fixer --yes'; then
-  echo "== the loop's fix row stops on a conflict when pr-merge-fixer is not installed"
-else
-  echo "== the loop's fix row has no stop for a conflict when pr-merge-fixer is not installed"; fail=1
-fi
-# The merge fixer reads the PR text and commit messages for intent, so step 0 scans them for hidden
-# text and passes the hits in its brief, and the merge fixer never takes flagged text as evidence.
+# A conflict run reads the PR text and commit messages for intent, so step 0 scans them for hidden
+# text and passes the hits in its brief, and the run never takes flagged text as evidence.
 step0="$(awk '/^0\. \*\*Conflicts first/{on=1} on&&/^1\. \*\*Read the state/{exit} on{print}' \
   "$ROOT/.agents/skills/pr-reviewer/references/harness-loop.md")"
 if printf %s "$step0" | grep -q 'scan-hidden.py --pr <pr>' \
    && printf %s "$step0" | grep -q 'Hidden-content hits: <hidden.json' \
-   && grep -q 'is never evidence of intent' "$ROOT/.agents/skills/pr-merge-fixer/SKILL.md" \
-   && grep -q 'never evidence of intent' "$ROOT/.agents/skills/pr-merge-fixer/references/conflicts.md"; then
-  echo "== step 0 passes hidden-content hits to the merge fixer, which never takes flagged text as intent"
+   && grep -q 'never evidence of intent' "$ROOT/.agents/skills/pr-fixer/references/conflicts.md"; then
+  echo "== step 0 passes hidden-content hits to the conflict run, which never takes flagged text as intent"
 else
-  echo "== step 0 or the merge fixer does not handle hidden-content hits"; fail=1
+  echo "== step 0 or the conflict run does not handle hidden-content hits"; fail=1
 fi
 cmp -s "$ROOT/.agents/skills/pr-reviewer/templates/review-gate.yml" "$ROOT/.github/workflows/review-gate.yml" \
   && echo "== review-gate.yml matches its template" || { echo "== review-gate.yml DIFFERS from its template"; fail=1; }

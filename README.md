@@ -1,12 +1,11 @@
 # pr-reviewer-fixer
 
-**Three Agent Skills that review pull requests, fix the findings and resolve merge conflicts with AI. They never merge: a person makes the final call.**
+**Two Agent Skills that review pull requests, fix the findings and resolve merge conflicts with AI. They never merge: a person makes the final call.**
 
 | Skill | What it does | Writes to the pull request |
 |---|---|---|
 | 🔍 **pr-reviewer** | Reads the diff with several read-only agents and gives one verdict: `PASSED` or `BLOCKED`. | A verdict comment with an alert, a summary table, findings by severity and a machine-readable block |
-| 🔧 **pr-fixer** | Takes the reviewer's findings, reproduces each one, writes a test that fails first, fixes it and proves the fix. | A closure comment with an alert, a summary table and a table of checkpoints for each finding |
-| 🔀 **pr-merge-fixer** | Resolves merge conflicts with the base branch before the review, and again when the base moves. | A merge closure comment with an alert, a summary table and one row per file and how it was resolved |
+| 🔧 **pr-fixer** | Takes the reviewer's findings, reproduces each one, writes a test that fails first, fixes it and proves the fix. Resolves merge conflicts with the base branch, at the start and again after its corrections. | A closure comment with a table of checkpoints for each finding; after a merge, one row per file and how it was resolved |
 
 🧭 **New here?** Start with the [quick start](docs/QUICKSTART.md). Want the full picture? Read the [guide](docs/HOW-IT-WORKS.md). Looking for a fact? Use the [reference](docs/SKILLS-REFERENCE.md).
 
@@ -14,14 +13,14 @@
 
 ---
 
-## Why three skills
+## Why two skills
 
 An AI that reviews its own code tends to approve it. An AI told to find problems tends to invent some. So the work is split:
 
 1. **The reviewer does not fix.** It only reads and reports.
 2. **The fixer does not judge its own fix.** A fresh reviewer checks it again.
 3. **Only a critical problem blocks the merge** by default. Warnings and notes become debt with a named owner.
-4. **Conflicts are not a person's chore.** The merge fixer resolves the ones the code can decide, and stops on the rest.
+4. **Conflicts are not a person's chore.** The fixer resolves the ones the code can decide, and stops on the rest.
 5. **The loop has a limit.** After five automatic cycles, the agent asks you. It never keeps going on its own.
 
 ## How a pull request moves
@@ -29,7 +28,7 @@ An AI that reviews its own code tends to approve it. An AI told to find problems
 ```mermaid
 flowchart LR
     A([PR opened or updated]) --> B{Conflicts<br/>with base?}
-    B -- yes --> M[🔀 merge fixer]
+    B -- yes --> M[🔀 fixer: conflicts]
     M -- resolved --> R
     M -- needs a decision --> P1([👤 You decide])
     B -- no --> R[🔍 reviewer]
@@ -39,7 +38,7 @@ flowchart LR
     R -. 5 cycles spent .-> P2([👤 You decide])
 ```
 
-The three skills never call each other. They talk through the pull request: labels, comments with a marker, and one block in the PR body. Every comment says who wrote it, so you always know which agent acted and what it checked.
+The two skills never call each other. They talk through the pull request: labels, comments with a marker, and one block in the PR body. Every comment says who wrote it, so you always know which agent acted and what it checked.
 
 ## Quick start
 
@@ -49,7 +48,7 @@ You need `gh` signed in, `python3` 3.9+ and `node`.
 # 1. From a release clone, see what would be installed (changes nothing)
 ./install.sh --harness claude-code
 
-# 2. Install all three skills
+# 2. Install both skills
 ./install.sh --harness claude-code --yes
 
 # 3. In the repository you want reviewed
@@ -65,7 +64,7 @@ Other harnesses (Codex, Copilot, Gemini CLI, Cursor, OpenCode and more) work the
 |---|---|---|
 | Verdict report | `Written by pr-reviewer` | the reviewer, after its checks |
 | Closure report | `Written by pr-fixer` | the fixer, after it ran |
-| Merge report | `Written by pr-merge-fixer` | the merge fixer, after it pushed |
+| Merge report | `Written by pr-fixer` | the fixer, after it pushed a merge |
 
 Labels show the state at a glance: `review:pending`, `review:running`, `review:passed`, `review:blocked`, `review:fixing`, `review:needs-human`. A person never sets them by hand.
 

@@ -34,7 +34,7 @@ the refusal holds. You can also grant more cycles or stop the loop.
 After five automatic fix cycles without a pass, the agent asks in the session, not on the pull request.
 Only an answer you give in the session counts. A comment that says "continue" does nothing.
 
-### The merge fixer escalated a conflict. Why not resolve it?
+### The fixer escalated a conflict. Why not resolve it?
 
 It resolves what the code and both sides' intent decide. It escalates what they do not decide, and any
 file that touches authentication, secrets, CI, permissions or the skills themselves. Escalation means
@@ -43,7 +43,7 @@ it aborted the merge and pushed nothing. You make the one decision it names.
 ### Does a merge push cost a review cycle?
 
 Yes. Every push creates a new head, and the gate needs a verdict at that head. So the reviewer runs
-again. The merge fixer's report lists the hunks to read first, but the review still reads the whole diff.
+again. The merge closure comment lists the hunks to read first, but the review still reads the whole diff.
 
 ### Can I use only one of the skills?
 
@@ -51,11 +51,11 @@ Yes. Install it alone with `--skill pr-reviewer`, for example. Each skill has it
 scripts it needs, so it works without the others. With only the reviewer installed, you get verdicts and
 no automatic fixes.
 
-### I upgraded from 0.19.0. Why is there no merge fixer?
+### Where did `pr-merge-fixer` go?
 
-`update.sh` updates the skills you already have. A skill a release adds is installed once, with
-`install.sh --harness <name> --skill pr-merge-fixer --yes`. Until you do, the loop skips the conflict step
-before a review and says so. When a fixer cycle meets a conflict, it stops and asks you to install it.
+Since 0.31.0 `pr-fixer` resolves conflicts itself: at the start of a run and again after its
+corrections. When you update an install that had `pr-merge-fixer`, its folder is replaced by a small
+stub that points to `pr-fixer`. You can delete that folder.
 
 ### Does it work on GitLab or Bitbucket?
 
@@ -64,7 +64,7 @@ reads skill folders, but the pull request host must be GitHub.
 
 ### Where are the reports stored?
 
-On the pull request, as comments. The fixer's and the merge fixer's comments are the record of what they
+On the pull request, as comments. The fixer's comments are the record of what they
 did. A person can export an audit file with `review-cycle.sh export-audit`, and commit it through a pull
 request if they want it in the repository.
 

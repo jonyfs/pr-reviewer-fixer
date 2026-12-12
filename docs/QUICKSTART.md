@@ -18,7 +18,7 @@ then, from that clone:
 
 ```bash
 ./install.sh --harness claude-code          # shows the plan, changes nothing
-./install.sh --harness claude-code --yes    # installs all three skills
+./install.sh --harness claude-code --yes    # installs both skills
 ```
 
 Use `--harness codex`, `copilot`, `gemini`, `cursor`, `opencode` and others the same way, or `--harness auto` to install wherever a harness is found.

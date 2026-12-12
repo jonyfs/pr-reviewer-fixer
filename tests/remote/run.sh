@@ -22,7 +22,7 @@ check "a verified archive, dry run -> exit 0, checksum named" eval '[ "$rc" = 0 
 check "the dry run writes nothing" eval '[ ! -e "$W/proj/.agents" ]'
 
 mkdir -p "$W/proj" && (cd "$W/proj" && HOME="$W/home" bash "$IR" --archive "$A" --sums "$S" --harness codex --yes >"$W/y.out" 2>&1); rc=$?
-check "--yes installs the release skills into a project" eval '[ "$rc" = 0 ] && [ -f "$W/proj/.agents/skills/pr-reviewer/SKILL.md" ] && [ -f "$W/proj/.agents/skills/pr-merge-fixer/SKILL.md" ]'
+check "--yes installs the release skills into a project" eval '[ "$rc" = 0 ] && [ -f "$W/proj/.agents/skills/pr-reviewer/SKILL.md" ] && [ -f "$W/proj/.agents/skills/pr-fixer/SKILL.md" ] && [ ! -e "$W/proj/.agents/skills/pr-merge-fixer" ]'
 
 printf 'deadbeef  %s\n' "$(basename "$A")" > "$W/bad.sums"
 out="$(bash "$IR" --archive "$A" --sums "$W/bad.sums" --harness codex --yes 2>&1)"; rc=$?

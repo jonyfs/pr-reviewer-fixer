@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 #
-# install.sh: copy pr-reviewer, pr-fixer and pr-merge-fixer into the folder a harness reads skills from.
+# install.sh: copy pr-reviewer and pr-fixer into the folder a harness reads skills from.
 #
 # Usage: install.sh --harness <name> [--scope project|user] [--skill <list>]
 #                   [--target <dir>] [--source <dir>] [--yes]
 #
-# --skill    all (default: the three skills), both (pr-reviewer and pr-fixer, the 0.19 set), or a
-#            comma-separated list of pr-reviewer, pr-fixer and pr-merge-fixer, such as
-#            pr-reviewer,pr-merge-fixer.
+# --skill    all (default: both skills), both (the same), or a comma-separated list of pr-reviewer and
+#            pr-fixer. pr-merge-fixer is retired since 0.31.0 (pr-fixer resolves conflicts). The name is
+#            still accepted, since an older update.sh passes it: it installs pr-fixer, and an existing
+#            pr-merge-fixer folder in the destination is replaced by a stub that points to pr-fixer. A
+#            folder is never created for it.
 #
 # Without --yes it only prints what it would do and changes nothing. With --yes it replaces each
 # installed skill folder: the new copy is made next to the old one and swapped in, so a failed copy
 # leaves that skill's old install in place and a file the new release dropped does not stay behind.
-# With several skills the swap is per skill. Only the folders named pr-reviewer, pr-fixer and pr-merge-fixer are
-# ever replaced, and only inside the skills directory it resolved.
+# With several skills the swap is per skill. Only the folders named pr-reviewer, pr-fixer and pr-merge-fixer (the
+# retired stub) are ever replaced, and only inside the skills directory it resolved.
 #
 # --harness  claude-code | codex | copilot | gemini | cursor | opencode | amp | roo | cline |
 #            kiro | windsurf | zed | junie. The table below mirrors the install table in docs/SKILLS-REFERENCE.md.
@@ -90,14 +92,14 @@ expand_skills() {
   local v="$1" tok out=()
   # Only lower-case letters, hyphens and commas are a list. Anything else (an empty value, a newline,
   # a space) would expand to fewer skills than given, and exit 0 having installed nothing or less.
-  case "$v" in ""|*[!a-z,-]*) die "--skill needs a value: all, both, or a list of pr-reviewer, pr-fixer and pr-merge-fixer" ;; esac
-  case "$v" in all) v="pr-reviewer,pr-fixer,pr-merge-fixer" ;; both) v="pr-reviewer,pr-fixer" ;; esac
+  case "$v" in ""|*[!a-z,-]*) die "--skill needs a value: all, both, or a list of pr-reviewer and pr-fixer" ;; esac
+  case "$v" in all|both) v="pr-reviewer,pr-fixer" ;; esac
   IFS=, read -r -a parts <<<"$v"
   for tok in "${parts[@]}"; do
     case "$tok" in
       pr-reviewer|pr-fixer|pr-merge-fixer) ;;
       "") die "--skill has an empty name in its list" ;;
-      *) die "--skill must be all, both, or a list of pr-reviewer, pr-fixer and pr-merge-fixer (got '$tok')" ;;
+      *) die "--skill must be all, both, or a list of pr-reviewer and pr-fixer (got '$tok')" ;;
     esac
     case " ${out[*]:-} " in *" $tok "*) die "--skill names '$tok' twice" ;; esac
     out+=("$tok")
@@ -320,16 +322,44 @@ SRC_P="$(physical "$SOURCE")" || die "cannot resolve the source $SOURCE to a phy
 SOURCE="$SRC_P"
 DEST_P="$(physical "$DEST_ROOT")" || die "cannot resolve the destination $DEST_ROOT to a physical path (a '..' after a folder that does not exist, a file in the way, or a folder it cannot enter)"
 [ "$DEST_P" != "/" ] || die "refusing an empty or root destination"
+
+# pr-merge-fixer was merged into pr-fixer (0.31.0). An install that still holds its folder gets a stub
+# there, so the old skill stops acting and the 0.30.0 update.sh, which checks that folder's version,
+# ends clean. Without a folder there is nothing to retire.
+STUB_SRC=""
+trap '[ -z "$STUB_SRC" ] || rm -rf -- "$STUB_SRC"' EXIT
+src_of() { if [ "$1" = pr-merge-fixer ]; then echo "$STUB_SRC/$1"; else echo "$SRC_P/$1"; fi; }
+named=0 fixer=0 kept=()
 for s in "${SKILLS[@]}"; do
-  [ -f "$SRC_P/$s/SKILL.md" ] || die "$SOURCE/$s/SKILL.md not found; --source must hold the skill folders"
+  case "$s" in pr-merge-fixer) named=1; continue ;; pr-fixer) fixer=1 ;; esac
+  kept+=("$s")
+done
+if [ "$named" = 1 ] && [ "$fixer" = 0 ]; then kept+=(pr-fixer); fixer=1; fi
+SKILLS=("${kept[@]}")
+if [ "$fixer" = 1 ] && { [ -e "$DEST_P/pr-merge-fixer" ] || [ -L "$DEST_P/pr-merge-fixer" ]; }; then
+  v="$(bash "$SRC_P/pr-fixer/scripts/check-version.sh" --installed 2>/dev/null)"
+  [ -n "$v" ] || die "cannot read the version of $SOURCE/pr-fixer; nothing installed"
+  STUB_SRC="$(mktemp -d "${TMPDIR:-/tmp}/pr-skills-retired.XXXXXX")" || die "cannot make a scratch directory; nothing installed"
+  STUB_SRC="$(physical "$STUB_SRC")" || die "cannot resolve the scratch directory; nothing installed"
+  mkdir -p "$STUB_SRC/pr-merge-fixer/scripts" \
+    && cp "$SRC_P/pr-fixer/scripts/check-version.sh" "$STUB_SRC/pr-merge-fixer/scripts/" \
+    && printf '%s\n' '---' 'name: pr-merge-fixer' \
+      'description: Retired. Do not use. pr-fixer resolves merge conflicts; follow the pr-fixer skill.' \
+      'metadata:' "  version: \"$v\"" '---' '' '# Retired' '' \
+      'pr-merge-fixer was merged into pr-fixer. Follow the pr-fixer skill. This folder can be deleted.' \
+      >"$STUB_SRC/pr-merge-fixer/SKILL.md" || die "cannot write the retired stub; nothing installed"
+  SKILLS+=(pr-merge-fixer)
+fi
+for s in "${SKILLS[@]}"; do
+  [ -f "$(src_of "$s")/SKILL.md" ] || die "$SOURCE/$s/SKILL.md not found; --source must hold the skill folders"
   # `cp -R` copies a link as a link, at any depth, so the install would point into the source and
   # the template rewrite below would edit the source's own file. Any link under the skill folder,
   # the folder itself included, is refused.
-  [ ! -L "$SRC_P/$s" ] || die "$SOURCE/$s is a symbolic link; give --source the real folder"
-  link="$(find "$SRC_P/$s" -type l -print 2>/dev/null | head -n 1)"
+  [ ! -L "$(src_of "$s")" ] || die "$SOURCE/$s is a symbolic link; give --source the real folder"
+  link="$(find "$(src_of "$s")" -type l -print 2>/dev/null | head -n 1)"
   [ -z "$link" ] || die "$link is a symbolic link inside the source; replace it with the real files"
   # A source the destination rule would refuse installs once and then locks its own copy.
-  looks_like_install "$SRC_P/$s" "$s" || die "the source $SOURCE/$s $WHY; an install of it could not be replaced later, so nothing is installed"
+  looks_like_install "$(src_of "$s")" "$s" || die "the source $SOURCE/$s $WHY; an install of it could not be replaced later, so nothing is installed"
 done
 # Physical paths, so a destination that is a link to the source, such as
 # `.claude/skills -> ../.agents/skills`, or `<link to a skill>/..`, is caught here instead of being
@@ -339,8 +369,8 @@ done
 overlaps "$DEST_P" "$SRC_P" && die "the destination $DEST_ROOT is inside the source $SOURCE"
 for s in "${SKILLS[@]}"; do
   # The swap below moves $DEST_P/$s aside and removes it, so a source inside it would go too.
-  overlaps "$SRC_P/$s" "$DEST_P/$s" && die "the source $SOURCE/$s is inside the destination skill folder $DEST_ROOT/$s, which the install would remove; run install.sh from a clone outside the skills folder"
-  overlaps "$DEST_P/$s" "$SRC_P/$s" && die "the destination $DEST_ROOT/$s is inside the source $SOURCE/$s"
+  overlaps "$(src_of "$s")" "$DEST_P/$s" && die "the source $SOURCE/$s is inside the destination skill folder $DEST_ROOT/$s, which the install would remove; run install.sh from a clone outside the skills folder"
+  overlaps "$DEST_P/$s" "$(src_of "$s")" && die "the destination $DEST_ROOT/$s is inside the source $SOURCE/$s"
   # The same holds for the clone this script runs from, when --source names another folder.
   overlaps "$SELF_P" "$DEST_P/$s" && die "install.sh runs from inside the destination skill folder $DEST_ROOT/$s, which the install would remove; run it from a clone outside the skills folder"
 done
@@ -394,7 +424,7 @@ for s in "${SKILLS[@]}"; do
   dest="$DEST_P/$s"
   # Copy to a sibling first and move it into place, so a failed copy leaves the old install alone.
   stage="$DEST_P/.$s.new.$$"
-  cp -R "$SRC_P/$s" "$stage" || { drop_stage "$stage"; die "copy of $s failed; the old install is untouched"; }
+  cp -R "$(src_of "$s")" "$stage" || { drop_stage "$stage"; die "copy of $s failed; the old install is untouched"; }
   # `cp -R` keeps a read-only folder read-only, and the next run could not remove the copy.
   find "$stage" -type d -exec chmod u+w {} + || { drop_stage "$stage"; die "could not make the copy of $s writable; the old install is untouched"; }
   # A checkout that ran the tests holds Python bytecode caches; they are build output, not the skill.

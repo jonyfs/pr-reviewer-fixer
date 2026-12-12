@@ -5,10 +5,10 @@ Tags: [#pr #review #fix #protocol #reference]
 
 # PR Protocol
 
-`pr-reviewer`, `pr-fixer` and `pr-merge-fixer` never call each other. They talk only through artifacts
+`pr-reviewer` and `pr-fixer` never call each other. They talk only through artifacts
 on the pull request: labels, comments, inline threads and one block in the PR body. This file says,
 for each artifact, who writes it, who reads it, what it looks like, the exact command that finds it,
-and when it stops being true. It is byte-identical in all three skills. Change every copy together
+and when it stops being true. It is byte-identical in all three comments. Change every copy together
 and check with `cmp`.
 
 ## Artifacts
@@ -19,7 +19,7 @@ and check with `cmp`.
 | Verdict comment | `pr-reviewer`, through `review-cycle.sh publish` | `pr-fixer` (Ingest), `pr-reviewer` pass 2+ (Understand the change), the escalation step | `<!-[-] adversarial-review: sha=<40hex> verdict=PASSED\|BLOCKED pass=<p> critical=<n> warning=<n> note=<n> [model=<id> tier=fast\|standard\|deep] [block_at=warning] -->`, then the report, ending with the fenced `findings` block | `scripts/pr-json.py <n>` piped to filter F1 | Valid while `sha=` equals the head. A push makes it history. Never edited after publish |
 | Inline review comments | `pr-reviewer`, only in a run a person invoked | `pr-fixer` comment lane | Body starts with the finding id in brackets: `[C1] <claim>` | `gh api repos/{owner}/{repo}/pulls/<n>/comments` | Closed by a thread reply, then resolved. The automatic run posts none |
 | Fixer closure comment | `pr-fixer`, once per cycle, as its finish message, after `review-cycle.sh screen` passes it | `pr-reviewer` pass c+1 (Understand the change) | `<!-[-] pr-fixer-closure: cycle=<c> head=<sha12> closed=<n> refused=<n> debt=<n> -->`, then the closure report | `scripts/pr-json.py <n>` piped to filter F3 | One per cycle. The reviewer judges it on the next pass. Never edited after posting |
-| Merge closure comment | `pr-merge-fixer`, once per merge run, after `review-cycle.sh screen` passes it | `pr-reviewer` pass P+1 (focus hunks), people | `<!-[-] pr-merge-fixer-closure: head=<sha12> resolved=<n> escalated=<n> -->`, then the banner, the alert, the summary table and one table row per file | Filter F7 | One per merge run. Never edited after posting. A merge push always owes the next review pass |
+| Merge closure comment | `pr-fixer`, once per merge run, after `review-cycle.sh screen` passes it | `pr-reviewer` pass P+1 (focus hunks), people | `<!-[-] pr-merge-fixer-closure: head=<sha12> resolved=<n> escalated=<n> -->`, then the banner, the alert, the summary table and one table row per file | Filter F7 | One per merge run. Never edited after posting. A merge push always owes the next review pass |
 | Debt block | `pr-fixer` (Declare debt), after `review-cycle.sh screen` passes the new body | People, `pr-reviewer` pass 2+, the next fixer cycle | Lines between `<!-[-] pr-debt:start -->` and `<!-[-] pr-debt:end -->` in the PR body, one line per WARNING or NOTE with a named owner | `gh pr view <n> --json body --jq .body` piped to filter F4 | Replaced in place on every fixer run. The author's own text around it is never touched |
 | Thread replies | `pr-fixer` comment lane | The comment's author, `pr-reviewer` pass 2+ | `Closed in <sha7> (C1)`, and the thread resolved only when the reviewer's login or a trusted bot opened it; or `Declined (C1): <reason>` or `Escalated (C1): <what the person must decide>` and the thread left open | `scripts/fetch-feedback.py <n>` (pr-fixer) | A loop-owned thread is resolved on reply. A person's thread, and a decline, stay open for its author |
 | Status comment | The skill run that is in progress | People watching the PR | `<!-[-] pr-skill-status: skill=<name> run=<pass, cycle or proactive> head=<sha12> state=started\|finished -->`, then one line | `scripts/pr-json.py <n>` piped to filter F5 | Created at start, edited in place at finish. At most one per skill run |
@@ -29,7 +29,7 @@ and check with `cmp`.
 > live comments. A marker an agent writes uses the plain form, the opener without the brackets, never the bracket form.
 
 
-## Comment layout and legend (all three skills)
+## Comment layout and legend (all three comments)
 
 Every comment an agent posts is GitHub Markdown written to be scanned: the verdict in an alert, the
 numbers in a table, the detail under headings with an emoji. The marker stays alone on the first line
@@ -38,7 +38,7 @@ the scripts read them. Between them every comment follows one order, so a reader
 
 1. the marker, alone on the first line (`<!-[-] ... -->`);
 2. the banner, one line with the agent's emoji: `🤖 **Written by pr-reviewer**`,
-   `🔧 **Written by pr-fixer**` or `🔀 **Written by pr-merge-fixer**`, then the pass, cycle or run
+   `🔧 **Written by pr-fixer**` or `🔀 **Written by pr-fixer**` (a base merge), then the pass, cycle or run
    and the time, separated by ` · `;
 3. the alert (one per comment, see the legend) and the summary table: `Verdict` or `Result`, `Counts`,
    `Head`, and `Next` last, one row each;
@@ -54,7 +54,7 @@ meaning survives a client that does not draw the emoji.
 
 | Meaning | Written as |
 |---|---|
-| Who wrote the comment | 🤖 pr-reviewer, 🔧 pr-fixer, 🔀 pr-merge-fixer |
+| Who wrote the comment | 🤖 pr-reviewer, 🔧 pr-fixer, 🔀 pr-fixer (base merge) |
 | Severity | 🔴 CRITICAL, 🟡 WARNING, 🔵 NOTE |
 | Verdict | ✅ PASSED, ⛔ BLOCKED, ⛔ halted |
 | Done or confirmed | ✅ met, ✅ verified, ✅ refused-accepted, ✅ closed, ✅ resolved, ✅ run, ✅ granted |
@@ -145,9 +145,9 @@ protocol takes from it. The protocol blocks above stay exact; none of these chan
   Sources: https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
   and https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
 
-Summary shape, the same in all three skills: an alert with the outcome in six words or fewer, then a
+Summary shape, the same in all three comments: an alert with the outcome in six words or fewer, then a
 table whose last row is `Next`, then the detail. The reviewer's template is in its
-`report-contract.md` ("Summary standard"); the fixer's and the merge fixer's are in their closure
+`report-contract.md` ("Summary standard"); the fixer's two are in its closures
 sections.
 
 ## Labels: who writes which state

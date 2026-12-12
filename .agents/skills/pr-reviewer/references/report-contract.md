@@ -1,5 +1,5 @@
 ---
-Summary: Layout of the pr-reviewer report for people and the machine-readable findings block that pr-fixer and pr-merge-fixer consume.
+Summary: Layout of the pr-reviewer report for people and the machine-readable findings block that pr-fixer consumes.
 Tags: [#pr #review #contract #reference]
 ---
 
@@ -219,7 +219,7 @@ Rules that keep the summary short without losing detail:
 
 ## Findings block
 
-The report ends with one fenced block tagged `findings`. `pr-fixer` and `pr-merge-fixer` read this
+The report ends with one fenced block tagged `findings`. `pr-fixer` reads this
 block and nothing else for the work list, so prose and block must agree. The report must contain
 exactly one line that is exactly ```` ```findings ````, and that fence must be the last block in the
 report. `lint-report` refuses a report with a second such line, even one quoted inside another fence, so

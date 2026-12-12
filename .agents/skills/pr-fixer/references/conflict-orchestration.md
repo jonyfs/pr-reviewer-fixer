@@ -1,9 +1,9 @@
 ---
-Summary: How pr-merge-fixer splits a conflict into units and picks each unit's tier and effort without a person choosing, and how the choice stays the same on any harness.
-Tags: [#pr #merge #orchestration #models #reference]
+Summary: How pr-fixer splits a conflict into units and picks each unit's tier and effort without a person choosing, and how the choice stays the same on any harness.
+Tags: [#pr #fix #merge #orchestration #models #reference]
 ---
 
-# Orchestration
+# Conflict orchestration
 
 The skill decides three things on its own: how to split the work, which tier each unit gets, and when
 to stop and ask. Nothing here names a model. The tier maps to a model and an effort in
