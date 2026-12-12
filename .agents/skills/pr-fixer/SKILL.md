@@ -123,7 +123,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 ## Workflow
 
 1. **Wait for closure.** A conflict-only run skips this step: it may run before any review, and goes
-   from step 2 to "Conflicts with the base". Read the marker at the head (`scripts/review-cycle.sh status`). While
+   from step 2 to "Conflicts with the base". A conflict-only run still stops on `review:needs-human`:
+   read `gh pr view <pr> --json labels` before `fix`, which withdraws that label, and tell the person;
+   go on only when the person asks in this session for this pull request's conflicts. Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`
@@ -236,7 +238,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    too) counts as a cycle.
 9. **Check for conflicts again.** After the last push, also when the run pushed nothing, read
    `mergeable` and `mergeStateStatus` (on `UNKNOWN`, wait and read again). On a conflict, run
-   "Conflicts with the base". The base may move again: after two merges in one run, stop and tell the
+   "Conflicts with the base". A conflict this run already escalated is not classified again, resolved or
+   pushed: report the pending decision instead. The base may move again: after two merges in one run, stop and tell the
    person.
 10. **Report.** The closure comment plus PR state (conflicts included) and the single next action, in
     the session.
