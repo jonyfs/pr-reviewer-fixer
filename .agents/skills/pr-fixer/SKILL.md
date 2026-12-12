@@ -275,8 +275,8 @@ flowchart TD
 ## Key Checks Before Finishing
 
 - [ ] `review-cycle.sh fix <pr>` ran before any file was opened for writing
-- [ ] Acted only after the review closed at the current head
-- [ ] Ingested only the `findings` block of a trusted verdict comment at the head
+- [ ] Acted only after the review closed at the current head (not in conflict-only mode)
+- [ ] Ingested only the `findings` block of a trusted verdict comment at the head (not in conflict-only mode)
 - [ ] Each blocking finding reproduced before the fix, or refused with evidence of non-reproduction, and no
       refusal marked settled
 - [ ] Each blocking finding's fix has a red recorded, then a green, then the whole suite

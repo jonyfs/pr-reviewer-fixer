@@ -14,7 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   still read; the banner says `Written by pr-fixer`.
 - **Upgrading.** `install.sh` accepts the name `pr-merge-fixer`, so `update.sh` from 0.30.0 and older keeps
   working: an existing folder becomes a stub that points to `pr-fixer`, and you can delete it. A fresh install
-  creates none. `--skill both` is now the same as `all`. A loop that dispatches `pr-merge-fixer` by name must
+  creates none. An install that held only `pr-reviewer` and `pr-merge-fixer` gets `pr-fixer` added.
+  `--skill both` is now the same as `all`. A loop that dispatches `pr-merge-fixer` by name must
   dispatch `pr-fixer` (a breaking change, hence the minor bump below 1.0.0).
 
 ## 0.30.0

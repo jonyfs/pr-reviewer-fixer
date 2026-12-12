@@ -319,7 +319,7 @@ for spec in \
   "pr-reviewer/references/report-contract.md|## Summary standard|^\| \*\*Next\*\* \| pr-fixer" \
   "pr-fixer/references/falsify-and-prove.md|Summary first, same shape|^\| \*\*Next\*\* \| reviewer pass" \
   "pr-fixer/references/conflicts.md|Same summary shape as the other comments|^\| \*\*Next\*\* \| reviewer pass" \
-  "pr-reviewer/references/pr-protocol.md|Summary shape, the same in all three comments|" \
+  "pr-reviewer/references/pr-protocol.md|Summary shape, the same in both skills|" \
   "pr-reviewer/references/pr-protocol.md|Links in a comment or in a pull request body are absolute|"; do
   rel="${spec%%|*}"; rest="${spec#*|}"; phrase="${rest%%|*}"; shape="${rest#*|}"
   f="$ROOT/.agents/skills/$rel"
@@ -793,6 +793,15 @@ if printf %s "$fix_row" | grep -qE 'on `DIRTY` or `CONFLICTING` go to step 0 ins
   echo "== the loop's fix row merges a conflict first and stops when pr-fixer is not installed"
 else
   echo "== the loop's fix row mishandles a conflict or a missing pr-fixer"; fail=1
+fi
+# A conflict merged inside a fix cycle gets the commit-message scan too, and an escalation there stops the loop.
+if printf %s "$fix_row" | grep -qF -- '--commits origin/<base> <head sha>' \
+   && printf %s "$fix_row" | grep -qF 'do not go to step 2' \
+   && grep -qF 'or the brief carries no commit-message scan' <(tr '\n' ' ' <"$ROOT/.agents/skills/pr-fixer/references/conflicts.md" | tr -s ' ') \
+   && grep -qF 'When `.agents/skills/pr-fixer/SKILL.md` is not installed, say so once' "$ROOT/.agents/skills/pr-reviewer/references/harness-loop.md"; then
+  echo "== the fix row scans commit messages and stops on an escalated conflict"
+else
+  echo "== the fix row MISSING the commit-message scan or the stop on an escalated conflict"; fail=1
 fi
 # A conflict run reads the PR text and commit messages for intent, so step 0 scans them for hidden
 # text and passes the hits in its brief, and the run never takes flagged text as evidence.

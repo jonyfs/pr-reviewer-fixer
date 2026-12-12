@@ -8,7 +8,7 @@ Tags: [#pr #review #fix #protocol #reference]
 `pr-reviewer` and `pr-fixer` never call each other. They talk only through artifacts
 on the pull request: labels, comments, inline threads and one block in the PR body. This file says,
 for each artifact, who writes it, who reads it, what it looks like, the exact command that finds it,
-and when it stops being true. It is byte-identical in all three comments. Change every copy together
+and when it stops being true. It is byte-identical in both skills. Change every copy together
 and check with `cmp`.
 
 ## Artifacts
@@ -29,7 +29,7 @@ and check with `cmp`.
 > live comments. A marker an agent writes uses the plain form, the opener without the brackets, never the bracket form.
 
 
-## Comment layout and legend (all three comments)
+## Comment layout and legend (both skills)
 
 Every comment an agent posts is GitHub Markdown written to be scanned: the verdict in an alert, the
 numbers in a table, the detail under headings with an emoji. The marker stays alone on the first line
@@ -145,7 +145,7 @@ protocol takes from it. The protocol blocks above stay exact; none of these chan
   Sources: https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
   and https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
 
-Summary shape, the same in all three comments: an alert with the outcome in six words or fewer, then a
+Summary shape, the same in both skills: an alert with the outcome in six words or fewer, then a
 table whose last row is `Next`, then the detail. The reviewer's template is in its
 `report-contract.md` ("Summary standard"); the fixer's two are in its closures
 sections.

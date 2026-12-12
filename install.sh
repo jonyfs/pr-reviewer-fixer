@@ -8,8 +8,8 @@
 # --skill    all (default: both skills), both (the same), or a comma-separated list of pr-reviewer and
 #            pr-fixer. pr-merge-fixer is retired since 0.31.0 (pr-fixer resolves conflicts). The name is
 #            still accepted, since an older update.sh passes it: it installs pr-fixer, and an existing
-#            pr-merge-fixer folder in the destination is replaced by a stub that points to pr-fixer. A
-#            folder is never created for it.
+#            pr-merge-fixer folder in the destination is replaced by a stub that points to pr-fixer,
+#            also when only pr-fixer was selected. A folder is never created for it.
 #
 # Without --yes it only prints what it would do and changes nothing. With --yes it replaces each
 # installed skill folder: the new copy is made next to the old one and swapped in, so a failed copy
@@ -393,7 +393,8 @@ echo "install: from    $SOURCE"
 echo "install: to      $DEST_ROOT"
 [ "$DEST_P" = "$DEST_ROOT" ] || echo "install: which is $DEST_P"
 for s in "${SKILLS[@]}"; do
-  if [ -e "$DEST_P/$s" ]; then echo "install: will REPLACE $DEST_ROOT/$s with the new copy"
+  if [ "$s" = pr-merge-fixer ]; then echo "install: will REPLACE $DEST_ROOT/$s with a retired stub (pr-fixer resolves conflicts)"
+  elif [ -e "$DEST_P/$s" ]; then echo "install: will REPLACE $DEST_ROOT/$s with the new copy"
   else echo "install: will create $DEST_ROOT/$s"; fi
 done
 [ -z "$REL" ] || [ "$REL" = ".agents/skills" ] || echo "install: will point templates/review-gate.yml at $REL/pr-reviewer/scripts/"
