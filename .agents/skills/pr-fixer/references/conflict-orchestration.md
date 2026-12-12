@@ -1,9 +1,9 @@
 ---
-Summary: How pr-merge-fixer splits a conflict into units and picks each unit's tier and effort without a person choosing, and how the choice stays the same on any harness.
-Tags: [#pr #merge #orchestration #models #reference]
+Summary: How pr-fixer splits a conflict into units and picks each unit's tier and effort without a person choosing, and how the choice stays the same on any harness.
+Tags: [#pr #fix #merge #orchestration #models #reference]
 ---
 
-# Orchestration
+# Conflict orchestration
 
 The skill decides three things on its own: how to split the work, which tier each unit gets, and when
 to stop and ask. Nothing here names a model. The tier maps to a model and an effort in
@@ -19,6 +19,9 @@ to stop and ask. Nothing here names a model. The tier maps to a model and an eff
 | Escalated | Anything in the escalation list in [conflicts.md](conflicts.md) | No sub-agent. The closure comment names it |
 
 Two files that import each other's changed symbol are a cluster, even if no hunk overlaps.
+
+Units that run in parallel write only their own files, and one agent makes the merge commit: two
+writers on one index corrupt it. A unit with no tier escalates.
 
 ## 2. Score each unit
 

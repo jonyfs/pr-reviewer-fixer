@@ -58,7 +58,7 @@ finding blocks the merge never ends. These skills are built around those two fai
 ```mermaid
 flowchart TD
     A([Pull request opened or updated]) --> X{Conflicts with<br/>the base branch?}
-    X -- Yes --> MF[pr-merge-fixer<br/>merges the base, resolves each file<br/>escalates only what the code does not decide]
+    X -- Yes --> MF[pr-fixer, conflict-only<br/>merges the base, resolves each file<br/>escalates only what the code does not decide]
     MF -- resolved and pushed --> B
     MF -- escalated --> Q([A person decides<br/>the one named conflict])
     X -- No --> B[pr-reviewer<br/>read-only agents review the diff]
@@ -94,7 +94,7 @@ sequenceDiagram
     autonumber
     participant Dev as Author
     participant L as Review loop agent (session)
-    participant MF as pr-merge-fixer sub-agent
+    participant MF as pr-fixer sub-agent (conflicts)
     participant R as pr-reviewer sub-agent
     participant F as pr-fixer sub-agent
     participant GH as GitHub PR
@@ -463,7 +463,7 @@ export REVIEW_MARKER_AUTHORS="$(gh api user --jq .login)"
 request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script refuses and says so.
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
-checking, about every 10 minutes: a merge conflict goes to `pr-merge-fixer`, a failing check to
+checking, about every 10 minutes: a merge conflict and a failing check go to
 `pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
 PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
@@ -725,9 +725,9 @@ Standard goes to bounded analysis and scoped edits. Fast goes to pattern checks 
 dispatcher passes `model`, `effort` and a profile on every call, never inheriting them, because
 declaring them in a file alone does nothing in most harnesses. The profiles are `read-only review`,
 `writer`, and `read-only probe`, for a sub-agent that runs code but writes only inside the scratchpad
-path its brief names, never in the repository. A fixer or merge-fixer unit that writes a
+path its brief names, never in the repository. A fixer lane or conflict unit that writes a
 security-sensitive file (the scripts that handle signals, sandboxes, the gate, push guards or tokens,
-and every path the path floor gives security at `max`) runs at deep; the merge fixer still escalates
+and every path the path floor gives security at `max`) runs at deep; a conflict run still escalates
 such a file. The orchestrator needs at least the standard tier: a session below it says so in its
 start line and hands merge and verify to a standard sub-agent. Current mappings are in
 [`pr-reviewer/references/execution-profiles.md`](../.agents/skills/pr-reviewer/references/execution-profiles.md) and a

@@ -49,7 +49,7 @@ answer. They do not always move together.
 | Docs | New Hire | fast | Pattern checks |
 | Observability | Saboteur | fast | Pattern checks |
 | Orchestrator (merge, verify, count) | none | standard | Deep reasoning was spent in the units; merging is bounded. A floor, not a default: see Orchestrator tier |
-| Fixer and merge fixer on security-sensitive files | none | deep | A fixer commit to a signal-handling script, co-authored by a fast-tier model, shipped a signal-19 bug that the next review had to block (commit 4061e69). The miss is silent until a reviewer traces the path |
+| Fixer on security-sensitive files, conflicts included | none | deep | A fixer commit to a signal-handling script, co-authored by a fast-tier model, shipped a signal-19 bug that the next review had to block (commit 4061e69). The miss is silent until a reviewer traces the path |
 | Probe (a reproduction, a behaviour check, a timing run) | per the unit that asked for it | same tier as that unit | Runs under the read-only probe profile below |
 | Pass 2 re-check | per unit | same tier as the unit that raised the item | A cheaper re-check can miss what the original caught |
 
@@ -91,7 +91,7 @@ tokens: `review-cycle.sh`, `push-guard.sh`, `repro-sandbox.sh`, `proof-check.sh`
 `templates/review-gate.yml`, in any skill. Every lane or unit that writes such a file runs at
 `deep` with effort `high` for the whole lane: the step down to `standard` once a red test exists
 does not apply, and a check repair on such a file starts at `deep`. The fixers' own profiles
-repeat this row, because an installed fixer reads only its own folder. The merge fixer still
+repeat this row, because an installed fixer reads only its own folder. A conflict run still
 escalates these files to a person; the row sets the tier of the classification, and of the
 resolution only when a person allowed that class with `PUSH_GUARD_ALLOW_SENSITIVE`.
 

@@ -1,6 +1,6 @@
 flowchart TD
     A([Pull request opened or updated]) --> X{Conflicts with<br/>the base branch?}
-    X -- Yes --> MF[pr-merge-fixer<br/>merges the base, resolves each file<br/>escalates only what the code does not decide]
+    X -- Yes --> MF[pr-fixer, conflict-only<br/>merges the base, resolves each file<br/>escalates only what the code does not decide]
     MF -- resolved and pushed --> B
     MF -- escalated --> Q([A person decides<br/>the one named conflict])
     X -- No --> B[pr-reviewer<br/>read-only agents review the diff]

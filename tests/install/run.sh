@@ -336,11 +336,13 @@ SOI="$(awk '/^same_or_inside\(\)/,/^}/' "$IN")"
 r=$(perl -e 'alarm shift; exec @ARGV' 3 bash -c "$SOI"'; same_or_inside rel/path /; echo "rc=$?"' 2>&1); rc=$?
 check "same_or_inside on a relative path -> returns false at once" eval '[ $rc = 0 ] && [ "$r" = "rc=1" ]'
 
-# Skill selection (0.20.0): the default is all three skills; a comma list picks any of them; a name
+# Skill selection (0.20.0): the default is both skills; a comma list picks any of them; a name
 # given twice or an unknown name is refused before anything is written.
-r=$(ins --target "$W/sel-all" --yes); check "default installs all three skills" eval '[ $r = 0 ] && [ -f "$W/sel-all/pr-reviewer/SKILL.md" ] && [ -f "$W/sel-all/pr-fixer/SKILL.md" ] && [ -f "$W/sel-all/pr-merge-fixer/SKILL.md" ]'
-r=$(ins --target "$W/sel-list" --skill pr-reviewer,pr-merge-fixer --yes); check "comma list installs exactly the named skills" eval '[ $r = 0 ] && [ -f "$W/sel-list/pr-merge-fixer/SKILL.md" ] && [ ! -e "$W/sel-list/pr-fixer" ]'
-r=$(ins --target "$W/sel-both" --skill both --yes); check "both keeps the 0.19 pair, without the merge fixer" eval '[ $r = 0 ] && [ -f "$W/sel-both/pr-fixer/SKILL.md" ] && [ ! -e "$W/sel-both/pr-merge-fixer" ]'
+r=$(ins --target "$W/sel-all" --yes); check "default installs both skills and no retired folder" eval '[ $r = 0 ] && [ -f "$W/sel-all/pr-reviewer/SKILL.md" ] && [ -f "$W/sel-all/pr-fixer/SKILL.md" ] && [ ! -e "$W/sel-all/pr-merge-fixer" ]'
+r=$(ins --target "$W/sel-list" --skill pr-reviewer,pr-merge-fixer --yes); check "the retired name installs pr-fixer and creates no folder of its own" eval '[ $r = 0 ] && [ -f "$W/sel-list/pr-fixer/SKILL.md" ] && [ ! -e "$W/sel-list/pr-merge-fixer" ]'
+# An existing pr-merge-fixer folder becomes a stub that carries the release version, for the 0.30.0 update.sh.
+mkdir -p "$W/sel-old/pr-merge-fixer/scripts" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-old/pr-merge-fixer/SKILL.md" && : >"$W/sel-old/pr-merge-fixer/scripts/push-guard.sh"
+r=$(ins --target "$W/sel-old" --skill pr-reviewer,pr-fixer,pr-merge-fixer --yes); check "an old install gets the retired stub with the new version" eval '[ $r = 0 ] && grep -q "^description: Retired" "$W/sel-old/pr-merge-fixer/SKILL.md" && [ ! -e "$W/sel-old/pr-merge-fixer/scripts/push-guard.sh" ] && [ "$("$W/sel-old/pr-merge-fixer/scripts/check-version.sh" --installed)" = "$(cat "$ROOT/VERSION")" ]'
 r=$(ins --target "$W/sel-bad" --skill pr-reviewer,nope); check "unknown name in the list -> refused, nothing written" eval '[ $r = 1 ] && grep -q "got .nope." "$W/out" && [ ! -e "$W/sel-bad" ]'
 r=$(ins --target "$W/sel-dup" --skill pr-fixer,pr-fixer); check "a name given twice -> refused, nothing written" eval '[ $r = 1 ] && grep -q "twice" "$W/out" && [ ! -e "$W/sel-dup" ]'
 

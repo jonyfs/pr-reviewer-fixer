@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.30.0"
+  version: "0.31.0"
 ---
 
 # PR Reviewer
@@ -33,8 +33,7 @@ author reviewing themselves.
 - Also works on a local branch diff, the working tree, or a pasted diff; state which checks are
   unavailable for that target ([references/targets-and-context.md](references/targets-and-context.md)).
 
-**Not for**: resolving comments or findings (`pr-fixer`); resolving merge conflicts
-(`pr-merge-fixer`); merging, or opening a pull request.
+**Not for**: resolving comments, findings or merge conflicts (`pr-fixer`); merging, or opening a pull request.
 
 ## Posture
 
@@ -252,7 +251,7 @@ block keep their exact form. In this order (layout, template and rules:
    not applicable;
 8. the Mermaid pass history from pass 2 on, and a **Summary:** line that names the one thing to fix
    first;
-9. the fenced machine-readable `findings` block, last, for `pr-fixer` and `pr-merge-fixer`.
+9. the fenced machine-readable `findings` block, last, for `pr-fixer`.
 
 Nothing is wrapped in `<detail[s]>`, and no comment carries an emoji with a variation selector or an
 emoji shortcode: the scanner flags the first as hidden text, and `tests/run-all.sh` refuses a variation

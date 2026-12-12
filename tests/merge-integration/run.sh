@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The deterministic part of the merge fixer's path (plan item 10), end to end in a scratch repository: the base and the
+# The deterministic part of the conflict path (plan item 10), end to end in a scratch repository: the base and the
 # branch change the same line, the merge stops on a conflict, a commit of the unresolved merge is refused by preflight,
 # the resolved merge is accepted. No network, no GitHub, no model.
 set -u

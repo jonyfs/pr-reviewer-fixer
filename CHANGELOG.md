@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.31.0
+
+- **`pr-merge-fixer` is retired; `pr-fixer` resolves merge conflicts.** The fixer checks for conflicts at the
+  start of a run and again after its corrections, merges the base into the head (never a rebase), resolves per
+  file at a tier per unit, or escalates. The playbook is in `pr-fixer/references/conflicts.md` and
+  `conflict-orchestration.md`. The review loop dispatches the fixer in conflict-only mode; `conflict owed to
+  pr-merge-fixer` is gone. The merge closure marker `pr-merge-fixer-closure` is unchanged, so old comments are
+  still read; the banner says `Written by pr-fixer`.
+- **Upgrading.** `install.sh` accepts the name `pr-merge-fixer`, so `update.sh` from 0.30.0 and older keeps
+  working: an existing folder becomes a stub that points to `pr-fixer`, and you can delete it. A fresh install
+  creates none. An install that held only `pr-reviewer` and `pr-merge-fixer` gets `pr-fixer` added.
+  `--skill both` is now the same as `all`. A loop that dispatches `pr-merge-fixer` by name must
+  dispatch `pr-fixer` (a breaking change, hence the minor bump below 1.0.0).
+
 ## 0.30.0
 
 - **`context-check.py`** (slice 2 of the remote-review context design): a remote review's report is held to the pack
