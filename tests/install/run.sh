@@ -340,6 +340,12 @@ check "same_or_inside on a relative path -> returns false at once" eval '[ $rc =
 # given twice or an unknown name is refused before anything is written.
 r=$(ins --target "$W/sel-all" --yes); check "default installs both skills and no retired folder" eval '[ $r = 0 ] && [ -f "$W/sel-all/pr-reviewer/SKILL.md" ] && [ -f "$W/sel-all/pr-fixer/SKILL.md" ] && [ ! -e "$W/sel-all/pr-merge-fixer" ]'
 r=$(ins --target "$W/sel-list" --skill pr-reviewer,pr-merge-fixer --yes); check "the retired name installs pr-fixer and creates no folder of its own" eval '[ $r = 0 ] && [ -f "$W/sel-list/pr-fixer/SKILL.md" ] && [ ! -e "$W/sel-list/pr-merge-fixer" ]'
+r=$(ins --target "$W/sel-added" --skill pr-reviewer,pr-merge-fixer); check "the dry run says the retired name adds pr-fixer, a skill that writes" eval '[ $r = 0 ] && grep -q "adds pr-fixer.*edits code and pushes" "$W/out"'
+r=$(ins --target "$W/sel-added" --skill pr-fixer,pr-merge-fixer); check "a run that already names pr-fixer says nothing about adding it" eval '[ $r = 0 ] && ! grep -q "adds pr-fixer" "$W/out"'
+mkdir -p "$W/sel-has" && cp -R "$SRC/pr-reviewer" "$SRC/pr-fixer" "$W/sel-has/"
+r=$(ins --target "$W/sel-has" --skill pr-merge-fixer); check "no 'adds pr-fixer' line when pr-fixer is already installed (PR 166 W3)" eval '[ $r = 0 ] && ! grep -q "adds pr-fixer" "$W/out"'
+mkdir -p "$W/sel-up/pr-merge-fixer" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-up/pr-merge-fixer/SKILL.md"
+r=$(ins --target "$W/sel-up"); check "the default --skill says it adds pr-fixer to a pr-merge-fixer install (PR 166 W4)" eval '[ $r = 0 ] && grep -q "adds pr-fixer.*edits code and pushes" "$W/out"'
 # An existing pr-merge-fixer folder becomes a stub that carries the release version, for the 0.30.0 update.sh.
 mkdir -p "$W/sel-old/pr-merge-fixer/scripts" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-old/pr-merge-fixer/SKILL.md" && : >"$W/sel-old/pr-merge-fixer/scripts/push-guard.sh"
 r=$(ins --target "$W/sel-old" --skill pr-reviewer,pr-fixer,pr-merge-fixer --yes); check "an old install gets the retired stub with the new version" eval '[ $r = 0 ] && grep -q "^description: Retired" "$W/sel-old/pr-merge-fixer/SKILL.md" && [ ! -e "$W/sel-old/pr-merge-fixer/scripts/push-guard.sh" ] && [ "$("$W/sel-old/pr-merge-fixer/scripts/check-version.sh" --installed)" = "$(cat "$ROOT/VERSION")" ]'

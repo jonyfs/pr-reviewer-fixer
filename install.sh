@@ -334,7 +334,12 @@ for s in "${SKILLS[@]}"; do
   case "$s" in pr-merge-fixer) named=1; continue ;; pr-fixer) fixer=1 ;; esac
   kept+=("$s")
 done
-if [ "$named" = 1 ] && [ "$fixer" = 0 ]; then kept+=(pr-fixer); fixer=1; fi
+added=0
+if [ "$named" = 1 ] && [ "$fixer" = 0 ]; then kept+=(pr-fixer); fixer=1 added=1; fi
+# The notice follows what the folder holds: only an install that gains pr-fixer, by the retired name or over
+# its folder, hears it.
+[ -e "$DEST_P/pr-merge-fixer" ] && [ "$fixer" = 1 ] && added=1
+[ ! -e "$DEST_P/pr-fixer" ] || added=0
 SKILLS=("${kept[@]}")
 if [ "$fixer" = 1 ] && { [ -e "$DEST_P/pr-merge-fixer" ] || [ -L "$DEST_P/pr-merge-fixer" ]; }; then
   v="$(bash "$SRC_P/pr-fixer/scripts/check-version.sh" --installed 2>/dev/null)"
@@ -389,6 +394,7 @@ for s in "${SKILLS[@]}"; do
 done
 
 echo "install: skills  ${SKILLS[*]}"
+[ "$added" = 0 ] || echo "install: adds pr-fixer, which edits code and pushes, in place of the retired pr-merge-fixer"
 echo "install: from    $SOURCE"
 echo "install: to      $DEST_ROOT"
 [ "$DEST_P" = "$DEST_ROOT" ] || echo "install: which is $DEST_P"

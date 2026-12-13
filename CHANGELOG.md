@@ -4,6 +4,14 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.31.1
+
+- **Upgrade and conflict-only fixes** (follow-ups to 0.31.0). `install.sh` says when an upgrade adds
+  `pr-fixer`, which edits code and pushes, in place of the retired `pr-merge-fixer`. A conflict-only run stops
+  on `review:needs-human`, reading the labels before `fix` withdraws it; the review loop then
+  asks the budget question instead of dispatching a merge. A conflict already escalated in a run
+  is not classified again by its final recheck.
+
 ## 0.31.0
 
 - **`pr-merge-fixer` is retired; `pr-fixer` resolves merge conflicts.** The fixer checks for conflicts at the

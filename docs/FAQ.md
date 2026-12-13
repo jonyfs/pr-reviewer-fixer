@@ -56,6 +56,8 @@ no automatic fixes.
 Since 0.31.0 `pr-fixer` resolves conflicts itself: at the start of a run and again after its
 corrections. When you update an install that had `pr-merge-fixer`, its folder is replaced by a small
 stub that points to `pr-fixer`. You can delete that folder.
+If you had `pr-merge-fixer` without `pr-fixer`, the update adds `pr-fixer`, which also edits code and
+pushes for review findings and failing checks, not only conflicts; the installer says so before it writes.
 
 ### Does it work on GitLab or Bitbucket?
 

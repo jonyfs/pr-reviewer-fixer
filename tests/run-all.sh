@@ -794,6 +794,20 @@ if printf %s "$fix_row" | grep -qE 'on `DIRTY` or `CONFLICTING` go to step 0 ins
 else
   echo "== the loop's fix row mishandles a conflict or a missing pr-fixer"; fail=1
 fi
+# PR 165 N17, N18, N19 and PR 166 W1, W2, W5, W6: wording guards.
+for check in \
+  ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and do not go to step 0; stop|the fix row stops while the halt stands (PR 166 W6)" \
+  ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and go to step 1|the loop does not dispatch a merge on a halted pull request (PR 166 W5)" \
+  ".agents/skills/pr-fixer/SKILL.md|unless the run is halted: see step 1|the conflict section reads the halt before fix (PR 166 W1)" \
+  ".agents/skills/pr-fixer/SKILL.md|no request in the session lifts it for a conflict-only run|a conflict-only run never lifts the halt (PR 166 W2)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|no request in the session lifts it for a conflict-only run|the playbook never lifts the halt (PR 166 W2)" \
+  ".agents/skills/pr-fixer/SKILL.md|A conflict-only run still stops on \`review:needs-human\`|a conflict-only run honors the halt (PR 165 N18)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|read the labels **before** \`fix\`|the playbook reads the halt before fix withdraws it (PR 165 N18)" \
+  ".agents/skills/pr-fixer/SKILL.md|A conflict this run already escalated is not classified again|the recheck leaves an escalated conflict alone (PR 165 N17)" \
+  "docs/REFERENCE.md|and the current skill layout are in|the reference note names no stale skill count (PR 165 N19)"; do
+  rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
+  grep -qF "$phrase" "$ROOT/$rel" && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
+done
 # A conflict merged inside a fix cycle gets the commit-message scan too, and an escalation there stops the loop.
 if printf %s "$fix_row" | grep -qF -- '--commits origin/<base> <head sha>' \
    && printf %s "$fix_row" | grep -qF 'do not go to step 2' \

@@ -11,7 +11,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.31.0"
+  version: "0.31.1"
 ---
 
 # PR Fixer
@@ -123,7 +123,10 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 ## Workflow
 
 1. **Wait for closure.** A conflict-only run skips this step: it may run before any review, and goes
-   from step 2 to "Conflicts with the base". Read the marker at the head (`scripts/review-cycle.sh status`). While
+   from step 2 to "Conflicts with the base". A conflict-only run still stops on `review:needs-human`:
+   read `gh pr view <pr> --json labels` before `fix`, which withdraws that label. When the label is there,
+   or the read fails, stop before `fix` and tell the person; no request in the session lifts it for a conflict-only run (the person answers `continue N` to the review
+   loop, or pushes a resolution). Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`
@@ -236,7 +239,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    too) counts as a cycle.
 9. **Check for conflicts again.** After the last push, also when the run pushed nothing, read
    `mergeable` and `mergeStateStatus` (on `UNKNOWN`, wait and read again). On a conflict, run
-   "Conflicts with the base". The base may move again: after two merges in one run, stop and tell the
+   "Conflicts with the base". A conflict this run already escalated is not classified again, resolved or
+   pushed: report the pending decision instead. The base may move again: after two merges in one run, stop and tell the
    person.
 10. **Report.** The closure comment plus PR state (conflicts included) and the single next action, in
     the session.
@@ -259,7 +263,8 @@ flowchart TD
     I -->|pass| K[Commit, push-guard, push, stale, merge closure]
 ```
 
-1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge, on a reviewed or unreviewed
+1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge, unless the run is halted: see step 1
+   of the workflow (a conflict-only run reads the labels first and stops on `review:needs-human`). On a reviewed or unreviewed
    pull request (already done when step 2 of the workflow ran). After a `stale`, run it again.
 2. **Merge** `origin/<base>` into the head and list the conflicted files. More than
    `max_conflict_files` (15) escalates the whole pull request.
@@ -290,6 +295,7 @@ flowchart TD
 - [ ] Cycle budget respected: no cycle started past the allowed budget or `max_review_cycles_hard`;
       on a spent budget, no cycle started: `budget` said `ask` and the loop agent owns the question
 - [ ] No start while a halt is the newest extension marker
+- [ ] Conflict-only run: labels read before `fix`, and stopped on `review:needs-human`
 - [ ] Conflicts checked at the start and again after the last push; a merge has one closure comment with
       a class, a tier and evidence per file, or the escalation names the decision
 - [ ] No rebase, no whole-merge `-X ours` or `-X theirs`
