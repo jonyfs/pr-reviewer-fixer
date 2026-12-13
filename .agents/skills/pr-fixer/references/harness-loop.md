@@ -195,7 +195,9 @@ outside the pull request; the person says yes to it knowingly or does not.
 ## The loop
 
 0. **Conflicts first.** Before a review is owed, read both fields with
-   `gh pr view <pr> --json mergeable,mergeStateStatus`. `mergeable` is `CONFLICTING` on a conflict and
+   `gh pr view <pr> --json mergeable,mergeStateStatus`. First read `gh pr view <pr> --json labels`: on
+   `review:needs-human`, do not dispatch and go to step 1, so that step 5 asks the budget question; after
+   `continue N` the label is gone and the `fix` row comes back here. `mergeable` is `CONFLICTING` on a conflict and
    `mergeStateStatus` is `DIRTY`; either one means a conflict. When either is `UNKNOWN`, wait a few
    seconds and read again, since GitHub computes it after a push. When one of them says a conflict,
    scan what the fixer reads for intent (the PR title, body and comments, and the

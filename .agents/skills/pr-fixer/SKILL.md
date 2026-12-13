@@ -125,7 +125,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 1. **Wait for closure.** A conflict-only run skips this step: it may run before any review, and goes
    from step 2 to "Conflicts with the base". A conflict-only run still stops on `review:needs-human`:
    read `gh pr view <pr> --json labels` before `fix`, which withdraws that label. When the label is there,
-   or the read fails, stop before `fix` and tell the person; no request in the session lifts it for a conflict-only run. Read the marker at the head (`scripts/review-cycle.sh status`). While
+   or the read fails, stop before `fix` and tell the person; no request in the session lifts it for a conflict-only run (the person answers `continue N` to the review
+   loop, or pushes a resolution). Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`

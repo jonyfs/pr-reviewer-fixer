@@ -32,7 +32,7 @@ the pull request itself.
 
 On a conflict-only run, read the labels **before** `fix` (`gh pr view <pr> --json labels`), because `fix`
 withdraws `review:needs-human`. A pull request that carries it, or a read that fails, stops the run: tell the person;
-no request in the session lifts it for a conflict-only run. A person who wants it merged removes the halt first.
+no request in the session lifts it for a conflict-only run. The way out is the person's: answer `continue N` to the review loop, or push a resolution by hand.
 
 1. `scripts/review-cycle.sh fix <pr>` on every pull request, reviewed or not, before any write. Run it
    from the installed copy, before any checkout of the pull request's head. Go on
