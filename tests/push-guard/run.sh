@@ -15,7 +15,10 @@ PASS=0; FAIL=0; ROWS=()
 # replays the whole script, so the scratch repository is the same in all of them: the guard only reads it. In a part
 # the shard does not own, $PG is a script that does nothing and row() records nothing. A `part` line starts a part,
 # and everything a row needs from a guard run must be in the same part as that run.
-SHARD="${SHARD:-1/1}"; SHARD_I="${SHARD%/*}"; SHARD_N="${SHARD#*/}"; SHARD_I="${SHARD_I:-1}"; SHARD_N="${SHARD_N:-1}"
+SHARD="${SHARD:-1/1}"
+[[ $SHARD =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
+  || { echo "SHARD must be i/n with 1 <= i <= n, got '$SHARD'" >&2; exit 2; }
+SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"; SHARD_I="${SHARD_I:-1}"; SHARD_N="${SHARD_N:-1}"
 PART=0; REAL_PG="$PG"; printf '#!/bin/sh\nexit 0\n' >"$W/noop.sh"; chmod +x "$W/noop.sh"
 part() { if [ $((PART % SHARD_N)) = $((SHARD_I - 1)) ]; then ON=1; PG="$REAL_PG"; else ON=0; PG="$W/noop.sh"; fi; PART=$((PART+1)); }
 part
@@ -866,4 +869,6 @@ done
 
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
+# A shard past the last part runs nothing: that is a failure, not a pass.
+[ $((PASS + FAIL)) -gt 0 ] || { echo "FAIL | no row ran (SHARD=$SHARD)"; exit 1; }
 [ "$FAIL" = 0 ]

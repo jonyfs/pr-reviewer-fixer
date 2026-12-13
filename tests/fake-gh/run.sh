@@ -28,7 +28,10 @@ PASS=0; FAIL=0; ROWS=()
 # line stands before a `reset`, which rebuilds the fake gh state, so a part needs nothing an earlier one did. In
 # a part the shard does not own, review-cycle.sh and the gate are a script that does nothing and row() records
 # nothing.
-SHARD="${SHARD:-1/1}"; SHARD_I="${SHARD%/*}"; SHARD_N="${SHARD#*/}"
+SHARD="${SHARD:-1/1}"
+[[ $SHARD =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
+  || { echo "SHARD must be i/n with 1 <= i <= n, got '$SHARD'" >&2; exit 2; }
+SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"
 PART=0; REAL_RC="$RC"; REAL_GATE="$GATE"; REAL_RCABS="$RCABS"; printf '#!/bin/sh\nexit 0\n' >"$W/noop.sh"; chmod +x "$W/noop.sh"
 part() {
   if [ $((PART % SHARD_N)) = $((SHARD_I - 1)) ]; then ON=1; RC="$REAL_RC"; GATE="$REAL_GATE"; RCABS="$REAL_RCABS"
@@ -1736,4 +1739,6 @@ check "watch: it writes nothing (no edit, comment or merge call)" eval '[ "$befo
 
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
+# A shard past the last part runs nothing: that is a failure, not a pass.
+[ $((PASS + FAIL)) -gt 0 ] || { echo "FAIL | no row ran (SHARD=$SHARD)"; exit 1; }
 [ "$FAIL" = 0 ]

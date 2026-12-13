@@ -29,6 +29,14 @@ printf '#!/usr/bin/env bash\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n
 only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }
+# PR 167 W1: a shard value that would run no row is refused, never a pass with nothing run. The exit status is 2.
+for bad in 5/4 0/3 -1/3 /3 1/ 2 abc 1/0 2/3/x; do
+  for t in push-guard fake-gh; do
+    SHARD="$bad" TEST_TAG="${TEST_TAG:-main}-badshard" bash "$ROOT/tests/$t/run.sh" >"$X/out" 2>&1; r=$?
+    check "$t: SHARD='$bad' -> exit 2, SHARD named" eval '[ $r = 2 ] && grep -q "SHARD must be i/n" "$X/out"'
+  done
+done
+
 only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
   eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== push-guard.sh [1-4]/4 .*[0-9]s)$" "$X/out")" = 4 ] && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 4 ]'
