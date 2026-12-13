@@ -195,17 +195,19 @@ start() {
   # refusal above cannot make the run call itself without end (PR 60 pass 3, W3).
   if [ -n "${RUN_ALL_NESTED:-}" ]; then echo "run-all: a nested run starts no suite" >&2; exit 3; fi
   names+=("$n"); ( t0=$(date +%s); "$@" >"$OUT/${#names[@]}.log" 2>&1; echo $? >"$OUT/${#names[@]}.rc"; echo $(( $(date +%s) - t0 )) >"$OUT/${#names[@]}.secs" ) & pids+=($!); }
+# sharded N NAME TAG CMD... starts CMD as N suites "NAME i/N", each with SHARD=i/N and its own TEST_TAG. N is written
+# once, so the shards started and the shards each one counts on cannot disagree and leave rows unrun.
+sharded() {
+  local n="$1" name="$2" tag="$3" i; shift 3
+  for ((i = 1; i <= n; i++)); do start "$name $i/$n" env SHARD="$i/$n" TEST_TAG="$tag$i" "$@"; done
+}
 run_t0=$(date +%s)
 # The shared scripts run once, from the reviewer's copy: the cmp checks below fail when the fixer's
 # copy differs by one byte, so a second run of the same bytes adds time and no coverage.
-for i in 1 2 3; do
-  start "review-cycle.sh and gate $i/3"          env SHARD=$i/3 TEST_TAG="${P}rev$i" bash "$HERE/fake-gh/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
-done
+sharded 3 "review-cycle.sh and gate"             "${P}rev" bash "$HERE/fake-gh/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "triage-pr.sh"                             env TEST_TAG="${P}run" bash "$HERE/fake-gh/triage/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 # The longest suite, so it runs in parts side by side; every part name holds "push-guard", which --only matches.
-for i in 1 2 3 4; do
-  start "push-guard.sh $i/4"                     env SHARD=$i/4 TEST_TAG="${P}run$i" bash "$HERE/push-guard/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
-done
+sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guard/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "fetch-feedback.py"                        env TEST_TAG="${P}run" python3 "$HERE/feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "behaviour-diff.sh"                        env TEST_TAG="${P}run" bash "$HERE/behaviour-diff/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
