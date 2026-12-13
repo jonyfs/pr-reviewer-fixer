@@ -31,7 +31,7 @@ only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "
 has() { grep -qE -- "$1" "$X/out"; }
 only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
-  eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 1 ]'
+  eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== push-guard.sh [1-4]/4 .*[0-9]s)$" "$X/out")" = 4 ] && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 4 ]'
 check "--only push-guard still runs the shared-script cmp checks (PR 87 N3)" \
   eval 'has "^== [0-9]+ shared scripts checked$" && has "^== references/pr-protocol.md identical$"'
 check "--only push-guard still runs the model-key scan (PR 87 N3)" has "^== no model action or provider key in [0-9]+ files"

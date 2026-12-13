@@ -24,7 +24,18 @@ B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 C=cccccccccccccccccccccccccccccccccccccccc
 D=dddddddddddddddddddddddddddddddddddddddd
 PASS=0; FAIL=0; ROWS=()
-row() { if [ "$2" = ok ]; then PASS=$((PASS+1)); ROWS+=("PASS | $1"); else FAIL=$((FAIL+1)); ROWS+=("FAIL | $1 ($3)"); fi; }
+# SHARD=i/n runs one of n parts of the rows (run-all.sh runs them side by side); unset runs every row. A `part`
+# line stands before a `reset`, which rebuilds the fake gh state, so a part needs nothing an earlier one did. In
+# a part the shard does not own, review-cycle.sh and the gate are a script that does nothing and row() records
+# nothing.
+SHARD="${SHARD:-1/1}"; SHARD_I="${SHARD%/*}"; SHARD_N="${SHARD#*/}"
+PART=0; REAL_RC="$RC"; REAL_GATE="$GATE"; REAL_RCABS="$RCABS"; printf '#!/bin/sh\nexit 0\n' >"$W/noop.sh"; chmod +x "$W/noop.sh"
+part() {
+  if [ $((PART % SHARD_N)) = $((SHARD_I - 1)) ]; then ON=1; RC="$REAL_RC"; GATE="$REAL_GATE"; RCABS="$REAL_RCABS"
+  else ON=0; RC="$W/noop.sh"; GATE="$W/noop.sh"; RCABS="$W/noop.sh"; fi
+  PART=$((PART+1)); }
+part
+row() { [ "$ON" = 1 ] || return 0; if [ "$2" = ok ]; then PASS=$((PASS+1)); ROWS+=("PASS | $1"); else FAIL=$((FAIL+1)); ROWS+=("FAIL | $1 ($3)"); fi; }
 check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name" bad "assert failed"; fi; }
 reset() { rm -rf "$FAKE_DIR"; mkdir -p "$FAKE_DIR"; : >"$FAKE_DIR/calls.log"; printf '%s' "$1" >"$FAKE_DIR/pr.json"; }
 # The helpers a check calls many times use jq: a python3 start costs several times more, and a
@@ -45,6 +56,7 @@ mc() { # login body
   python3 -I -c 'import json,sys;print(json.dumps({"body":sys.argv[2],"author":{"login":sys.argv[1]}}))' "$1" "$2"; }
 
 # ---- the cycle ------------------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[{"name":"review:pending"}]' '[]' OPEN)"
 "$RC" start 7 >/dev/null 2>&1; r=$?
 check "start -> review:running added, pending removed" eval '[ $r = 0 ] && has review:running && hasnt review:pending'
@@ -79,6 +91,7 @@ check "publish PASSED pass=2 -> review:passed" eval '[ $r = 0 ] && has review:pa
 check "status after PASSED pass=2 -> 0" eq "$r" 0
 
 # ---- size guard ---------------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[{"name":"review:running"}]' '[]' OPEN)"
 BIG="$W/big.md"; { printf '## findings\n'; head -c 60100 /dev/zero | tr '\0' 'x'; } >"$BIG"
 "$RC" publish 7 --report "$BIG" --verdict PASSED --pass 1 --sha $A --critical 0 --warning 0 --note 0 >"$W/out" 2>&1; r=$?
@@ -88,6 +101,7 @@ SMALL="$W/small.md"; { printf '## findings\n'; head -c 59000 /dev/zero | tr '\0'
 check "report of 59000 bytes -> published" eval '[ $r = 0 ] && [ $(ncomments) = 1 ] && has review:passed'
 
 # ---- missing-label hint -------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[{"name":"review:pending"}]' '[]' OPEN)"; echo "review:pending" >"$FAKE_DIR/known-labels"
 "$RC" start 7 >"$W/out" 2>&1; r=$?
 check "start with missing label -> dies with ensure-labels hint" eval '[ $r = 1 ] && grep -q "labels may be missing: run review-cycle.sh ensure-labels" "$W/out"'
@@ -99,14 +113,17 @@ check "publish with missing label -> comment posted first, then hint" eval '[ $r
 
 # ---- marker fields model and tier, local audit copy, export-audit ------------------------------
 MP="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=1 note=0 model=claude-opus-5-5 tier=deep -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 check "marker with model and tier is read by status and the gate (0, 0)" eval '[ $r0 = 0 ] && [ $g0 = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0 --model claude-opus-5-5 --tier deep)
 check "publish --model --tier writes both into the marker" eval '[ $r = 0 ] && python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))[\"comments\"][-1][\"body\"])" "$FAKE_DIR/pr.json" | head -1 | grep -q "note=0 model=claude-opus-5-5 tier=deep -->"'
 check "publish appends one audit line with model, tier and counts" eval '[ $(wc -l <"$XDG_STATE_HOME/pr-reviewer-fixer/audit.jsonl") -ge 1 ] && tail -1 "$XDG_STATE_HOME/pr-reviewer-fixer/audit.jsonl" | python3 -I -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d[\"model\"]==\"claude-opus-5-5\" and d[\"tier\"]==\"deep\" and d[\"critical\"]==0 and d[\"pr\"]==7 else 1)"'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0 --model claude-opus-5-5)
 check "publish --model without --tier -> refused, nothing posted" eval '[ $r != 0 ] && [ $(ncomments) = 0 ]'
@@ -114,6 +131,7 @@ r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0 --m
 check "publish with a model id containing a space -> refused" eval '[ $r != 0 ] && [ $(ncomments) = 0 ]'
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0 --model m --tier turbo)
 check "publish with an unknown tier -> refused" eval '[ $r != 0 ] && [ $(ncomments) = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"
 XDG_STATE_HOME=/dev/null/nope r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "unwritable audit copy -> warning, publish still succeeds" eval '[ $r = 0 ] && has review:passed && grep -q "local audit copy could not be written" "$W/out"'
@@ -128,20 +146,25 @@ p["apiEvents"] = json.loads(sys.argv[1])
 json.dump(p, open(__import__("os").environ["FAKE_DIR"] + "/pr.json", "w"))
 PY
 }
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 o="$("$RC" export-audit 7 --out "$EXPORT" 2>"$W/err")"; r=$?
 check "export-audit writes <pr>-<pass>.json with sha, counts, model, tier, publisher and label events" eval '[ $r = 0 ] && [ "$o" = "$EXPORT/7-2.json" ] && python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if d[\"head\"]==sys.argv[2] and d[\"model\"]==\"claude-opus-5-5\" and d[\"tier\"]==\"deep\" and d[\"warning\"]==1 and d[\"publisher\"]==\"github-actions\" and d[\"label_events\"][0][\"label\"]==\"review:passed\" and d[\"model_and_tier_self_attested\"] is True else 1)" "$o" "$D"'
 STALE="$(mc github-actions "<!-- adversarial-review: sha=$B verdict=PASSED pass=2 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$STALE]" OPEN)"; withevents
 rm -rf "$EXPORT"; "$RC" export-audit 7 --out "$EXPORT" >/dev/null 2>"$W/err"; r=$?
 check "export-audit refuses when the head moved after the last trusted marker" eval '[ $r != 0 ] && grep -q "head moved" "$W/err" && [ ! -e "$EXPORT/7-2.json" ]'
 MALLORY="$(mc mallory "<!-- adversarial-review: sha=$D verdict=PASSED pass=3 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP,$MALLORY]" OPEN)"; withevents
 rm -rf "$EXPORT"; o="$("$RC" export-audit 7 --out "$EXPORT" 2>/dev/null)"; r=$?
 check "export-audit: mixed trusted and untrusted markers -> exports the trusted one, lists the other under ignored" eval '[ $r = 0 ] && python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if d[\"pass\"]==2 and len(d[\"ignored\"])==1 and d[\"ignored\"][0][\"author\"]==\"mallory\" else 1)" "$o"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents; echo IC_0 >"$FAKE_DIR/edited-ids"
 rm -rf "$EXPORT"; "$RC" export-audit 7 --out "$EXPORT" >/dev/null 2>"$W/err"; r=$?
 check "export-audit: the only marker was edited -> refused, nothing written" eval '[ $r != 0 ] && grep -q "no trusted marker" "$W/err"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 rm -rf "$EXPORT"; env -u REVIEW_MARKER_AUTHORS "$RC" export-audit 7 --out "$EXPORT" >/dev/null 2>"$W/err"; r1=$?
 REVIEW_MARKER_AUTHORS="," "$RC" export-audit 7 --out "$EXPORT" >/dev/null 2>&1; r2=$?
@@ -152,10 +175,12 @@ check "export-audit refuses when the timeline cannot be read" eval '[ $r != 0 ] 
 
 # ---- review of PR #3: pagination, edited BLOCKED history, unknown origin -------------------------
 EVENTS='[{"event":"labeled","label":{"name":"review:blocked"},"actor":{"login":"jony"},"created_at":"2026-10-15T00:00:00Z"},{"event":"labeled","label":{"name":"review:passed"},"actor":{"login":"jony"},"created_at":"2026-10-15T01:00:00Z"}]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents; touch "$FAKE_DIR/events-split"
 rm -rf "$EXPORT"; o="$("$RC" export-audit 7 --out "$EXPORT" 2>/dev/null)"; r=$?
 check "export-audit reads a timeline split across several pages (concatenated arrays)" eval '[ $r = 0 ] && python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if len(d[\"label_events\"])==2 else 1)" "$o"'
 # S9: export-audit never writes through a symlink, at the temporary name, the record or the directory.
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 rm -rf "$EXPORT"; mkdir -p "$EXPORT"; printf 'victim\n' >"$W/victim.txt"; ln -s "$W/victim.txt" "$EXPORT/7-2.json.tmp"
 o="$("$RC" export-audit 7 --out "$EXPORT" 2>/dev/null)"; r=$?
@@ -176,6 +201,7 @@ rm -f "$EXPORT"
 # N3 of #26: the whole --out path is resolved, symbolic links followed, and must stay inside the
 # repository top level. The last-component check above misses a link earlier in the path.
 OUTSIDE="$(mktemp -d)"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 rm -rf "$W/link"; ln -s "$OUTSIDE" "$W/link"
 "$RC" export-audit 7 --out "$W/link/" >/dev/null 2>"$W/err"; r=$?
@@ -202,6 +228,7 @@ check "export-audit into a real directory inside the repository still writes the
   eval '[ $r = 0 ] && [ "$o" = "$EXPORT/7-2.json" ] && [ -f "$EXPORT/7-2.json" ]'
 rm -rf "$OUTSIDE" "$W/link" "$W/docslink" "$EXPORT"
 # R6: a pull request whose JSON is larger than one environment string may be (1.5 MB here) still exports.
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 python3 -I - <<'PY'
 import json, os
@@ -212,12 +239,14 @@ rm -rf "$EXPORT"; o="$("$RC" export-audit 7 --out "$EXPORT" 2>"$W/err")"; r=$?
 check "export-audit: a 1.5 MB pull request JSON is exported, not refused with argument list too long (R6)" \
   eval '[ $r = 0 ] && [ "$o" = "$EXPORT/7-2.json" ] && ! grep -qi "argument list too long" "$W/err"'
 BLK1="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' "[$BLK1]" OPEN)"
 r1=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 reset "$(mk 7 $D '[{"name":"review:running"}]' "[$BLK1]" OPEN)"; echo IC_0 >"$FAKE_DIR/edited-ids"
 r2=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "an edited BLOCKED marker still counts as BLOCKED history: PASSED pass 1 refused either way" eval '[ $r1 != 0 ] && [ $r2 != 0 ]'
 # W1 of #23: the edited pass-1 marker is not a verdict, but its pass still counts, so pass 1 is spent.
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' "[$BLK1]" OPEN)"; echo IC_0 >"$FAKE_DIR/edited-ids"
 r=$(pub --verdict BLOCKED --pass 1 --sha $D --critical 1 --warning 0 --note 0)
 check "an edited pass-1 marker still spends pass 1: BLOCKED --pass 1 refused, the next pass is 2" eval '[ $r = 1 ] && grep -q "the next pass on #7 is 2" "$W/out" && [ $(ncomments) = 1 ]'
@@ -225,6 +254,7 @@ check "an edited pass-1 marker still spends pass 1: BLOCKED --pass 1 refused, th
 # since that edit could have turned a BLOCKED into a PASSED. The same marker edited by its author does not.
 PS1="$(mc github-actions "<!-- adversarial-review: sha=$B verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
 PH1="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$PS1,$PH1]" OPEN)"; echo IC_0 >"$FAKE_DIR/edited-ids"
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 echo "IC_0 mallory" >"$FAKE_DIR/edited-by"
@@ -233,6 +263,7 @@ check "gate: an older PASSED edited by its author passes; edited by another logi
 # 0.18.0 (N5 of #38): the last editor comes from the edit history, not from `editor`, which the fake
 # sets to the FIRST editor here. A foreign edit after the author's own one is caught; the author's
 # edit after a foreign one clears it.
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$PS1,$PH1]" OPEN)"; echo "IC_0 github-actions,mallory" >"$FAKE_DIR/edit-history"
 python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
 python3 -I "$SRC/pr-json.py" 7 >"$W/pjh" 2>/dev/null
@@ -252,12 +283,14 @@ check "gate: a history missing its newest revision -> the editor is unknown, BLO
 rm -f "$FAKE_DIR/edit-history" "$FAKE_DIR/edit-history-lost-newest"
 # W1 of #25: the same, with the edit breaking the marker shape. It is still BLOCKED history.
 PS1X="$(mc github-actions "<!-- adversarial_review: sha=$B verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$PS1X,$PH1]" OPEN)"; echo IC_0 >"$FAKE_DIR/edited-ids"
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 echo "IC_0 mallory" >"$FAKE_DIR/edited-by"
 python3 -I "$GATE" 7 >"$W/gout" 2>&1; g1=$?
 check "gate: a marker broken by its author's edit passes; broken by another login it is BLOCKED history" eval '[ $g0 = 0 ] && [ $g1 != 0 ]'
 # N5 of #25: a trusted comment deleted by another login counts as BLOCKED history in the gate too.
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$PH1]" OPEN)"
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 echo "github-actions github-actions" >"$FAKE_DIR/deleted-events"; python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -280,6 +313,7 @@ touch "$FAKE_DIR/graphql-deleted-fail"; python3 -I "$SRC/pr-json.py" 7 >"$W/pj" 
 touch "$FAKE_DIR/graphql-deleted-badshape"; python3 -I "$SRC/pr-json.py" 7 >"$W/pj2" 2>/dev/null; j2=$?; rm -f "$FAKE_DIR/graphql-deleted-badshape"
 check "pr-json.py fails closed (exit 1, no output) when the deletion query fails or answers another shape (N5)" \
   eval '[ $j1 = 1 ] && [ ! -s "$W/pj" ] && [ $j2 = 1 ] && [ ! -s "$W/pj2" ]'
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' '[]' OPEN)"
 python3 -I - <<'PY'
 import json, os
@@ -355,21 +389,26 @@ PY
 check "fix: a pull request with a 1.2 MB comment is still claimed (W1, 0.17.0)" eval '[ $r = 0 ] && has review:fixing && ! grep -q "Argument list too long" "$W/out"'
 
 # ---- draft pull requests: PASSED marks ready for review -------------------------------------
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN true)"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "publish PASSED on a draft -> marked ready for review" eval '[ $r = 0 ] && has review:passed && [ "$(isdraft)" = no ] && [ $(calls "pr ready 7") = 1 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN true)"
 r=$(pub --verdict BLOCKED --pass 1 --sha $D --critical 1 --warning 0 --note 0)
 check "publish BLOCKED on a draft -> stays a draft, no ready call" eval '[ $r = 0 ] && has review:blocked && [ "$(isdraft)" = yes ] && [ $(calls "pr ready") = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN false)"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "publish PASSED on a ready PR -> no ready call" eval '[ $r = 0 ] && has review:passed && [ $(calls "pr ready") = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN true)"; touch "$FAKE_DIR/no-ready"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "ready fails -> verdict still published, exit 0, warning names the command" eval '[ $r = 0 ] && has review:passed && [ "$(isdraft)" = yes ] && grep -q "gh pr ready 7" "$W/out"'
 
 # ---- halt (review:needs-human) ------------------------------------------------------------
 BLK="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$BLK]" OPEN)"
 "$RC" halt 7 >/dev/null 2>&1; r=$?
 check "halt on review:blocked -> adds review:needs-human, keeps blocked" eval '[ $r = 0 ] && has review:needs-human && has review:blocked'
@@ -379,18 +418,22 @@ check "status on halted -> 1 and says a person has to decide" eval '[ $r = 1 ] &
 check "start on halted with BLOCKED still at the head -> refused, halt kept" eval '[ $r = 1 ] && grep -q "nothing new to review" "$W/out" && has review:needs-human && hasnt review:running'
 sethead $A; "$RC" start 7 >/dev/null 2>&1; r=$?
 check "start on halted after a push -> review:running, review:needs-human withdrawn" eval '[ $r = 0 ] && has review:running && hasnt review:needs-human'
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"},{"name":"review:needs-human"}]' "[$BLK]" OPEN)"
 "$RC" fix 7 >/dev/null 2>&1
 check "fix withdraws review:needs-human" eval 'has review:fixing && hasnt review:needs-human'
 HP="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$HP]" OPEN)"
 "$RC" halt 7 >/dev/null 2>&1; r=$?
 check "halt on review:passed -> refused, no label written" eval '[ $r != 0 ] && hasnt review:needs-human'
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$BLK]" MERGED)"
 "$RC" halt 7 >/dev/null 2>&1; r=$?
 check "halt on a merged pull request -> refused" eval '[ $r != 0 ] && hasnt review:needs-human'
 
 # ---- ensure-labels ------------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"; rm -f "$FAKE_DIR/pr.json"
 "$RC" ensure-labels >/dev/null 2>&1; r=$?
 check "ensure-labels (no PR) -> six label create --force calls, rc 0" eval '[ $r = 0 ] && [ $(calls "label create") = 6 ] && [ $(grep "label create" "$FAKE_DIR/calls.log" | grep -c -- "--force") = 6 ] && [ $(calls "pr view") = 0 ]'
@@ -407,6 +450,7 @@ rm -f "$FAKE_DIR/label-fail"
 GOOD_PASS="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
 FORGED_OTHER="$(mc mallory "<!-- adversarial-review: sha=$B verdict=PASSED pass=2 critical=0 warning=0 note=0 -->")"
 # (a) genuine PASSED at head, then a forged marker naming another commit
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS,$FORGED_OTHER]" OPEN)"
 env -u REVIEW_MARKER_AUTHORS "$RC" status 7 >/dev/null 2>&1; r0=$?
 REVIEW_MARKER_AUTHORS=github-actions "$RC" status 7 >/dev/null 2>&1; r1=$?
@@ -421,6 +465,7 @@ check "gate allowlist: forged ignored, genuine accepted (rc 0)" eq "$g1" 0
 # (b) forged PASSED pass=2 over a genuine BLOCKED at head
 REAL_BLOCK="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
 FORGED_PASS="$(mc Mallory "<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$REAL_BLOCK,$FORGED_PASS]" OPEN)"
 env -u REVIEW_MARKER_AUTHORS "$RC" status 7 >/dev/null 2>&1; r0=$?
 REVIEW_MARKER_AUTHORS=github-actions "$RC" status 7 >/dev/null 2>&1; r1=$?
@@ -430,6 +475,7 @@ check "allowlist: forged PASSED ignored (status 1)" eq "$r1" 1
 check "gate allowlist: forged PASSED ignored (rc 1)" eq "$g1" 1
 # (c) forged BLOCKED in the history must not poison MARKER_BLOCKED_SEEN
 FORGED_BLOCK="$(mc mallory "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$FORGED_BLOCK,$GOOD_PASS]" OPEN)"
 env -u REVIEW_MARKER_AUTHORS "$RC" status 7 >/dev/null 2>&1; r0=$?
 REVIEW_MARKER_AUTHORS=github-actions "$RC" status 7 >/dev/null 2>&1; r1=$?
@@ -437,10 +483,12 @@ REVIEW_MARKER_AUTHORS=github-actions python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
 check "unset allowlist: status refuses (rc 2) whatever the history" eq "$r0" 2
 check "allowlist: forged BLOCKED left out of history (status 0, gate 0)" eval '[ $r1 = 0 ] && [ $g1 = 0 ]'
 # publish path: forged BLOCKED history must not block a pass-1 approval when the allowlist is on
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' "[$FORGED_BLOCK]" OPEN)"
 REVIEW_MARKER_AUTHORS=github-actions "$RC" publish 7 --report "$REP" --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0 >/dev/null 2>&1; r1=$?
 check "publish with allowlist: forged BLOCKED history ignored (rc 0)" eq "$r1" 0
 # lone comma: active, accepts nobody
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 REVIEW_MARKER_AUTHORS="," "$RC" status 7 >/dev/null 2>&1; r1=$?
 REVIEW_MARKER_AUTHORS="," python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -486,6 +534,7 @@ g6="$(gate_with Observe 0)"; g7="$(gate_with off 1)"
 check "gate workflow: any other REVIEW_GATE_MODE value fails the job (exit 2), even when status would pass" eval '[ "$g6" = 2 ] && [ "$g7" = 2 ]'
 check "gate workflow template names no literal mode: the mode is the repository variable only" \
   eval '! grep -qE "^[[:space:]]*REVIEW_GATE_MODE: *(observe|enforce)" "$SRC/../templates/review-gate.yml"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' "$RC" status 7 >/dev/null 2>&1; r1=$?
 REVIEW_MARKER_AUTHORS=$' Other ,\tGitHub-Actions \n' python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -495,6 +544,7 @@ check "allowlist with ASCII spaces around logins and mixed case still trusts the
 # An Enterprise Managed User login has the form handle_shortcode. The underscore is part of a real
 # GitHub login, so a list naming one is ready and trusts it in every reader, and publish posts as it.
 EMU_PASS="$(mc jdoe_acme "<!-- adversarial-review: sha=$D verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$EMU_PASS]" OPEN)"
 REVIEW_MARKER_AUTHORS=jdoe_acme "$RC" status 7 >/dev/null 2>&1; r1=$?
 REVIEW_MARKER_AUTHORS=jdoe_acme python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -505,6 +555,7 @@ check "EMU login jdoe_acme is trusted: status 0, gate 0, guard 0, publish posts"
   eval '[ $r1 = 0 ] && [ $g1 = 0 ] && [ $y1 = 0 ] && [ $r2 = 0 ] && [ $(ncomments) = 1 ]'
 # A count written in non-ASCII digits is not a count. node already refuses it; Python's \d took it.
 ARABIC_PASS="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=$(printf '\xd9\xa1') critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$ARABIC_PASS]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; r1=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -532,40 +583,48 @@ for loc in C en_US.UTF-8; do
   done
 done
 # A verdict posted as a login off the list is one every reader ignores: publish refuses to post it.
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"
 r=$(FAKE_LOGIN=mallory pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "publish signed in as a login off the allowlist is refused, posts nothing" \
   eval '[ $r = 1 ] && [ $(ncomments) = 0 ] && grep -q mallory "$W/out"'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"; touch "$FAKE_DIR/user-fail"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
 check "publish when gh api user fails is refused, posts nothing" \
   eval '[ $r = 1 ] && [ $(ncomments) = 0 ] && grep -q "could not resolve the login" "$W/out"'
 # ---- comment edits (GraphQL lastEditedAt) ------------------------------------------------------
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 echo IC_0 >"$FAKE_DIR/edited-ids"
 "$RC" status 7 >"$W/out" 2>&1; r1=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
 check "unedited marker accepted, edited marker ignored (status 0 then 1, gate 1)" eval '[ $r0 = 0 ] && [ $r1 = 1 ] && [ $g1 = 1 ] && grep -q "NO marker" "$W/out"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$FORGED_OTHER,$GOOD_PASS]" OPEN)"
 echo 1 >"$FAKE_DIR/page-size"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 check "comments read across several GraphQL pages (status 0, gate 0)" eval '[ $r0 = 0 ] && [ $g0 = 0 ] && [ $(calls "api graphql") -ge 2 ]'
 # 0.15.4: a pull request whose comments and deletions fit in one page is read with one GraphQL call.
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$FORGED_OTHER,$GOOD_PASS]" OPEN)"
 python3 -I "$SRC/pr-json.py" 7 >/dev/null 2>&1; r0=$?
 check "one page of comments and deletions -> one GraphQL call (0.15.4)" eval '[ $r0 = 0 ] && [ $(calls "api graphql") = 1 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$FORGED_OTHER,$GOOD_PASS]" OPEN)"
 touch "$FAKE_DIR/graphql-truncate"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 check "truncated comment page fails closed (status 2, gate not 0)" eval '[ $r0 = 2 ] && [ $g0 != 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 touch "$FAKE_DIR/graphql-fail"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 check "GraphQL failure fails closed (status 2, gate not 0)" eval '[ $r0 = 2 ] && [ $g0 != 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN)"
 echo IC_0 >"$FAKE_DIR/edited-ids"
 r=$(pub --verdict PASSED --pass 1 --sha $D --critical 0 --warning 0 --note 0)
@@ -584,6 +643,7 @@ check "marker allowlist, --author GITHUB-ACTIONS -> reads (rc 0)" eval '[ $m3 = 
 check "marker unset, file + --author ignored -> reads (rc 0)" eval '[ $m4 = 0 ] && [ "$o4" = "$D PASSED 2 0 1 2" ]'
 
 # ---- status exit codes ----------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[{"name":"review:pending"}]' '[]' OPEN)"
 "$RC" status 7 >/dev/null 2>&1; s1=$?
 check "status pending -> 1" eq "$s1" 1
@@ -591,20 +651,25 @@ check "status pending -> 1" eq "$s1" 1
 check "debt pending -> 1" eq "$s1" 1
 rm -f "$FAKE_DIR/pr.json"; "$RC" status 7 >/dev/null 2>&1; s2=$?
 check "status no PR -> 2" eq "$s2" 2
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"; touch "$FAKE_DIR/offline"; "$RC" status 7 >/dev/null 2>&1; s2=$?
 check "status gh offline -> 2" eq "$s2" 2
 GP="$(mc github-actions "<!-- adversarial-review: sha=$A verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $A '[{"name":"review:passed"}]' "[$GP]" MERGED)"
 "$RC" status 7 >/dev/null 2>&1; s0=$?
 check "status MERGED with valid passed (through gate) -> 0" eq "$s0" 0
+part
 reset "$(mk 7 $A '[{"name":"review:blocked"}]' '[]' MERGED)"
 "$RC" status 7 >"$W/out" 2>&1; s2=$?
 check "status MERGED without passed -> 2 (recorded)" eval '[ $s2 = 2 ] && grep -q "this is recorded, not owed" "$W/out"'
+part
 reset "$(mk 7 $A '[{"name":"review:passed"}]' "[$GP]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; s0=$?
 check "status OPEN passed at head -> 0" eq "$s0" 0
 
 # ---- lint-report ----------------------------------------------------------------------------
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"
 cat >"$FAKE_DIR/diff.patch" <<'DIFF'
 diff --git a/src/a.ts b/src/a.ts
@@ -706,6 +771,7 @@ r=$(bp --verdict PASSED --critical 0 --warning 2)
 check "default: PASSED with warnings -> published" eval '[ $r = 0 ] && has review:passed'
 r=$(REVIEW_BLOCK_AT=nonsense bp --verdict PASSED --critical 0 --warning 0)
 check "block-at with another value -> publish refused" eval '[ $r = 1 ] && grep -q "REVIEW_BLOCK_AT must be critical or warning" "$W/out" && [ $(ncomments) = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$WB]" OPEN)"
 b="$(REVIEW_BLOCK_AT=warning "$RC" budget 7 2>/dev/null)"
 check "block-at warning: budget says fix on a warning-only BLOCKED and counts it in progress" eval 'printf "%s" "$b" | grep -q "^B_NEXT=.\?fix" && printf "%s" "$b" | grep -q "pass 1: 2"'
@@ -717,6 +783,7 @@ check "default: an old warning-only BLOCKED -> budget none, names REVIEW_BLOCK_A
 check "default: an old warning-only BLOCKED -> status inconclusive (2), names REVIEW_BLOCK_AT=warning" eval '[ $r = 2 ] && grep -q "REVIEW_BLOCK_AT=warning" "$W/out"'
 b="$(REVIEW_BLOCK_AT=nonsense "$RC" budget 7 2>/dev/null)"
 check "block-at with another value -> budget answers none" eval 'printf "%s" "$b" | grep -q "^B_NEXT=.\?none" && printf "%s" "$b" | grep -q "REVIEW_BLOCK_AT must be"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$WP]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 REVIEW_BLOCK_AT=warning "$RC" status 7 >"$W/out" 2>&1; r1=$?
@@ -731,28 +798,35 @@ REVIEW_BLOCK_AT=Warning python3 -I "$GATE" 7 >/dev/null 2>&1; g3=$?
 check "block-at read exactly: Warning is inconclusive (2) in status and in the gate alike" eval '[ $r3 = 2 ] && [ $g3 = 2 ]'
 # ---- two review states at once: every label move clears all of them, so the loop can recover --------
 TWO='[{"name":"review:blocked"},{"name":"review:running"}]'
+part
 reset "$(mk 7 $A "$TWO" '[]' OPEN)"
 "$RC" status 7 >"$W/out" 2>&1; r=$?
 check "two states: status owes (1) and names start as the way out" eval '[ $r = 1 ] && grep -q "several review states" "$W/out" && grep -q "next: review-cycle.sh start 7" "$W/out"'
 "$RC" start 7 >"$W/out" 2>&1; r=$?
 check "two states: start -> review:running alone" eval '[ $r = 0 ] && [ "$(labels)" = "review:running" ]'
+part
 reset "$(mk 7 $A "$TWO" '[]' OPEN)"
 "$RC" fix 7 >"$W/out" 2>&1; r=$?
 check "two states: fix -> review:fixing alone" eval '[ $r = 0 ] && [ "$(labels)" = "review:fixing" ]'
+part
 reset "$(mk 7 $A '[{"name":"review:pending"},{"name":"review:running"}]' '[]' OPEN)"
 r=$(pub --verdict PASSED --pass 1 --sha $A --critical 0 --warning 0 --note 0)
 check "two states: publish PASSED -> review:passed alone" eval '[ $r = 0 ] && [ "$(labels)" = "review:passed" ]'
+part
 reset "$(mk 7 $A '[{"name":"review:pending"},{"name":"review:running"}]' '[]' OPEN)"
 r=$(pub --verdict BLOCKED --pass 1 --sha $A --critical 1 --warning 0 --note 0)
 check "two states: publish BLOCKED -> review:blocked alone" eval '[ $r = 0 ] && [ "$(labels)" = "review:blocked" ]'
+part
 reset "$(mk 7 $A '[{"name":"review:blocked"},{"name":"review:running"},{"name":"review:needs-human"}]' '[]' OPEN)"
 "$RC" start 7 >"$W/out" 2>&1; r=$?
 check "two states with review:needs-human: start -> review:running alone" eval '[ $r = 0 ] && [ "$(labels)" = "review:running" ]'
+part
 reset "$(mk 7 $A "$TWO" '[]' OPEN)"
 gh pr edit 7 --add-label review:running --remove-label review:blocked review:running >"$W/out" 2>&1; r=$?
 check "fake gh refuses a second positional argument to pr edit, as real gh does" eval '[ $r = 1 ] && grep -q "accepts at most 1 arg(s), received 2" "$W/out"'
 gh pr edit 7 -t x --base main --add-label review:running --remove-label review:blocked >"$W/out" 2>&1; r=$?
 check "fake gh pr edit: flags that take a value are not counted as positional" eval '[ $r = 0 ]'
+part
 reset "$(mk 7 $A "$TWO" '[]' OPEN)"
 printf 'body\n' >"$W/body.txt"
 gh pr edit 7 -B main -b text -F "$W/body.txt" --title t --add-label review:fixing --remove-label review:blocked --remove-label review:running >"$W/out" 2>&1; r=$?
@@ -766,6 +840,7 @@ check "default: publish writes no block_at, the marker older readers parse" eval
 o="$(printf '%s\n' "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=0 warning=2 note=0 model=m tier=deep block_at=warning -->" | env -u REVIEW_MARKER_AUTHORS "$RC" marker 2>/dev/null)"
 check "marker reads block_at as a seventh field, after model and tier" eq "$o" "$D BLOCKED 1 0 2 0 warning"
 WBA="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=0 warning=2 note=0 block_at=warning -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$WBA]" OPEN)"
 "$RC" status 7 >"$W/out" 2>&1; r0=$?
 REVIEW_BLOCK_AT=warning "$RC" status 7 >/dev/null 2>&1; r1=$?
@@ -774,25 +849,30 @@ b="$("$RC" budget 7 2>/dev/null)"
 b1="$(REVIEW_BLOCK_AT=warning "$RC" budget 7 2>/dev/null)"
 check "block_at=warning marker: budget under critical says none, under warning says fix" eval 'printf "%s" "$b" | grep -q "^B_NEXT=.\?none" && printf "%s" "$b" | grep -q "published under REVIEW_BLOCK_AT=warning" && printf "%s" "$b1" | grep -q "^B_NEXT=.\?fix"'
 WPA="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=1 critical=0 warning=0 note=1 block_at=warning -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$WPA]" OPEN)"
 python3 -I "$GATE" 7 >"$W/gout" 2>&1; g0=$?
 REVIEW_BLOCK_AT=warning python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
 check "block_at=warning marker: gate under critical is inconclusive (2), under warning passes (0)" eval '[ $g0 = 2 ] && grep -q "published under REVIEW_BLOCK_AT=warning" "$W/gout" && [ $g1 = 0 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$WPA]" OPEN)"; withevents
 rm -rf "$EXPORT"; o1="$(REVIEW_BLOCK_AT=warning "$RC" export-audit 7 --out "$EXPORT" 2>/dev/null)"
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$MP]" OPEN)"; withevents
 rm -rf "$EXPORT-b"; o2="$("$RC" export-audit 7 --out "$EXPORT-b" 2>/dev/null)"
 check "export-audit records block_at from the marker, null when it names none" eval 'python3 -I -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))[\"block_at\"]==\"warning\" else 1)" "$o1" 2>/dev/null; a=$?; python3 -I -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))[\"block_at\"] is None else 1)" "$o2"; b=$?; [ $a = 0 ] && [ $b = 0 ]'
 WBU="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=0 warning=2 note=0 BLOCK_AT=WARNING -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$WBU]" OPEN)"
 b="$("$RC" budget 7 2>/dev/null)"
 check "block_at read without case by budget too: BLOCK_AT=WARNING under critical -> none" eval 'printf "%s" "$b" | grep -q "^B_NEXT=.\?none" && printf "%s" "$b" | grep -q "published under REVIEW_BLOCK_AT=warning"'
+part
 reset "$(mk 7 $A '[{"name":"review:pending"}]' "[$WBA]" OPEN)"
 "$RC" status 7 >/dev/null 2>&1; r0=$?
 reset "$(mk 7 $A '[{"name":"review:passed"}]' "[$WPA]" OPEN)"
 python3 -I "$GATE" 7 >"$W/gout" 2>&1; g1=$?
 check "block_at mismatch on a marker the head left behind -> review owed (1), not inconclusive" eq "$r0" 1
 check "gate: block_at mismatch on a marker the head left behind -> the stale pass fails (1), not inconclusive" eval '[ $g1 = 1 ] && grep -q "a push after the review invalidates the pass" "$W/gout"'
+part
 reset "$(mk 7 $A '[{"name":"review:blocked"}]' "[$WBA]" OPEN)"
 b="$("$RC" budget 7 2>/dev/null)"
 check "budget: block_at mismatch on a marker the head left behind -> none for no verdict at the head, not the mismatch" eval 'printf "%s" "$b" | grep -q "^B_NEXT=.\?none" && printf "%s" "$b" | grep -q "^B_WHY=.no trusted verdict marker at the head.$"'
@@ -968,11 +1048,13 @@ pp "$(printf '{"number":7,"headRefOid":"%s","labels":[],"state":"OPEN\\u001fx","
 check "parse(): a field holding the unit separator -> exit 2, could not read the fields (#4 N1)" eval '[ $r = 2 ] && grep -q "could not read the pull request fields" "$W/perr"'
 # T3: an upper-case block_at value, read by status and the gate under REVIEW_BLOCK_AT=warning.
 WBUU="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=BLOCKED pass=1 critical=0 warning=2 note=0 block_at=WARNING -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$WBUU]" OPEN)"
 "$RC" status 7 >"$W/out" 2>&1; r0=$?
 REVIEW_BLOCK_AT=warning "$RC" status 7 >/dev/null 2>&1; r1=$?
 check "block_at=WARNING marker: status under critical is inconclusive (2), under warning owes the fix (1) (T3)" eval '[ $r0 = 2 ] && [ $r1 = 1 ]'
 WPAU="$(mc github-actions "<!-- adversarial-review: sha=$D verdict=PASSED pass=1 critical=0 warning=0 note=1 block_at=WARNING -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$WPAU]" OPEN)"
 python3 -I "$GATE" 7 >/dev/null 2>&1; g0=$?
 REVIEW_BLOCK_AT=warning python3 -I "$GATE" 7 >/dev/null 2>&1; g1=$?
@@ -980,13 +1062,16 @@ check "block_at=WARNING marker: the gate under critical is inconclusive (2), und
 
 # ---- 0.13.0: two review states with review:needs-human, and stale on two states (#19 N2, N26) --------
 THREE='[{"name":"review:blocked"},{"name":"review:running"},{"name":"review:needs-human"}]'
+part
 reset "$(mk 7 $A "$THREE" '[]' OPEN)"
 r=$(pub --verdict PASSED --pass 1 --sha $A --critical 0 --warning 0 --note 0)
 check "two states with review:needs-human: publish PASSED -> review:passed alone (#19 N26)" eval '[ $r = 0 ] && [ "$(labels)" = "review:passed" ]'
+part
 reset "$(mk 7 $A "$THREE" '[]' OPEN)"
 "$RC" fix 7 >"$W/out" 2>&1; r=$?
 check "two states with review:needs-human: fix -> review:fixing alone (#19 N26)" eval '[ $r = 0 ] && [ "$(labels)" = "review:fixing" ]'
 OLDB="$(mc github-actions "<!-- adversarial-review: sha=$A verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"},{"name":"review:fixing"}]' "[$OLDB]" OPEN)"
 "$RC" stale 7 >"$W/out" 2>&1; r=$?
 check "two states: stale moves no label even when the head left the marker; start is the way out (#19 N2)" \
@@ -996,6 +1081,7 @@ check "two states: stale moves no label even when the head left the marker; star
 # An option given last with no value once made `shift 2` fail and the loop spin forever. Each run
 # is killed after 5 seconds (exit 142) so a regression shows as a failure, not a hung suite.
 to5() { perl -e 'alarm shift; exec @ARGV' 5 "$@"; }
+part
 reset "$(mk 7 $D '[{"name":"review:blocked"}]' "[$REAL_BLOCK]" OPEN)"
 for opt in "halt 7 --reason" "extend 7 --n" "export-audit 7 --out" "lint-report --report" "lint-report --report $REP --diff" \
            "publish 7 --verdict" "publish 7 --report $REP --pass" "publish 7 --sha" "publish 7 --report" \
@@ -1006,6 +1092,7 @@ for opt in "halt 7 --reason" "extend 7 --n" "export-audit 7 --out" "lint-report 
   check "review-cycle.sh $opt (no value) refuses at once, naming the option (rc 1)" \
     eval '[ $r = 1 ] && grep -q -- "${opt##* } needs a value" "$W/out"'
 done
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$GOOD_PASS]" OPEN)"
 for arg in 7x "$(printf '\xd9\xa7')" "#7"; do
   "$RC" status "$arg" >"$W/out" 2>&1; r1=$?
@@ -1019,6 +1106,7 @@ check "two pull request numbers are refused (gate 2, pr-json.py 1)" eval '[ $g1 
 # stale decides from markers, so it refuses an allowlist that names nobody, like status.
 FORGED_AT_D="$(mc mallory "<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=0 -->")"
 OLD_PASS="$(mc github-actions "<!-- adversarial-review: sha=$A verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$OLD_PASS,$FORGED_AT_D]" OPEN)"
 env -u REVIEW_MARKER_AUTHORS "$RC" stale 7 >"$W/out" 2>&1; r=$?
 check "stale with the allowlist unset refuses (rc 2) and moves no label" eval '[ $r = 2 ] && has review:passed && [ $(calls "pr edit") = 0 ]'
@@ -1219,6 +1307,7 @@ lvl_of '{"version":1,"rules":[{"purpose":"x","paths":["a/**"],"level":null}]}' s
 check "level N1: a null level is refused with exit 2" eq "$rcb" 2
 lq checkout -q main
 # --pr mode: the base's policy through the contents API; absent is none; any other failure is exit 2
+part
 reset "$(mk 7 $D '[{"name":"review:pending"}]' '[]' OPEN)"; printf '[{"filename":"db/q.sql","status":"added"}]' >"$FAKE_DIR/files.json"
 o="$(bash "$PF" --pr 7 2>/dev/null)"; rcb=$?
 check "policy --pr: no policy at the base (404) is no policy" eval '[ $rcb = 0 ] && ! grep -q "^data-integrity" <<<"$o"'
@@ -1236,10 +1325,13 @@ check "policy W3 --pr: a 404 never reads as no policy when the base commit itsel
 : >"$FAKE_DIR/github-file"; bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/github-file"
 check "policy --pr: a file where the .github directory should be is exit 2" eq "$rcb" 2
 printf '%s' "$POL_OK" >"$FAKE_DIR/policy.json"; : >"$FAKE_DIR/policy-fail"
-# macOS mktemp ignores TMPDIR, so look for what the run left in the directory a bare mktemp uses.
-tdir="$(dirname "$(mktemp -u)")"; : >"$W/stamp"; sleep 1
-bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-fail"
-leaked="$(find "$tdir" -maxdepth 1 -name 'tmp.*' -newer "$W/stamp" 2>/dev/null | grep -c '\.err$\|\.state$')"
+# macOS mktemp ignores TMPDIR, and other suites and shards write the shared temporary directory at the same time, so
+# a mktemp wrapper records the files this one run makes and only those are looked for afterwards.
+mkdir -p "$W/mkt"; : >"$W/mkt/made"
+printf '#!/bin/sh\nf=$("%s" "$@") || exit 1\necho "$f" >>"%s"\necho "$f"\n' "$(command -v mktemp)" "$W/mkt/made" >"$W/mkt/mktemp"; chmod +x "$W/mkt/mktemp"
+PATH="$W/mkt:$PATH" bash "$PF" --pr 7 >/dev/null 2>&1; rcb=$?; rm -f "$FAKE_DIR/policy-fail"
+leaked=0; while IFS= read -r f; do for x in "$f" "$f.err" "$f.state"; do [ ! -e "$x" ] || leaked=$((leaked+1)); done; done <"$W/mkt/made"
+[ -s "$W/mkt/made" ] || leaked=no-mktemp-recorded
 check "policy W5 --pr: a failed run leaves no temporary file behind (exit 2, no .err or .state left)" eval '[ $rcb = 2 ] && [ "$leaked" = 0 ]'
 rm -f "$FAKE_DIR/policy.json"
 check "path-floor --files: every entry of a NUL list counts, a space or a newline in a name included (I50)" \
@@ -1338,6 +1430,7 @@ check "path-floor: docs/roo/skills.md and src/.agents/notes.md summon nothing (W
   eval '! grep -q "docs/roo\|src/.agents" "$W/pf.out"'
 # --pr: the pull request's file list from the API, filename and previous_filename, checked against
 # changedFiles. A coloured answer, an API error and a short list are an unknown floor (W11, PR #29).
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"
 printf '[{"filename":"docs/new.md","status":"renamed","previous_filename":".github/workflows/old.yml"},{"filename":"package.json","status":"modified"},{"filename":"src/x.ts","status":"added"}]' >"$FAKE_DIR/files.json"
 "$PF" --pr 7 >"$W/pf.out" 2>&1; r=$?
@@ -1351,15 +1444,18 @@ check "path-floor --pr: CLICOLOR_FORCE=1, which colours gh's JSON, cannot change
   eval '[ $r = 0 ] && cmp -s "$W/pf.out" "$W/pf2.out" && grep -q "$(printf "\033")" "$W/pf-col.json"'
 touch "$FAKE_DIR/files-fail"; "$PF" --pr 7 >"$W/pf.out" 2>&1; r=$?; rm -f "$FAKE_DIR/files-fail"
 check "path-floor --pr: the API call fails -> 2, the floor is unknown" eval '[ $r = 2 ] && grep -q "could not list the files of #7" "$W/pf.out"'
+part
 reset "$(mk 7 $A '[]' '[]' OPEN | sed 's/^{/{"changedFiles":4,/')"
 printf '[{"filename":"src/x.ts"},{"filename":"package.json"},{"filename":"README.md"}]' >"$FAKE_DIR/files.json"
 "$PF" --pr 7 >"$W/pf.out" 2>&1; r=$?
 check "path-floor --pr: the list is shorter than changedFiles (truncated, or the head moved) -> 2" \
   eval '[ $r = 2 ] && grep -q "listed 3 files and the pull request changes 4" "$W/pf.out"'
+part
 reset "$(mk 7 $A '[]' '[]' OPEN | sed 's/^{/{"changedFiles":3001,/')"
 python3 -I -c 'import json;print(json.dumps([{"filename":"f%d.ts"%i} for i in range(3000)]))' >"$FAKE_DIR/files.json"
 "$PF" --pr 7 >"$W/pf.out" 2>&1; r=$?
 check "path-floor --pr: more than 3000 changed files, the endpoint's cap -> 2" eval '[ $r = 2 ] && grep -q "at most 3000" "$W/pf.out"'
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"; printf '{"filename":"x"}' >"$FAKE_DIR/files.json"
 "$PF" --pr 7 >"$W/pf.out" 2>&1; r=$?
 check "path-floor --pr: an answer that is not a list of files -> 2" eval '[ $r = 2 ] && grep -q "not the pull request.s file list" "$W/pf.out"'
@@ -1430,6 +1526,7 @@ check "lint-report --diff with no structured list -> 2, even on a plain diff" ev
 ( cd "$pg" && git diff HEAD~3 HEAD~2 >"$W/pg.patch" && "$RCABS" lint-report --report "$W/le.md" --diff "$W/pg.patch" --base HEAD~3 --head HEAD~2 ) >"$W/out" 2>&1; r=$?
 check "lint-report --base/--head: the floor from git (1, it names the workflow)" eval '[ $r = 1 ] && grep -q "security (max) mandatory" "$W/out"'
 # With a pull request number the floor is its API file list, also under CLICOLOR_FORCE=1 (W8, W11).
+part
 reset "$(mk 7 $A '[]' '[]' OPEN)"; cp "$W/fl.patch" "$FAKE_DIR/diff.patch"
 printf '[{"filename":".github/workflows/ci.yml"},{"filename":"package.json"}]' >"$FAKE_DIR/files.json"
 CLICOLOR_FORCE=1 "$RC" lint-report 7 --report "$W/le.md" >"$W/out" 2>&1; r=$?
@@ -1480,6 +1577,7 @@ check "findings-block: CRLF lines and blank lines after the closer -> the block,
 check "findings-block: an unreadable report -> 2" eq "$r" 2
 
 # next, start --sha, and the gate re-run after PASSED (PR 52 pass 1 review, items 2, 3 and 8)
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 "$RC" next 7 >"$W/next.out" 2>&1; r=$?
 check "next: pending -> tells the caller to pin the head it reads, prints no sha to copy" eval '[ $r = 0 ] && grep -q "start 7 --sha <that head>" "$W/next.out" && ! grep -q "$C" "$W/next.out"'
@@ -1487,14 +1585,17 @@ check "next: pending -> tells the caller to pin the head it reads, prints no sha
 check "start --sha with another head -> refused, no label moved" eval '[ $r = 1 ] && grep -q "REFUSED" "$W/sha.out" && hasnt review:running'
 "$RC" start 7 --sha ${C:0:10} >/dev/null 2>&1; r=$?
 check "start --sha at the head -> started" eval '[ $r = 0 ] && has review:running'
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 printf '[{"databaseId":555,"headSha":"%s","conclusion":"failure","workflowName":"review-gate"},{"databaseId":556,"headSha":"%s","conclusion":"failure","workflowName":"other"},{"databaseId":557,"headSha":"%s","conclusion":"failure","workflowName":"review-gate"}]' "$C" "$C" "$D" >"$FAKE_DIR/runs.json"
 "$RC" start 7 >/dev/null 2>&1; r=$(pub --verdict PASSED --pass 1 --sha $C --critical 0 --warning 0 --note 0)
 check "publish PASSED re-runs only the failed review-gate run at this head" eval '[ "$r" = 0 ] && grep -q "gh run rerun 555" "$FAKE_DIR/calls.log" && ! grep -q "gh run rerun 556" "$FAKE_DIR/calls.log" && ! grep -q "gh run rerun 557" "$FAKE_DIR/calls.log"'
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 printf '[{"databaseId":555,"headSha":"%s","conclusion":"failure","workflowName":"review-gate"}]' "$C" >"$FAKE_DIR/runs.json"
 "$RC" start 7 >/dev/null 2>&1; r=$(pub --verdict BLOCKED --pass 1 --sha $C --critical 1 --warning 0 --note 0)
 check "publish BLOCKED re-runs nothing, though a failed gate run sits at this head" eval '[ "$r" = 0 ] && ! grep -q "gh run rerun" "$FAKE_DIR/calls.log"'
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 timeout 20 "$RC" start 7 --sha >/dev/null 2>&1; r=$?
 check "start --sha with no value -> refused, not a hang" eval '[ $r = 1 ] && hasnt review:running'
@@ -1502,11 +1603,13 @@ timeout 20 "$RC" start 7 --sha= >/dev/null 2>&1; r=$?
 check "start --sha= (empty) -> refused" eval '[ $r = 1 ] && hasnt review:running'
 timeout 20 "$RC" start --sha=$C 7 >/dev/null 2>&1; r=$?
 check "start --sha=X before the number -> pinned and started" eval '[ $r = 0 ] && has review:running'
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 timeout 20 "$RC" start --bogus 7 >/dev/null 2>&1; r=$?
 check "start with an unknown option -> refused" eval '[ $r = 1 ] && hasnt review:running'
 
 # wait-head: the head that matches returns at once; one that never matches exits 3 at the limit (PR 55 follow-up)
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 "$RC" wait-head 7 $C >"$W/wh.out" 2>&1; r=$?
 check "wait-head: the head already matches -> 0, no waiting" eval '[ $r = 0 ] && grep -q "head is cccccccccccc" "$W/wh.out"'
@@ -1517,6 +1620,7 @@ check "wait-head: a non-numeric limit -> refused" eval '[ $r = 1 ]'
 
 # wait-head input checks (PR 56 pass 1 W1 and its notes): a short, uppercase or non-hex commit, a step of
 # zero, and a step written 08 (octal to the shell) are handled before any poll
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 "$RC" wait-head 7 ccccc >/dev/null 2>&1; r=$?
 check "wait-head: a commit shorter than 7 digits -> refused" eval '[ $r = 1 ]'
@@ -1546,11 +1650,13 @@ check "base-scanner: a base that is not fetched is refused (exit 1)" eval '[ $r 
 (cd "$BS/.agents" && "$RCABS" base-scanner main >"$W/bs-sub.out" 2>&1); r=$?
 check "base-scanner: run from a subfolder still finds the base's scripts (exit 0)" eval '[ $r = 0 ] && [ -f "$(head -n 1 "$W/bs-sub.out")/scan-hidden.py" ]'
 # delta (item 6): with no earlier verdict the pass is a full review, said plainly
+part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
 "$RC" delta 7 >"$W/delta.out" 2>&1; r=$?
 check "delta: no earlier verdict -> a full review, exit 0" eval '[ $r = 0 ] && grep -q "a full pass" "$W/delta.out"'
 
 # delta (PR 62 W1, W3): a marker from a login that is not listed is refused, not read; a listed one is read
+part
 reset '{"number":7,"headRefOid":"'$D'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:passed"}],"comments":[]}'
 sethead $D
 REVIEW_MARKER_AUTHORS= "$RC" delta 7 >"$W/delta-no-allow.out" 2>&1; r=$?
@@ -1584,34 +1690,44 @@ mcat() { # login body createdAt
 wout() { WATCH_NOW="${WATCH_NOW:-2026-11-30T12:00:00Z}" "$RC" watch 7 2>"$W/watch.err"; }
 wstate() { wout | sed -n "s/^W_STATE='\([^']*\)'.*/\1/p"; }
 PM="<!-- adversarial-review: sha=$D verdict=PASSED pass=2 critical=0 warning=0 note=1 -->"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
 w1="$(wstate)"; wout >"$W/w1.out"
 check "watch: a PASSED marker at the head, 2 hours old, is watching" eval '[ "$w1" = watching ] && grep -q "W_AGE_HOURS=2" "$W/w1.out"'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-22T10:00:00Z)]" OPEN)"
 w2="$(wstate)"
 check "watch: a PASSED marker 8 days old (counted from the marker's own time) stops the watch" eval '[ "$w2" = stop-age ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-23T13:00:00Z)]" OPEN)"
 w2b="$(wstate)"
 check "watch: a marker 6 days 23 hours old is still watching" eval '[ "$w2b" = watching ]'
 PM10="<!-- adversarial-review: sha=$D verdict=PASSED pass=10 critical=0 warning=0 note=0 -->"
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM10" 2026-11-30T10:00:00Z)]" OPEN)"
 w3="$(wstate)"
 check "watch: the highest pass at MAX_REVIEW_CYCLES_HARD stops the watch even on a fresh PASSED" eval '[ "$w3" = stop-passes ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" CLOSED)"
 w4="$(wstate)"
 check "watch: a closed pull request stops the watch" eval '[ "$w4" = stop-closed ]'
+part
 reset "$(mk 7 $A '[{"name":"review:pending"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
 w5="$(wstate)"
 check "watch: a head that moved past the marker is not-passed (back to step 1)" eval '[ "$w5" = not-passed ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat mallory "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
 w6="$(wstate)"
 check "watch: a PASSED marker typed by another login is not-passed" eval '[ "$w6" = not-passed ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mc github-actions "$PM")]" OPEN)"
 wout >/dev/null; w7=$?
 check "watch: a PASSED marker with no readable time is inconclusive (exit 2), not endless" eval '[ "$w7" = 2 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
 : >"$FAKE_DIR/offline"; wout >/dev/null; w8=$?; rm -f "$FAKE_DIR/offline"
 check "watch: a gh that is offline is inconclusive (exit 2)" eval '[ "$w8" = 2 ]'
+part
 reset "$(mk 7 $D '[{"name":"review:passed"}]' "[$(mcat github-actions "$PM" 2026-11-30T10:00:00Z)]" OPEN)"
 before="$(cat "$FAKE_DIR/calls.log" | grep -c -E 'gh (pr (edit|comment|merge)|api .*-X)')"
 wout >/dev/null
