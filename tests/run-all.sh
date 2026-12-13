@@ -679,7 +679,8 @@ done
 # of a slash, naming a file or folder under that catalog's own skill folder (.agents/skills/<skill>/) or the
 # repository's root (PR 86 N6). The path is the cell's first token: `scripts/review-cycle.sh export-sarif` names
 # scripts/review-cycle.sh. The python takes the catalog, the root and the skill folder relative to the root.
-cat_py="$(cat <<'PY'
+# read, not $(cat <<...): bash 3.2 cannot parse a heredoc like this one inside $( ).
+IFS= read -r -d '' cat_py <<'PY' || :
 import collections, os, re, sys
 skill_dir = sys.argv[3]
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -712,7 +713,6 @@ if not m or int(m.group(1)) != len(got["reference"]):
 print("; ".join(bad) or " ".join("%s %d" % (k, len(v)) for k, v in got.items()))
 sys.exit(1 if bad else 0)
 PY
-)"
 for cat_skill in pr-fixer pr-reviewer; do
 if cat_out="$(python3 -I -c "$cat_py" "$ROOT/.agents/skills/$cat_skill/references/improvements-catalog.md" "$ROOT" ".agents/skills/$cat_skill")"; then
   echo "== $cat_skill catalog counts match its Target column ($cat_out)"

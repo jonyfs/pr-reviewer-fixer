@@ -37,6 +37,9 @@ for bad in 5/4 0/3 -1/3 /3 1/ 2 abc 1/0 2/3/x; do
   done
 done
 
+# The stock bash of macOS is 3.2, which misreads a heredoc inside $( ) and cannot then parse the file at all.
+check "/bin/bash parses run-all.sh" /bin/bash -n "$ROOT/tests/run-all.sh"
+
 only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
   eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== push-guard.sh [1-4]/4 .*[0-9]s)$" "$X/out")" = 4 ] && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 4 ]'
