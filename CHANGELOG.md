@@ -4,6 +4,13 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.31.1
+
+- **Upgrade and conflict-only fixes** (follow-ups to 0.31.0). `install.sh` says when an upgrade adds
+  `pr-fixer`, which edits code and pushes, in place of the retired `pr-merge-fixer`. A conflict-only run stops
+  on `review:needs-human`, reading the labels before `fix` withdraws it. A conflict already escalated in a run
+  is not classified again by its final recheck.
+
 ## 0.31.0
 
 - **`pr-merge-fixer` is retired; `pr-fixer` resolves merge conflicts.** The fixer checks for conflicts at the
@@ -16,9 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   working: an existing folder becomes a stub that points to `pr-fixer`, and you can delete it. A fresh install
   creates none. An install that held only `pr-reviewer` and `pr-merge-fixer` gets `pr-fixer` added.
   `--skill both` is now the same as `all`. A loop that dispatches `pr-merge-fixer` by name must
-  dispatch `pr-fixer` (a breaking change, hence the minor bump below 1.0.0). The installer says when it
-  adds `pr-fixer`; a conflict-only run stops on `review:needs-human`; a conflict already escalated in a run
-  is not resolved by its final recheck.
+  dispatch `pr-fixer` (a breaking change, hence the minor bump below 1.0.0).
 
 ## 0.30.0
 
