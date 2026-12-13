@@ -794,8 +794,11 @@ if printf %s "$fix_row" | grep -qE 'on `DIRTY` or `CONFLICTING` go to step 0 ins
 else
   echo "== the loop's fix row mishandles a conflict or a missing pr-fixer"; fail=1
 fi
-# PR 165 N17, N18, N19: wording guards.
+# PR 165 N17, N18, N19 and PR 166 W1, W2: wording guards.
 for check in \
+  ".agents/skills/pr-fixer/SKILL.md|unless the run is halted: see step 1|the conflict section reads the halt before fix (PR 166 W1)" \
+  ".agents/skills/pr-fixer/SKILL.md|no request in the session lifts it for a conflict-only run|a conflict-only run never lifts the halt (PR 166 W2)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|no request in the session lifts it for a conflict-only run|the playbook never lifts the halt (PR 166 W2)" \
   ".agents/skills/pr-fixer/SKILL.md|A conflict-only run still stops on \`review:needs-human\`|a conflict-only run honors the halt (PR 165 N18)" \
   ".agents/skills/pr-fixer/references/conflicts.md|read the labels **before** \`fix\`|the playbook reads the halt before fix withdraws it (PR 165 N18)" \
   ".agents/skills/pr-fixer/SKILL.md|A conflict this run already escalated is not classified again|the recheck leaves an escalated conflict alone (PR 165 N17)" \

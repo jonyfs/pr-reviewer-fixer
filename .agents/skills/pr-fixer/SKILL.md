@@ -124,8 +124,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 
 1. **Wait for closure.** A conflict-only run skips this step: it may run before any review, and goes
    from step 2 to "Conflicts with the base". A conflict-only run still stops on `review:needs-human`:
-   read `gh pr view <pr> --json labels` before `fix`, which withdraws that label, and tell the person;
-   go on only when the person asks in this session for this pull request's conflicts. Read the marker at the head (`scripts/review-cycle.sh status`). While
+   read `gh pr view <pr> --json labels` before `fix`, which withdraws that label. When the label is there,
+   or the read fails, stop before `fix` and tell the person; no request in the session lifts it for a conflict-only run. Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`
@@ -262,7 +262,8 @@ flowchart TD
     I -->|pass| K[Commit, push-guard, push, stale, merge closure]
 ```
 
-1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge, on a reviewed or unreviewed
+1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge, unless the run is halted: see step 1
+   of the workflow (a conflict-only run reads the labels first and stops on `review:needs-human`). On a reviewed or unreviewed
    pull request (already done when step 2 of the workflow ran). After a `stale`, run it again.
 2. **Merge** `origin/<base>` into the head and list the conflicted files. More than
    `max_conflict_files` (15) escalates the whole pull request.
@@ -293,6 +294,7 @@ flowchart TD
 - [ ] Cycle budget respected: no cycle started past the allowed budget or `max_review_cycles_hard`;
       on a spent budget, no cycle started: `budget` said `ask` and the loop agent owns the question
 - [ ] No start while a halt is the newest extension marker
+- [ ] Conflict-only run: labels read before `fix`, and stopped on `review:needs-human`
 - [ ] Conflicts checked at the start and again after the last push; a merge has one closure comment with
       a class, a tier and evidence per file, or the escalation names the decision
 - [ ] No rebase, no whole-merge `-X ours` or `-X theirs`

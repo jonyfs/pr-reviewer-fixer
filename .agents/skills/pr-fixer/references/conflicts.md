@@ -31,10 +31,10 @@ the pull request itself.
 ## 1. Look before touching anything
 
 On a conflict-only run, read the labels **before** `fix` (`gh pr view <pr> --json labels`), because `fix`
-withdraws `review:needs-human`. A pull request that carries it is halted: stop and tell the person,
-unless the person asked in this session for this pull request's conflicts.
+withdraws `review:needs-human`. A pull request that carries it, or a read that fails, stops the run: tell the person;
+no request in the session lifts it for a conflict-only run. A person who wants it merged removes the halt first.
 
-1. `scripts/review-cycle.sh fix <pr>` on every pull request, reviewed or not, before anything else. Run it
+1. `scripts/review-cycle.sh fix <pr>` on every pull request, reviewed or not, before any write. Run it
    from the installed copy, before any checkout of the pull request's head. Go on
    only when the `#<n>` it prints is the pull request being merged. On a pull request nobody has
    reviewed, the `review:fixing` label stays until the reviewer's `start`. A refusal (a fork, or an author or commit author without write access) stops here and

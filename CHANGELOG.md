@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Upgrade and conflict-only fixes** (follow-ups to 0.31.0). `install.sh` says when an upgrade adds
   `pr-fixer`, which edits code and pushes, in place of the retired `pr-merge-fixer`. A conflict-only run stops
-  on `review:needs-human`, reading the labels before `fix` withdraws it. A conflict already escalated in a run
+  on `review:needs-human`, reading the labels before `fix` withdraws it; removing the halt is the person's step. A conflict already escalated in a run
   is not classified again by its final recheck.
 
 ## 0.31.0

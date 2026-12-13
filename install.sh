@@ -336,6 +336,10 @@ for s in "${SKILLS[@]}"; do
 done
 added=0
 if [ "$named" = 1 ] && [ "$fixer" = 0 ]; then kept+=(pr-fixer); fixer=1 added=1; fi
+# The notice follows what the folder holds: only an install that gains pr-fixer, by the retired name or over
+# its folder, hears it.
+[ -e "$DEST_P/pr-merge-fixer" ] && [ "$fixer" = 1 ] && added=1
+[ ! -e "$DEST_P/pr-fixer" ] || added=0
 SKILLS=("${kept[@]}")
 if [ "$fixer" = 1 ] && { [ -e "$DEST_P/pr-merge-fixer" ] || [ -L "$DEST_P/pr-merge-fixer" ]; }; then
   v="$(bash "$SRC_P/pr-fixer/scripts/check-version.sh" --installed 2>/dev/null)"
