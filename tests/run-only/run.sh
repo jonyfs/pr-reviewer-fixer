@@ -29,12 +29,20 @@ printf '#!/usr/bin/env bash\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n
 only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }
+# PR 167 W1: a shard value that would run no row is refused, never a pass with nothing run. The exit status is 2.
+for bad in 5/4 0/3 -1/3 /3 1/ 2 abc 1/0 2/3/x; do
+  for t in push-guard fake-gh; do
+    SHARD="$bad" TEST_TAG="${TEST_TAG:-main}-badshard" bash "$ROOT/tests/$t/run.sh" >"$X/out" 2>&1; r=$?
+    check "$t: SHARD='$bad' -> exit 2, SHARD named" eval '[ $r = 2 ] && grep -q "SHARD must be i/n" "$X/out"'
+  done
+done
+
 # The stock bash of macOS is 3.2, which misreads a heredoc inside $( ) and cannot then parse the file at all.
 check "/bin/bash parses run-all.sh" /bin/bash -n "$ROOT/tests/run-all.sh"
 
 only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
-  eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 1 ]'
+  eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== push-guard.sh [1-4]/4 .*[0-9]s)$" "$X/out")" = 4 ] && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 4 ]'
 check "--only push-guard still runs the shared-script cmp checks (PR 87 N3)" \
   eval 'has "^== [0-9]+ shared scripts checked$" && has "^== references/pr-protocol.md identical$"'
 check "--only push-guard still runs the model-key scan (PR 87 N3)" has "^== no model action or provider key in [0-9]+ files"
