@@ -29,6 +29,9 @@ printf '#!/usr/bin/env bash\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n
 only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }
+# The stock bash of macOS is 3.2, which misreads a heredoc inside $( ) and cannot then parse the file at all.
+check "/bin/bash parses run-all.sh" /bin/bash -n "$ROOT/tests/run-all.sh"
+
 only
 check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" \
   eval '[ $r = 0 ] && has "^push-guard stub: TOTAL" && [ "$(grep -c "^== .*[0-9]s)$" "$X/out")" = 1 ]'
