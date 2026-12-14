@@ -58,8 +58,8 @@ scripts/review-cycle.sh screen --file closure.md && gh pr comment <n> --body-fil
 ```
 
 Write the debt block with the read-modify-write recipe there, which screens the new body before
-`gh pr edit`. Any other comment (an overflow of a long closure report) goes through `screen` the
-same way. `screen` exits 1 and names the kind of secret, never the value; replace it with
+`gh pr edit`. Any other comment (an overflow of a long closure report) opens with the banner
+`🔧 **Written by pr-fixer**` and goes through `screen` the same way. `screen` exits 1 and names the kind of secret, never the value; replace it with
 `[REDACTED]` and screen again.
 
 ## Comments (Comment Lane)

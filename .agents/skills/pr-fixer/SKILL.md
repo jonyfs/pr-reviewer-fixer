@@ -4,7 +4,9 @@ description: >
   Use when a pull request has outstanding work and must be driven to a mergeable state: a
   pr-reviewer report with findings, unresolved review or bot comments, failing checks. Triggers:
   "fix the findings", "close the review", "#X has comments", "#X failed", a BLOCKED marker at the
-  current head, or when the review loop agent dispatches it after a failed CI run. Also for merge
+  current head, review comments on GitHub from the pull request's reviewers that nobody has answered
+  (comment-only mode, which the review loop dispatches when a person invokes either skill), or when the
+  review loop agent dispatches it after a failed CI run. Also for merge
   conflicts: "resolve the conflicts on #X", "#X has conflicts", "merge #X with main", or a pull
   request that is DIRTY or CONFLICTING; it checks for conflicts at the start of a run and again
   after its corrections, and resolves them by merging the base into the head. Falsifies each finding, proves each fix with a
@@ -27,6 +29,10 @@ independent report is the author reviewing themselves, which is what the pair ex
   `PASSED` with warnings or notes (debt-only mode).
 - The user names a PR with a status verb: "#X has comments", "#X failed".
 - The branch conflicts with its base: conflict-only mode (see "Conflicts with the base").
+- The head is PASSED and trusted reviewers left comments nobody has answered (review threads,
+  CHANGES_REQUESTED or COMMENTED reviews, issue comments): comment-only mode. The work list is
+  `scripts/fetch-feedback.py <pr> --pending`; the review loop dispatches it when a person invokes either
+  skill ([references/harness-loop.md](references/harness-loop.md), "Pending reviewer feedback").
 - A watch or notification says a PR changed and it sits with stale checks or unresolved comments.
 - The review loop agent dispatches it (see [references/harness-loop.md](references/harness-loop.md)),
   or a session scan found a failed CI run on an open same-repository PR with nobody
@@ -129,7 +135,12 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    loop, which does not apply at the hard ceiling, or pushes a resolution). Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
-   granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`
+   granted extension), start cycle c. A comment-only run waits for a PASSED marker at the head instead, runs
+   the comment lane alone on `scripts/fetch-feedback.py <pr> --pending`, and posts its closure comment even
+   when it pushes nothing, since that comment, naming each review and issue comment it read by url, is
+   what answers them. Two such runs at one head carry the same `cycle=`; the newer closure is the one
+   filter F3 reads.
+   When the budget is spent, do not start: `budget` says `ask`
    and the review loop agent asks the person (below). Do not start either while the pull request
    carries `review:needs-human`.
 2. **Take the cycle, before the first file.** `scripts/review-cycle.sh fix <pr>` first refuses a fork and

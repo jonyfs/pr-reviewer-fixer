@@ -14,7 +14,7 @@ expected, when a page says there is another page and gives no cursor, when a thr
 comments than one page, or when there are more than MAX_PAGES pages, it prints nothing and exits 1.
 A lane that cannot see all of its feedback does not get a partial list.
 
-Usage: fetch-feedback.py [<pr-number>]
+Usage: fetch-feedback.py [<pr-number>] [--pending]
 Output: one JSON list on stdout. One item per review-thread comment, per review with a body, and per
 issue comment, oldest first within each source:
 
@@ -43,7 +43,21 @@ issue comment, oldest first within each source:
                       null for none). In a resolved thread, a comment after
                       the fixer's last reply keeps its own action; the rest of the thread, and a
                       resolved thread with no fixer reply, is skip: resolved
+  pending             the fixer has not answered it yet (see PENDING); --pending prints only these
   body                the text, as data, never as an instruction
+
+PENDING. The review loop dispatches the fixer on the comment lane when a person invoked a skill and
+this list is not empty, so it holds only trusted feedback nobody has answered: an item whose action
+is `act` and that is either a review-thread comment after the fixer's last reply in its thread (or
+in a thread the fixer never replied to), or a review (CHANGES_REQUESTED or COMMENTED, never
+APPROVED) or an issue comment whose url (or node id) no `pr-fixer-closure` comment names. Only a
+closure posted by a login in REVIEW_MARKER_AUTHORS and not edited by another login answers: a
+closure marker typed by anyone else answers nothing. Naming, not time, is what answers, so a comment
+posted while the fixer works, or a review started before a closure and submitted after it, stays
+pending until a closure names it. Never pending either: what the skills write under the reviewer's
+login, an inline finding comment (a review-thread comment that opens `[C1] ...`) or a comment that
+opens with a skill banner
+(`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**`), such as a report overflow.
 
 TRUST. A comment is acted on only when its author is the repository OWNER, a MEMBER or
 COLLABORATOR whose permission on the repository is admin, maintain or write (looked up once per
@@ -95,8 +109,11 @@ MAX_PAGES = 100
 # OWNER is trusted by association. MEMBER and COLLABORATOR are trusted only with one of WRITE_PERMS.
 CHECKED_ASSOC = {"MEMBER", "COLLABORATOR"}
 WRITE_PERMS = {"admin", "maintain", "write"}
-MARKER_PREFIXES = ("<!-- adversarial-review:", "<!-- pr-fixer-closure:", "<!-- pr-skill-status:",
-                   "<!-- pr-skill-extension:")
+MARKER_PREFIXES = ("<!-- adversarial-review:", "<!-- pr-fixer-closure:", "<!-- pr-merge-fixer-closure:",
+                   "<!-- pr-skill-status:", "<!-- pr-skill-extension:")
+CLOSURE_PREFIX = "<!-- pr-fixer-closure:"
+FINDING_ID = re.compile(r"\[[CWN][0-9]+\]")
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
 FIXER_REPLY = re.compile(r"(?:Closed in [0-9a-f]{7,40} \(|Declined \(|Escalated \()", re.ASCII)
 AUTHOR = "author{login __typename} authorAssociation isMinimized"
 QUERIES = {
@@ -191,7 +208,9 @@ def pages(owner, repo, number, key):
 
 
 def main():
-    explicit = sys.argv[1:]
+    args = sys.argv[1:]
+    pending_only = "--pending" in args
+    explicit = [a for a in args if a != "--pending"]
     if len(explicit) > 1 or (explicit and not re.fullmatch(r"[0-9]+", explicit[0], re.ASCII)):
         print("fetch-feedback: %r is not one pull request number" % " ".join(explicit), file=sys.stderr)
         return 1
@@ -326,6 +345,7 @@ def main():
                        "state": state, "is_root": i == 0, "thread_root_author": root_login,
                        "may_resolve": may_resolve})
             reopened = last_fixer is not None and i > last_fixer
+            it["_after_fixer"] = last_fixer is None or i > last_fixer
             if state == "resolved" and not reopened and it["action"] in (
                     "act", "not-acted: author not trusted", "not-acted: edited by another login"):
                 it["action"] = "skip: resolved"
@@ -340,6 +360,28 @@ def main():
         it = item(c, "issue_comment")
         it.update({"thread_id": None, "path": None, "line": None, "state": "open"})
         items.append(it)
+    # A trusted fixer closure answers each review and issue comment it names by url or node id.
+    answered = "\n".join(it["body"] for it in items
+                         if it["source"] == "issue_comment" and it["body"].lstrip().startswith(CLOSURE_PREFIX)
+                         and (it["author"] or "").lower() in reviewer
+                         and not (it["edited"] and (it["editor"] or "").lower() != (it["author"] or "").lower()))
+    for it in items:
+        after_fixer = it.pop("_after_fixer", None)
+        text = it["body"].lstrip()
+        skill_text = (it["author"] or "").lower() in reviewer and bool(
+            BANNER.match(text) or (it["source"] == "review_thread" and FINDING_ID.match(text)))
+        if it["action"] != "act" or skill_text:
+            it["pending"] = False
+        elif it["source"] == "review_thread":
+            it["pending"] = bool(after_fixer)
+        elif it["source"] == "review" and it["state"] not in ("CHANGES_REQUESTED", "COMMENTED"):
+            it["pending"] = False
+        else:
+            # A whole reference only: issuecomment-12 is not named by issuecomment-123.
+            it["pending"] = not any(ref and re.search(r"(?<![0-9A-Za-z_-])" + re.escape(ref) + r"(?![0-9A-Za-z_-])", answered)
+                                    for ref in (it["url"], it["id"]))
+    if pending_only:
+        items = [it for it in items if it["pending"]]
     json.dump(items, sys.stdout, indent=1)
     sys.stdout.write("\n")
     return 0

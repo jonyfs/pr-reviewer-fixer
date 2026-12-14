@@ -301,7 +301,9 @@ and takes the newest one, so it does not number anything: the next pass is `B_NE
 cycle is `B_CYCLE`, from `review-cycle.sh budget`, which also counts edited markers and takes the
 highest `pass=`.
 
-**F3. The closure comment for cycle `<c>`:**
+**F3. The closure comment for cycle `<c>`.** A comment-only run that pushes nothing posts a closure
+for the cycle it found, so one cycle can carry more than one; the filter takes the newest (`last`), as
+`fix-ledger.sh` does.
 
 ```bash
 python3 <skill folder>/scripts/pr-json.py <n> \
@@ -442,7 +444,9 @@ scripts/review-cycle.sh screen --file body.md && gh pr edit <n> --body-file body
 ```
 
 Never write the whole body from memory, and never edit text outside the two markers. Any other
-comment a skill posts (an overflow of a long report or closure) goes through `screen` first too.
+comment a skill posts (an overflow of a long report or closure) goes through `screen` first too, and
+opens with the skill's banner (`🤖 **Written by pr-reviewer**` or `🔧 **Written by pr-fixer**`), so
+`fetch-feedback.py` does not take it for a person's request.
 
 **Thread replies.** For a closed finding, reply `Closed in <sha7> (C1)`. Resolve the thread
 (`gh api graphql` with `resolveReviewThread`) only when the loop owns it: `fetch-feedback.py` says
