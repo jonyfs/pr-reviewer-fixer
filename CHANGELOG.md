@@ -11,7 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   weakened, or the project requires tests. Untested money, authorization or migration code is no longer
   CRITICAL unless the project declares that invariant, so it no longer blocks by default. A WARNING has
   to show a failure or a maintenance cost; unrequested hardening is a NOTE, except where the security or
-  privacy checklist grades it WARNING. A project that wants missing tests to block says so in its rules.
+  privacy checklist grades it WARNING. Some real defects now come out as a NOTE too: on the 2026-12-14
+  lens sample, a deploy that does not wait for its rollout and an unneeded dependency. A project that
+  wants missing tests to be a WARNING says so in its rules; a WARNING blocks only under
+  `REVIEW_BLOCK_AT=warning`.
 
 ## 0.31.1
 

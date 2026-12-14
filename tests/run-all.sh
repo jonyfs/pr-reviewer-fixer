@@ -652,9 +652,10 @@ if python3 -I - "$ROOT/.agents/skills/pr-fixer/references/conflicts.md" <<'PY'
 import os, re, subprocess, sys, tempfile
 m = re.search(r'`(d=\$\(mktemp -d\); git archive[^`]*)`', open(sys.argv[1], encoding="utf-8").read())
 if not m:
-    sys.exit(1)
-cmd = " ".join(m[1].split()).replace("<base>", "main") + '; cat "$d/.agents/skills/s"; rm -rf "$d"'
-env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+    sys.exit(2)
+cmd = " ".join(m[1].split()).replace("<base>", "main") + '; st=$?; cat "$d/.agents/skills/s"; rm -rf "$d"; exit $st'
+env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+env.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
            GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
 with tempfile.TemporaryDirectory() as repo:
     def git(*a):
@@ -673,6 +674,7 @@ with tempfile.TemporaryDirectory() as repo:
 sys.exit(0 if r.returncode == 0 and r.stdout == "base" else 1)
 PY
 then echo "== conflicts.md: the base-copy command extracts the base branch's scanner"
+elif [ $? = 2 ]; then echo "== conflicts.md: the base-copy command (d=\$(mktemp -d); git archive ...) is MISSING"; fail=1
 else echo "== conflicts.md: the base-copy command does NOT extract the base branch's copy"; fail=1
 fi
 # One version for both skills: VERSION, each SKILL.md metadata.version and the newest CHANGELOG entry.
