@@ -10,8 +10,8 @@ Tags: [#pr #review #severity #verdict #reference]
 | Severity | Definition | Effect |
 |---|---|---|
 | **CRITICAL** | Will cause data loss, a security breach, or a production outage, or breaks an invariant the host project declares non-negotiable | Blocks the merge, under either setting |
-| **WARNING** | Likely to cause a bug in an edge case, degrade performance, or confuse a maintainer. Includes missing tests for new logic | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fix now, or declare as debt with a named owner |
-| **NOTE** | Style, minor improvement, documentation gap, question, praise | Does not block. Author's discretion, recorded as debt |
+| **WARNING** | Likely to cause a bug in an edge case, degrade performance, or confuse a maintainer | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fix now, or declare as debt with a named owner |
+| **NOTE** | Style, minor improvement, documentation gap, missing test for new logic, question, praise | Does not block. Author's discretion, recorded as debt |
 
 ### Project invariants are read, not assumed
 
@@ -28,10 +28,28 @@ not demote one: the definitions above decide.
 
 ### Where missing tests land
 
-Missing tests for new logic are a **WARNING**. They become a **CRITICAL** only when the untested
-code is itself CRITICAL-class: an authorization check, a data migration, a money calculation, an
-invariant guard. The reason is the same as for promotion: absence of a test is a risk, not a
-failure, and a blocker with no failure scenario is how a cycle stops terminating.
+Missing tests for new logic are a **NOTE**, one per change, not one per function or file. They are a
+**WARNING** only when one of these holds:
+
+- the change fixes a bug or alters existing behaviour, and no test would fail if it were undone;
+- the change removes or weakens a test;
+- the host project's own rules require a test with the change.
+
+They become a **CRITICAL** only when the untested code guards an invariant the host project declares
+non-negotiable. Money, authorization and migrations are not such invariants unless the project says
+so. Absence of a test is a risk, not a failure, and a blocker with no failure scenario is how a cycle
+stops terminating. A test that exists but cannot fail is a defect of its own, not a missing test.
+
+### What a WARNING has to show
+
+A WARNING names a failure, or a maintenance cost, that follows from what the diff and the reachable
+code show. Hardening the change did not set out to do (more validation, a retry, a `try`/`catch`),
+and a scenario that holds only if code you have not seen fails to handle it, are a **NOTE** or a
+`question:`.
+
+This rule never lowers a CRITICAL, and never lowers a finding that the
+[security](security-checklist.md) or [privacy](privacy-checklist.md) checklist grades WARNING: an
+unpinned action, a hit with no demonstrable path, a missing control with no exposure yet.
 
 ### Promotion cap
 

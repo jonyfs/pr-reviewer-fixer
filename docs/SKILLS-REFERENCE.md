@@ -82,8 +82,8 @@ Only comments from a login in `REVIEW_MARKER_AUTHORS` count, and an edited comme
 | Severity | Meaning | Blocks by default? |
 |---|---|---|
 | 🔴 CRITICAL | Data loss, a security breach, an outage, or a broken rule the project declares non-negotiable | Yes |
-| 🟡 WARNING | A likely bug in an edge case, or a missing test for new logic | Only with `REVIEW_BLOCK_AT=warning` |
-| 🔵 NOTE | Style, a documentation gap, a question | No |
+| 🟡 WARNING | A likely bug in an edge case | Only with `REVIEW_BLOCK_AT=warning` |
+| 🔵 NOTE | Style, a documentation gap, a missing test for new logic, a question | No |
 
 A critical finding must include a failing scenario. A warning that blocks must include a `scenario:`.
 

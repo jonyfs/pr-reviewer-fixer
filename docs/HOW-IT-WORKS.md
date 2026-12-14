@@ -194,8 +194,8 @@ flowchart TD
    | Severity | Meaning | Blocks? |
    |---|---|---|
    | CRITICAL | Data loss, a security breach, a production outage, or a broken invariant the project calls non-negotiable | Yes |
-   | WARNING | A likely bug in an edge case, a performance or maintainability problem, missing tests for new logic | No by default. Yes with `REVIEW_BLOCK_AT=warning`, and it then needs a `scenario:` naming an input that fails |
-   | NOTE | Style, a small improvement, a doc gap, a question | No |
+   | WARNING | A likely bug in an edge case, a performance or maintainability problem | No by default. Yes with `REVIEW_BLOCK_AT=warning`, and it then needs a `scenario:` naming an input that fails |
+   | NOTE | Style, a small improvement, a doc gap, a missing test for new logic, a question | No |
 
    The verdict is arithmetic: one or more blocking findings (CRITICAL, plus WARNING when
    `REVIEW_BLOCK_AT=warning`) means `BLOCKED`, otherwise `PASSED`. `PASSED` means

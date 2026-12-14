@@ -20,7 +20,7 @@ You can still approve or request changes yourself.
 ### What is the difference between a warning and a critical?
 
 A critical finding is data loss, a security breach, an outage, or a broken rule your project declares
-non-negotiable. It always blocks. A warning is a likely bug or a missing test. It does not block unless
+non-negotiable. It always blocks. A warning is a likely bug; a missing test is usually a note. It does not block unless
 you set `REVIEW_BLOCK_AT=warning`. Notes never block.
 
 ### The reviewer says `BLOCKED`, but I think it is wrong. What now?

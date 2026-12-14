@@ -15,7 +15,7 @@ Evaluate every applicable dimension. Design is the highest-leverage; judge it be
 | **Readability / maintainability** | Descriptive but not unwieldy names; comments explain *why* not *what*; small single-purpose functions; dead code removed; consistent with local style. |
 | **Security** | See [security-checklist.md](security-checklist.md), keyed to the OWASP Top 10:2025 with ASVS 5.0.0 for depth. A confirmed risk is CRITICAL when it is exploitable, WARNING otherwise. |
 | **Performance** | Flag only when it matters: N+1 queries, unbounded loops/allocations, sync I/O in hot paths, missing pagination/indexes, avoidable copies. Do not micro-optimize without evidence. |
-| **Testing / coverage** | Tests exist and are meaningful; fail when code breaks; cover edge/error paths, not just happy path; deterministic (no flakiness); names document intent. Missing tests for new logic is a real review concern. |
+| **Testing / coverage** | Tests exist and are meaningful; fail when code breaks; cover edge/error paths, not just happy path; deterministic (no flakiness); names document intent. Severity of a missing test: [severity-and-verdict.md](severity-and-verdict.md), "Where missing tests land". |
 | **Error handling** | Errors caught at the right level; no swallowed exceptions; failures observable (logged/metric); resources closed; graceful degradation; no sensitive data in error messages. |
 | **Concurrency** | Shared mutable state guarded; no deadlock / lock-ordering issues; atomic check-then-act; thread-safe collections; async cancellation/timeouts. |
 | **API / backward-compat** | Signature changes additive or versioned; no breaking wire/serialization changes; deprecation path; safe defaults; contract documented. |
