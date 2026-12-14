@@ -19,7 +19,7 @@ The fixer starts when any of these holds at the **current head**:
    block and one closure comment.
 3. A report carries WARNINGS the owner asked to close, with a `findings` block.
 4. A human or bot comment or a failing required check appears and the user named the PR. Or a person
-   invoked either skill, the head is PASSED, and `scripts/fetch-feedback.py <pr> --pending` lists trusted
+   invoked either skill, the verdict at the head is PASSED, and `scripts/fetch-feedback.py <pr> --pending` lists trusted
    reviewer feedback nobody has answered: the review loop dispatches **comment-only mode**
    ([harness-loop.md](harness-loop.md), "Pending reviewer feedback"). A conflict
    starts it too ([conflicts.md](conflicts.md)).

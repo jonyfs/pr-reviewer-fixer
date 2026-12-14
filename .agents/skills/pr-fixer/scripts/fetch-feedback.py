@@ -50,9 +50,13 @@ PENDING. The review loop dispatches the fixer on the comment lane when a person 
 this list is not empty, so it holds only trusted feedback nobody has answered: an item whose action
 is `act` and that is either a review-thread comment after the fixer's last reply in its thread (or
 in a thread the fixer never replied to), or a review (CHANGES_REQUESTED or COMMENTED, never
-APPROVED) or an issue comment created after the newest `pr-fixer-closure` marker posted by a login
-in REVIEW_MARKER_AUTHORS and not edited by another login. With no such closure, every such review
-and issue comment is pending. A closure marker typed by anyone else answers nothing.
+APPROVED) or an issue comment whose url (or node id) no `pr-fixer-closure` comment names. Only a
+closure posted by a login in REVIEW_MARKER_AUTHORS and not edited by another login answers: a
+closure marker typed by anyone else answers nothing. Naming, not time, is what answers, so a comment
+posted while the fixer works, or a review started before a closure and submitted after it, stays
+pending until a closure names it. Never pending either: what the skills write under the reviewer's
+login, an inline finding comment (`[C1] ...`) or a comment that opens with a skill banner
+(`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**`), such as a report overflow.
 
 TRUST. A comment is acted on only when its author is the repository OWNER, a MEMBER or
 COLLABORATOR whose permission on the repository is admin, maintain or write (looked up once per
@@ -107,6 +111,8 @@ WRITE_PERMS = {"admin", "maintain", "write"}
 MARKER_PREFIXES = ("<!-- adversarial-review:", "<!-- pr-fixer-closure:", "<!-- pr-merge-fixer-closure:",
                    "<!-- pr-skill-status:", "<!-- pr-skill-extension:")
 CLOSURE_PREFIX = "<!-- pr-fixer-closure:"
+SKILL_TEXT = re.compile(r"(?:\[[CWN][0-9]+\]|\U0001F916 \*\*Written by pr-reviewer\*\*|"
+                        r"\U0001F527 \*\*Written by pr-fixer\*\*)")
 FIXER_REPLY = re.compile(r"(?:Closed in [0-9a-f]{7,40} \(|Declined \(|Escalated \()", re.ASCII)
 AUTHOR = "author{login __typename} authorAssociation isMinimized"
 QUERIES = {
@@ -353,22 +359,24 @@ def main():
         it = item(c, "issue_comment")
         it.update({"thread_id": None, "path": None, "line": None, "state": "open"})
         items.append(it)
-    # The newest trusted fixer closure answers every review and issue comment written before it.
-    closures = [it["created_at"] or "" for it in items
-                if it["source"] == "issue_comment" and it["body"].lstrip().startswith(CLOSURE_PREFIX)
-                and (it["author"] or "").lower() in reviewer
-                and not (it["edited"] and (it["editor"] or "").lower() != (it["author"] or "").lower())]
-    last_closure = max(closures, default="")
+    # A trusted fixer closure answers each review and issue comment it names by url or node id.
+    answered = "\n".join(it["body"] for it in items
+                         if it["source"] == "issue_comment" and it["body"].lstrip().startswith(CLOSURE_PREFIX)
+                         and (it["author"] or "").lower() in reviewer
+                         and not (it["edited"] and (it["editor"] or "").lower() != (it["author"] or "").lower()))
     for it in items:
-        if it["action"] != "act":
+        after_fixer = it.pop("_after_fixer", None)
+        skill_text = (it["author"] or "").lower() in reviewer and bool(SKILL_TEXT.match(it["body"].lstrip()))
+        if it["action"] != "act" or skill_text:
             it["pending"] = False
         elif it["source"] == "review_thread":
-            it["pending"] = it.pop("_after_fixer")
+            it["pending"] = bool(after_fixer)
         elif it["source"] == "review" and it["state"] not in ("CHANGES_REQUESTED", "COMMENTED"):
             it["pending"] = False
         else:
-            it["pending"] = (it["created_at"] or "") > last_closure
-        it.pop("_after_fixer", None)
+            # A whole reference only: issuecomment-12 is not named by issuecomment-123.
+            it["pending"] = not any(ref and re.search(r"(?<![0-9A-Za-z_-])" + re.escape(ref) + r"(?![0-9A-Za-z_-])", answered)
+                                    for ref in (it["url"], it["id"]))
     if pending_only:
         items = [it for it in items if it["pending"]]
     json.dump(items, sys.stdout, indent=1)

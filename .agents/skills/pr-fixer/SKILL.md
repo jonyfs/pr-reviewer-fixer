@@ -137,7 +137,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. A comment-only run waits for a PASSED marker at the head instead, runs
    the comment lane alone on `scripts/fetch-feedback.py <pr> --pending`, and posts its closure comment even
-   when it pushes nothing, since that comment is what answers the reviews and issue comments it read.
+   when it pushes nothing, since that comment, naming each review and issue comment it read by url, is
+   what answers them. Two such runs at one head carry the same `cycle=`; the newer closure is the one
+   filter F3 reads.
    When the budget is spent, do not start: `budget` says `ask`
    and the review loop agent asks the person (below). Do not start either while the pull request
    carries `review:needs-human`.
