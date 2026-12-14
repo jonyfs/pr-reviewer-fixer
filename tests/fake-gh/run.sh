@@ -32,7 +32,7 @@ SHARD="${SHARD:-1/1}"
 [[ $SHARD =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
   || { echo "SHARD must be i/n with 1 <= i <= n, got '$SHARD'" >&2; exit 2; }
 SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"
-PART=0; REAL_RC="$RC"; REAL_GATE="$GATE"; REAL_RCABS="$RCABS"; printf '#!/bin/sh\nexit 0\n' >"$W/noop.sh"; chmod +x "$W/noop.sh"
+PART=0; REAL_RC="$RC"; REAL_GATE="$GATE"; REAL_RCABS="$RCABS"; printf '%s\n' '#!/bin/sh' "''':'" 'exit 0' "'''" >"$W/noop.sh"; chmod +x "$W/noop.sh"
 part() {
   if [ $((PART % SHARD_N)) = $((SHARD_I - 1)) ]; then ON=1; RC="$REAL_RC"; GATE="$REAL_GATE"; RCABS="$REAL_RCABS"
   else ON=0; RC="$W/noop.sh"; GATE="$W/noop.sh"; RCABS="$W/noop.sh"; fi

@@ -126,7 +126,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    from step 2 to "Conflicts with the base". A conflict-only run still stops on `review:needs-human`:
    read `gh pr view <pr> --json labels` before `fix`, which withdraws that label. When the label is there,
    or the read fails, stop before `fix` and tell the person; no request in the session lifts it for a conflict-only run (the person answers `continue N` to the review
-   loop, or pushes a resolution). Read the marker at the head (`scripts/review-cycle.sh status`). While
+   loop, which does not apply at the hard ceiling, or pushes a resolution). Read the marker at the head (`scripts/review-cycle.sh status`). While
    waiting, take no state-changing action. The cycle number c is `B_CYCLE` from
    `scripts/review-cycle.sh budget`, the highest trusted `pass=`, and c - 1 cycles are done. While cycles done are below the allowed budget (5, plus any
    granted extension), start cycle c. When the budget is spent, do not start: `budget` says `ask`
@@ -153,7 +153,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `REVIEW_BLOCK_AT=warning`; the scripts refuse to judge it under another setting. Classify the PR
    into lanes: finding, comment, check, approval (a conflict is settled before them; see step 5).
    [references/lanes.md](references/lanes.md)
-5. **Resolve lanes.** Writing lanes run one at a time, in the order findings, comments, checks. Read-only
+5. **Resolve lanes.** After an escalated conflict, no writing lane runs. Writing lanes run one at a time, in the order findings, comments, checks. Read-only
    lanes (triage, classification) may run beside them. When the pull request is `DIRTY` or
    `CONFLICTING`, resolve the conflicts first ("Conflicts with the base"): a fix on a conflicted branch
    would be proven against a tree that will not merge.
@@ -253,7 +253,9 @@ merges the pull request itself. Full playbook: [references/conflicts.md](referen
 
 ```mermaid
 flowchart TD
-    C[review-cycle.sh fix <pr>] -->|refused| R[Stop before any write]
+    L[Read the labels] -->|review:needs-human on a conflict-only run| S[Stop, tell the person]
+    L --> C[review-cycle.sh fix <pr>]
+    C -->|refused| R[Stop before any write]
     C -->|exit 0| D[Merge base into head]
     D --> E[Classify each conflicted file]
     E -->|any file to escalate| G[merge --abort, closure: escalated]
@@ -263,7 +265,7 @@ flowchart TD
     I -->|pass| K[Commit, push-guard, push, stale, merge closure]
 ```
 
-1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge, unless the run is halted: see step 1
+1. **Guard first**: `scripts/review-cycle.sh fix <pr>` before the merge (run it from the installed copy), unless the run is halted: see step 1
    of the workflow (a conflict-only run reads the labels first and stops on `review:needs-human`). On a reviewed or unreviewed
    pull request (already done when step 2 of the workflow ran). After a `stale`, run it again.
 2. **Merge** `origin/<base>` into the head and list the conflicted files. More than

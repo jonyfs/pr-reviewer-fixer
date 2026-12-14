@@ -89,6 +89,14 @@ out="$(runu "$B2" cache2b "$REL" --yes)"; rc=$?
 check "old pr-merge-fixer folder: exit 0, replaced by a retired stub at the new version" eval \
   '[ $rc = 0 ] && [ "$(ver "$B2/pr-fixer")" = "$NEW" ] && [ "$(ver "$B2/pr-merge-fixer")" = "$NEW" ] && grep -q "^description: Retired" "$B2/pr-merge-fixer/SKILL.md"'
 
+# 3c. The plan, before any yes, names the skill an old install gains (PR 166 N5).
+B3="$W/b3"; mkinstall "$B3"; mv "$B3/pr-fixer" "$W/b3-fixer"; mkdir -p "$B3/pr-merge-fixer/scripts"
+cp "$B2/pr-merge-fixer/SKILL.md" "$B3/pr-merge-fixer/"; sed -i.bak "s/$NEW/$OLD/" "$B3/pr-merge-fixer/SKILL.md"; rm "$B3/pr-merge-fixer/SKILL.md.bak"
+cp "$W/b3-fixer/scripts/check-version.sh" "$B3/pr-merge-fixer/scripts/"
+out="$(runu "$B3" cache2c "$REL")"; rc=$?
+check "plan without --yes says an old install gains pr-fixer, and installs nothing" eval \
+  '[ $rc = 0 ] && printf %s "$out" | grep -q "adds pr-fixer, which edits code" && [ ! -e "$B3/pr-fixer" ]'
+
 # 4. A checksum that does not match is refused and the install is untouched.
 C="$W/c"; mkinstall "$C"; BAD="$W/badrel"; mkrelease "$NEW" "$BAD"
 echo "tampered" >>"$BAD/v$NEW/pr-reviewer-fixer-$NEW.tar.gz"

@@ -803,6 +803,7 @@ else
 fi
 # PR 165 N17, N18, N19 and PR 166 W1, W2, W5, W6: wording guards.
 for check in \
+  ".agents/skills/pr-reviewer/references/harness-loop.md|does not come here then: it stops|without pr-fixer the fix row stops instead of going to step 0 (PR 165 N8)" \
   ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and do not go to step 0; stop|the fix row stops while the halt stands (PR 166 W6)" \
   ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and go to step 1|the loop does not dispatch a merge on a halted pull request (PR 166 W5)" \
   ".agents/skills/pr-fixer/SKILL.md|unless the run is halted: see step 1|the conflict section reads the halt before fix (PR 166 W1)" \

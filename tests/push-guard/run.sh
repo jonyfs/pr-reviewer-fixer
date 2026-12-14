@@ -18,7 +18,7 @@ PASS=0; FAIL=0; ROWS=()
 SHARD="${SHARD:-1/1}"
 [[ $SHARD =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
   || { echo "SHARD must be i/n with 1 <= i <= n, got '$SHARD'" >&2; exit 2; }
-SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"; SHARD_I="${SHARD_I:-1}"; SHARD_N="${SHARD_N:-1}"
+SHARD_I="${BASH_REMATCH[1]}"; SHARD_N="${BASH_REMATCH[2]}"
 PART=0; REAL_PG="$PG"; printf '#!/bin/sh\nexit 0\n' >"$W/noop.sh"; chmod +x "$W/noop.sh"
 part() { if [ $((PART % SHARD_N)) = $((SHARD_I - 1)) ]; then ON=1; PG="$REAL_PG"; else ON=0; PG="$W/noop.sh"; fi; PART=$((PART+1)); }
 part
@@ -49,7 +49,7 @@ runenv() { local e="$1"; shift; (cd "$W/repo" && env "$e" "$PG" 7 "$@") >"$W/out
 pick_ul() { local all; all="$(cat)"
   printf '%s\n' "$all" | grep -iE '^(en_US|C)\.utf-?8$' | head -n 1 | grep . || printf '%s\n' "$all" | grep -iE 'utf-?8' | head -n 1; }
 UL="$(locale -a 2>/dev/null | pick_ul)"
-[ -n "$UL" ] || { UL=C; ROWS+=("SKIP | no UTF-8 locale on this host: the U+2028, mañana and bash 3.2 rows cannot fail here"); }
+[ -n "$UL" ] || { UL=C; [ "$SHARD_I" != 1 ] || ROWS+=("SKIP | no UTF-8 locale on this host: the U+2028, mañana and bash 3.2 rows cannot fail here"); }
 g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q; g checkout -q -b main; }
 mkdir -p "$W/repo/src" "$W/repo/tests"
 echo a >"$W/repo/src/a.ts"; echo b >"$W/repo/src/b.ts"

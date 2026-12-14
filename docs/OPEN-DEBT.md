@@ -49,6 +49,14 @@ Checked against `main` after release 0.28.1.
 - Closed in 0.28.1 or in this change: PR 152 N5, N6 and N7; PR 156 N1 and N2 (the guard regex and the CODEOWNERS sentence, closed in PR 156); PR 157 N1 and N2 (the 0.28.1 bullets restyled and the pinned phrase listed here, the v0.28.1 release body corrected too); PR 154 N1 and N3 (closed in PR 155); PR 155 N1 and N2 (the changelog line; the GitHub release body of v0.28.0 was corrected too); PR 149 N2 (`REVIEW_GATE_MODE` in `docs/index.html` and `docs/llms.txt`); PR 151 N2 (the watch without `pr-fixer`); PR 151 N4 (step 7 no longer starts after a delivery, 0.28.0).
 - Accepted by design, nothing to do: PR 149 N1 (the observe-mode notice says "no trusted PASSED marker"; exit 1 also covers a BLOCKED marker, and changing the text means editing the workflow, both templates and their test fixtures for no change in behaviour), PR 149 N3, PR 150 N3 and N4, PR 151 N1, N3 and N5, PR 152 N1 and N4, PR 153 N4 and N5, PR 155 N3 and N4, PR 154 N2, PR 156 N3 to N5, PR 157 N3 to N5, PR 158 N5. PR 158 N1 to N4 (pass 1) and N6 and N7 (pass 2) were closed in the pull request itself.
 
+## Notes from pull requests 165 to 168 (2026-12-14)
+
+Checked against `main` after release 0.31.1.
+
+- Already closed on `main`: PR 165 N16, N17, N18 and N19.
+- Closed in this change: PR 165 N8 and N11 to N15; PR 166 N3, N5, N7 and N10 to N13 (PR 166 N1, N2, N4 and N6 are not in its declared-debt block); PR 167 N3, N4 and N7; PR 168 N3.
+- Accepted by design, nothing to do: PR 165 N5 (a dry run only reads the version and removes its scratch folder), N7 (the stub stays until a person deletes it) and N9 (the real 0.30.0 `update.sh` was run by hand); PR 166 N8 (skill text is guarded by wording) and N9 (the loop reads the labels again before a `fix` dispatch); PR 167 N1 (the row runs in every shard) and N6 (no timing threshold is loosened); PR 168 N1 (no effect) and N2 (no macOS CI job, see PR 97 N3).
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
