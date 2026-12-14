@@ -23,6 +23,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   lens sample, a deploy that does not wait for its rollout and an unneeded dependency. A project that
   wants missing tests to be a WARNING says so in its rules; a WARNING blocks only under
   `REVIEW_BLOCK_AT=warning`.
+- **Safer conflict runs and upgrades** (debt of 0.31.0 and 0.31.1). A conflict-only run always scans the
+  commit messages itself, runs the hidden-text scanner from the base branch's copy of the skills, never the
+  pull request's, and leaves the PR text and commit messages out of a resolver's brief when the scan did not
+  run. The review loop stops before a fixer dispatch when it cannot read the labels. `update.sh` says when
+  an upgrade adds `pr-fixer` in place of `pr-merge-fixer`, as `install.sh` already did.
 - **Design study: specialist personas** (`docs/designs/2026-12-14-specialist-personas.md`). A role
   label alone does not make a better reviewer; context packs and routing by language and domain do. The
   four stances stay. Documentation only.
