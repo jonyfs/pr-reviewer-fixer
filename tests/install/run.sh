@@ -346,6 +346,8 @@ mkdir -p "$W/sel-has" && cp -R "$SRC/pr-reviewer" "$SRC/pr-fixer" "$W/sel-has/"
 r=$(ins --target "$W/sel-has" --skill pr-merge-fixer); check "no 'adds pr-fixer' line when pr-fixer is already installed (PR 166 W3)" eval '[ $r = 0 ] && ! grep -q "adds pr-fixer" "$W/out"'
 mkdir -p "$W/sel-up/pr-merge-fixer" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-up/pr-merge-fixer/SKILL.md"
 r=$(ins --target "$W/sel-up"); check "the default --skill says it adds pr-fixer to a pr-merge-fixer install (PR 166 W4)" eval '[ $r = 0 ] && grep -q "adds pr-fixer.*edits code and pushes" "$W/out"'
+mkdir -p "$W/sel-fx/pr-merge-fixer" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-fx/pr-merge-fixer/SKILL.md"
+r=$(ins --target "$W/sel-fx" --skill pr-fixer); check "--skill pr-fixer over a pr-merge-fixer folder says it adds pr-fixer (PR 166 N7)" eval '[ $r = 0 ] && grep -q "adds pr-fixer.*edits code and pushes" "$W/out"'
 # An existing pr-merge-fixer folder becomes a stub that carries the release version, for the 0.30.0 update.sh.
 mkdir -p "$W/sel-old/pr-merge-fixer/scripts" && printf -- '---\nname: pr-merge-fixer\n---\n' >"$W/sel-old/pr-merge-fixer/SKILL.md" && : >"$W/sel-old/pr-merge-fixer/scripts/push-guard.sh"
 r=$(ins --target "$W/sel-old" --skill pr-reviewer,pr-fixer,pr-merge-fixer --yes); check "an old install gets the retired stub with the new version" eval '[ $r = 0 ] && grep -q "^description: Retired" "$W/sel-old/pr-merge-fixer/SKILL.md" && [ ! -e "$W/sel-old/pr-merge-fixer/scripts/push-guard.sh" ] && [ "$("$W/sel-old/pr-merge-fixer/scripts/check-version.sh" --installed)" = "$(cat "$ROOT/VERSION")" ]'

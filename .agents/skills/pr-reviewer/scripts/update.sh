@@ -190,6 +190,9 @@ print("older" if a < b else "same" if a == b else "newer")' "$v" "$latest")"
 
   local archive="pr-reviewer-fixer-$latest.tar.gz"
   echo "update: would install $latest into $skills_dir ($sk), archive $archive from $base_label"
+  if [ -d "$skills_dir/pr-merge-fixer" ] && [ ! -e "$skills_dir/pr-fixer" ]; then
+    echo "update: this adds pr-fixer, which edits code and pushes, in place of the retired pr-merge-fixer"
+  fi
   if [ "$yes" = 0 ]; then
     echo "update: nothing changed. Run again with --yes to install it."
     return 0

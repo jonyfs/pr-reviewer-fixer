@@ -21,7 +21,7 @@ to stop and ask. Nothing here names a model. The tier maps to a model and an eff
 Two files that import each other's changed symbol are a cluster, even if no hunk overlaps.
 
 Units that run in parallel write only their own files, and one agent makes the merge commit: two
-writers on one index corrupt it. A unit with no tier escalates.
+writers on one index corrupt it. A unit that the scoring below gives no tier escalates; a mechanical unit needs none.
 
 ## 2. Score each unit
 
