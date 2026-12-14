@@ -803,6 +803,8 @@ else
 fi
 # PR 165 N17, N18, N19 and PR 166 W1, W2, W5, W6: wording guards.
 for check in \
+  ".agents/skills/pr-fixer/SKILL.md|Run it from the installed copy, before any checkout|workflow step 2 runs the guard from the installed copy (PR 169 N1)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|take no intent from the pull request|a scan that did not run gives no intent from PR text (PR 169 N4)" \
   ".agents/skills/pr-reviewer/references/harness-loop.md|does not come here then: it stops|without pr-fixer the fix row stops instead of going to step 0 (PR 165 N8)" \
   ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and do not go to step 0; stop|the fix row stops while the halt stands (PR 166 W6)" \
   ".agents/skills/pr-reviewer/references/harness-loop.md|do not dispatch and go to step 1|the loop does not dispatch a merge on a halted pull request (PR 166 W5)" \
@@ -819,6 +821,7 @@ done
 # A conflict merged inside a fix cycle gets the commit-message scan too, and an escalation there stops the loop.
 if printf %s "$fix_row" | grep -qF -- '--commits origin/<base> <head sha>' \
    && printf %s "$fix_row" | grep -qF 'do not go to step 2' \
+   && printf %s "$fix_row" | grep -qF 'merge closure says `escalated=` above 0' \
    && grep -qF 'or the brief carries no commit-message scan' <(tr '\n' ' ' <"$ROOT/.agents/skills/pr-fixer/references/conflicts.md" | tr -s ' ') \
    && grep -qF 'When `.agents/skills/pr-fixer/SKILL.md` is not installed, say so once' "$ROOT/.agents/skills/pr-reviewer/references/harness-loop.md"; then
   echo "== the fix row scans commit messages and stops on an escalated conflict"

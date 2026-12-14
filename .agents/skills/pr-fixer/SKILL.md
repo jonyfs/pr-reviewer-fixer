@@ -139,6 +139,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    inside the window where the green label is true about the commit and false about the work.
    Always write `<pr>`: with no number the script reads the pull request of the checked-out branch,
    which may be another one. Go on only when the `#<n>` it prints is the pull request you work on.
+   Run it from the installed copy, before any checkout of the pull request's head.
 3. **Load state.** Head, base, draft, head writability (fork, maintainer edits, write access),
    mergeability, review decision, failing checks, comments with prior outcomes, changed files.
    Detect a concurrent pass and an interrupted one.
@@ -272,7 +273,8 @@ flowchart TD
    `max_conflict_files` (15) escalates the whole pull request.
 3. **Classify and resolve** each file per the playbook, with tiers from
    [references/conflict-orchestration.md](references/conflict-orchestration.md). Each sub-agent gets
-   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits.
+   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits. When the scan did not run, leave the PR
+   text and commit messages out of the brief and say why.
 4. **Verify, commit, push**: one merge commit that lists each file, class and resolution;
    `review-cycle.sh screen --staged`; `bash -p scripts/push-guard.sh <pr> --allow <file>...`; then
    `review-cycle.sh stale` and one merge closure comment (marker `pr-merge-fixer-closure`).
