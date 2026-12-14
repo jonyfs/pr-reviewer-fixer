@@ -6,7 +6,7 @@
       "file": "calc/calc_test.go",
       "line": 5,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "TestDivide covers only a non-zero divisor, the ErrDivByZero branch has no test"
     }
   ],

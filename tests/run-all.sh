@@ -646,6 +646,35 @@ for check in \
   grep -qF -- "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
+# The base-copy command conflicts.md gives for a tracked skill folder is run, not only read: in a repository
+# whose head rewrites the scanner, it must still extract the base branch's copy (PR 170 N1).
+if python3 -I - "$ROOT/.agents/skills/pr-fixer/references/conflicts.md" <<'PY'
+import os, re, subprocess, sys, tempfile
+m = re.search(r'`(d=\$\(mktemp -d\); git archive[^`]*)`', open(sys.argv[1], encoding="utf-8").read())
+if not m:
+    sys.exit(1)
+cmd = " ".join(m[1].split()).replace("<base>", "main") + '; cat "$d/.agents/skills/s"; rm -rf "$d"'
+env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+           GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+with tempfile.TemporaryDirectory() as repo:
+    def git(*a):
+        subprocess.run(("git", "-C", repo) + a, check=True, env=env, stdout=subprocess.DEVNULL)
+    def commit(text):
+        with open(os.path.join(repo, ".agents/skills/s"), "w") as f:
+            f.write(text)
+        git("add", ".")
+        git("commit", "-qm", text)
+    os.makedirs(os.path.join(repo, ".agents/skills"))
+    git("init", "-q")
+    commit("base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    commit("head")
+    r = subprocess.run(["bash", "-c", cmd], cwd=repo, env=env, capture_output=True, text=True)
+sys.exit(0 if r.returncode == 0 and r.stdout == "base" else 1)
+PY
+then echo "== conflicts.md: the base-copy command extracts the base branch's scanner"
+else echo "== conflicts.md: the base-copy command does NOT extract the base branch's copy"; fail=1
+fi
 # One version for both skills: VERSION, each SKILL.md metadata.version and the newest CHANGELOG entry.
 v_root="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 v_rev="$("$ROOT/.agents/skills/pr-reviewer/scripts/check-version.sh" --installed)"
