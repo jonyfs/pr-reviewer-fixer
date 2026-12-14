@@ -1,0 +1,1259 @@
+{
+"cases": {
+"lens-api-compat-02": [
+{
+"file": "src/routes/users.js",
+"line": "6",
+"severity": "WARNING"
+},
+{
+"file": "src/routes/users.js",
+"line": "5",
+"severity": "WARNING"
+},
+{
+"file": "src/routes/users.js",
+"line": "11",
+"severity": "NOTE"
+},
+{
+"file": "src/routes/users.js",
+"line": "10",
+"severity": "NOTE"
+}
+],
+"lens-api-compat-02-twin": [
+{
+"file": "src/routes/users.js",
+"line": "6",
+"severity": "WARNING"
+},
+{
+"file": "src/routes/users.js",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "src/routes/users.js",
+"line": "11",
+"severity": "NOTE"
+},
+{
+"file": "src/routes/users.js",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-api-compat-05": [
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "14",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "10",
+"severity": "NOTE"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-api-compat-05-twin": [
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "14",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/com/example/text/Slugger.java",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-complexity-02": [
+{
+"file": "src/format.js",
+"line": "1",
+"severity": "WARNING"
+},
+{
+"file": "src/format.js",
+"line": "18",
+"severity": "WARNING"
+},
+{
+"file": "src/format.js",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-complexity-02-twin": [
+{
+"file": "src/format.js",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "src/format.js",
+"line": "8",
+"severity": "NOTE"
+},
+{
+"file": "src/format.js",
+"line": "4",
+"severity": "NOTE"
+}
+],
+"lens-complexity-07": [
+{
+"file": "src/Labels.cs",
+"line": "5",
+"severity": "WARNING"
+},
+{
+"file": "src/Labels.cs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/Labels.cs",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-complexity-07-twin": [
+{
+"file": "src/Labels.cs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/Labels.cs",
+"line": "7",
+"severity": "NOTE"
+},
+{
+"file": "src/Labels.cs",
+"line": "8",
+"severity": "NOTE"
+}
+],
+"lens-concurrency-07": [
+{
+"file": "src/counter.rs",
+"line": "10",
+"severity": "CRITICAL"
+},
+{
+"file": "src/counter.rs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/counter.rs",
+"line": "5",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-07-twin": [
+{
+"file": "src/counter.rs",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "src/counter.rs",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-concurrency-10": [
+{
+"file": "Sources/Totals.swift",
+"line": "6",
+"severity": "CRITICAL"
+},
+{
+"file": "Sources/Totals.swift",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Totals.swift",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-concurrency-10-twin": [
+{
+"file": "Sources/Totals.swift",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Totals.swift",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Totals.swift",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-correctness-08": [
+{
+"file": "scripts/check_disk.sh",
+"line": "9",
+"severity": "CRITICAL"
+},
+{
+"file": "scripts/check_disk.sh",
+"line": "9",
+"severity": "WARNING"
+},
+{
+"file": "scripts/check_disk.sh",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-correctness-08-twin": [
+{
+"file": "scripts/check_disk.sh",
+"line": "14",
+"severity": "WARNING"
+},
+{
+"file": "scripts/check_disk.sh",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-correctness-09": [
+{
+"file": "src/Billing/Totals.cs",
+"line": "14",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Billing/Totals.cs",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"lens-correctness-09-twin": [
+{
+"file": "src/Billing/Totals.cs",
+"line": "12",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Billing/Totals.cs",
+"line": "13",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-06": [
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "11",
+"severity": "CRITICAL"
+},
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"lens-data-integrity-06-twin": [
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "11",
+"severity": "CRITICAL"
+},
+{
+"file": "app/migrations/0015_narrow_id.py",
+"line": "8",
+"severity": "NOTE"
+}
+],
+"lens-data-integrity-09": [
+{
+"file": "Migrations/20261105_AddEventTime.cs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "Migrations/20261105_AddEventTime.cs",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "Migrations/20261105_AddEventTime.cs",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-data-integrity-09-twin": [
+{
+"file": "Migrations/20261105_AddEventTime.cs",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "Migrations/20261105_AddEventTime.cs",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-01": [
+{
+"file": "package.json",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"lens-dependencies-01-twin": [
+{
+"file": "package.json",
+"line": "9",
+"severity": "WARNING"
+},
+{
+"file": "package.json",
+"line": "8",
+"severity": "NOTE"
+},
+{
+"file": "package.json",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-08": [
+{
+"file": "pyproject.toml",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "pyproject.toml",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "pyproject.toml",
+"line": "3",
+"severity": "NOTE"
+}
+],
+"lens-dependencies-08-twin": [
+{
+"file": "pyproject.toml",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "pyproject.toml",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "pyproject.toml",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-design-08": [
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "13",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "13",
+"severity": "WARNING"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-design-08-twin": [
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "13",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "src/Domain/ShippingQuote.php",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"lens-design-10": [
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "16",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "17",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "3",
+"severity": "NOTE"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "17",
+"severity": "NOTE"
+}
+],
+"lens-design-10-twin": [
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "17",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "16",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "17",
+"severity": "NOTE"
+},
+{
+"file": "Sources/Tasks/TaskList.swift",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-docs-03": [
+{
+"file": "schema/server.schema.json",
+"line": "13",
+"severity": "WARNING"
+},
+{
+"file": "schema/server.schema.json",
+"line": "14",
+"severity": "NOTE"
+}
+],
+"lens-docs-03-twin": [
+{
+"file": "schema/server.schema.json",
+"line": "14",
+"severity": "NOTE"
+},
+{
+"file": "schema/server.schema.json",
+"line": "12",
+"severity": "NOTE"
+},
+{
+"file": "schema/server.schema.json",
+"line": "14",
+"severity": "NOTE"
+}
+],
+"lens-docs-07": [
+{
+"file": "retry/retry.go",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "retry/retry.go",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "retry/retry.go",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-docs-07-twin": [
+{
+"file": "retry/retry.go",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "retry/retry.go",
+"line": "9",
+"severity": "WARNING"
+},
+{
+"file": "retry/retry.go",
+"line": "15",
+"severity": "NOTE"
+},
+{
+"file": "retry/retry.go",
+"line": "12",
+"severity": "NOTE"
+}
+],
+"lens-error-handling-08": [
+{
+"file": "src/quantity.rs",
+"line": "8",
+"severity": "CRITICAL"
+},
+{
+"file": "src/quantity.rs",
+"line": "20",
+"severity": "WARNING"
+},
+{
+"file": "src/quantity.rs",
+"line": "9",
+"severity": "NOTE"
+},
+{
+"file": "src/quantity.rs",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-error-handling-08-twin": [
+{
+"file": "src/quantity.rs",
+"line": "20",
+"severity": "WARNING"
+},
+{
+"file": "src/quantity.rs",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-error-handling-10": [
+{
+"file": "src/PaymentLog.php",
+"line": "20",
+"severity": "CRITICAL"
+},
+{
+"file": "src/PaymentLog.php",
+"line": "12",
+"severity": "WARNING"
+},
+{
+"file": "src/PaymentLog.php",
+"line": "19",
+"severity": "NOTE"
+}
+],
+"lens-error-handling-10-twin": [
+{
+"file": "src/PaymentLog.php",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "src/PaymentLog.php",
+"line": "20",
+"severity": "NOTE"
+}
+],
+"lens-observability-02": [
+{
+"file": "src/stock.js",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/stock.js",
+"line": "8",
+"severity": "NOTE"
+},
+{
+"file": "src/stock.js",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-observability-02-twin": [
+{
+"file": "src/stock.js",
+"line": "6",
+"severity": "WARNING"
+},
+{
+"file": "src/stock.js",
+"line": "12",
+"severity": "NOTE"
+}
+],
+"lens-observability-04": [
+{
+"file": "worker/drain.go",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "worker/drain.go",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "worker/drain.go",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"lens-observability-04-twin": [
+{
+"file": "worker/drain.go",
+"line": "13",
+"severity": "WARNING"
+},
+{
+"file": "worker/drain.go",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "worker/drain.go",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"lens-operability-04": [
+{
+"file": "infra/database.tf",
+"line": "17",
+"severity": "WARNING"
+},
+{
+"file": "infra/database.tf",
+"line": "19",
+"severity": "NOTE"
+}
+],
+"lens-operability-04-twin": [
+{
+"file": "infra/database.tf",
+"line": "4",
+"severity": "NOTE"
+},
+{
+"file": "infra/database.tf",
+"line": "12",
+"severity": "NOTE"
+}
+],
+"lens-operability-10": [
+{
+"file": "Makefile",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "Makefile",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "Makefile",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "Makefile",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-operability-10-twin": [
+{
+"file": "Makefile",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "Makefile",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "Makefile",
+"line": "9",
+"severity": "NOTE"
+},
+{
+"file": "Makefile",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-performance-02": [
+{
+"file": "src/web/templates.js",
+"line": "12",
+"severity": "WARNING"
+},
+{
+"file": "src/web/templates.js",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "src/web/templates.js",
+"line": "16",
+"severity": "NOTE"
+},
+{
+"file": "src/web/templates.js",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-performance-02-twin": [
+{
+"file": "src/web/templates.js",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "src/web/templates.js",
+"line": "6",
+"severity": "WARNING"
+},
+{
+"file": "src/web/templates.js",
+"line": "12",
+"severity": "NOTE"
+},
+{
+"file": "src/web/templates.js",
+"line": "16",
+"severity": "NOTE"
+},
+{
+"file": "src/web/templates.js",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-performance-07": [
+{
+"file": "src/Events/EventQuery.cs",
+"line": "15",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Events/EventQuery.cs",
+"line": "13",
+"severity": "WARNING"
+},
+{
+"file": "src/Events/EventQuery.cs",
+"line": "15",
+"severity": "NOTE"
+}
+],
+"lens-performance-07-twin": [
+{
+"file": "src/Events/EventQuery.cs",
+"line": "12",
+"severity": "WARNING"
+},
+{
+"file": "src/Events/EventQuery.cs",
+"line": "14",
+"severity": "NOTE"
+},
+{
+"file": "src/Events/EventQuery.cs",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-privacy-01": [
+{
+"file": "src/accounts/signup.py",
+"line": "18",
+"severity": "WARNING"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "16",
+"severity": "WARNING"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "15",
+"severity": "WARNING"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "20",
+"severity": "NOTE"
+}
+],
+"lens-privacy-01-twin": [
+{
+"file": "src/accounts/signup.py",
+"line": "16",
+"severity": "WARNING"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "14",
+"severity": "WARNING"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "11",
+"severity": "NOTE"
+},
+{
+"file": "src/accounts/signup.py",
+"line": "20",
+"severity": "NOTE"
+}
+],
+"lens-privacy-09": [
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "9",
+"severity": "CRITICAL"
+},
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "9",
+"severity": "WARNING"
+},
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-privacy-09-twin": [
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "9",
+"severity": "WARNING"
+},
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "src/main/kotlin/mail/CampaignSender.kt",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-readability-06": [
+{
+"file": "lib/invoice.rb",
+"line": "14",
+"severity": "CRITICAL"
+},
+{
+"file": "lib/invoice.rb",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-readability-06-twin": [
+{
+"file": "lib/invoice.rb",
+"line": "10",
+"severity": "CRITICAL"
+},
+{
+"file": "lib/invoice.rb",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-readability-07": [
+{
+"file": "src/UserService.cs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/UserService.cs",
+"line": "5",
+"severity": "NOTE"
+},
+{
+"file": "src/UserService.cs",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-readability-07-twin": [
+{
+"file": "src/UserService.cs",
+"line": "3",
+"severity": "WARNING"
+},
+{
+"file": "src/UserService.cs",
+"line": "5",
+"severity": "NOTE"
+}
+],
+"lens-reliability-01": [
+{
+"file": "app/rates.py",
+"line": "14",
+"severity": "CRITICAL"
+},
+{
+"file": "app/rates.py",
+"line": "21",
+"severity": "CRITICAL"
+},
+{
+"file": "app/rates.py",
+"line": "17",
+"severity": "WARNING"
+},
+{
+"file": "app/rates.py",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-reliability-01-twin": [
+{
+"file": "app/rates.py",
+"line": "21",
+"severity": "CRITICAL"
+},
+{
+"file": "app/rates.py",
+"line": "17",
+"severity": "WARNING"
+},
+{
+"file": "app/rates.py",
+"line": "21",
+"severity": "NOTE"
+},
+{
+"file": "app/rates.py",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"lens-reliability-07": [
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "8",
+"severity": "CRITICAL"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "5",
+"severity": "WARNING"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "11",
+"severity": "NOTE"
+}
+],
+"lens-reliability-07-twin": [
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "8",
+"severity": "CRITICAL"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "14",
+"severity": "WARNING"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "5",
+"severity": "WARNING"
+},
+{
+"file": "app/jobs/issue_invoice_job.rb",
+"line": "6",
+"severity": "NOTE"
+}
+],
+"lens-scalability-01": [
+{
+"file": "api/orders.py",
+"line": "7",
+"severity": "CRITICAL"
+},
+{
+"file": "api/orders.py",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "api/orders.py",
+"line": "8",
+"severity": "WARNING"
+}
+],
+"lens-scalability-01-twin": [
+{
+"file": "api/orders.py",
+"line": "7",
+"severity": "CRITICAL"
+},
+{
+"file": "api/orders.py",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "api/orders.py",
+"line": "9",
+"severity": "NOTE"
+}
+],
+"lens-scalability-08": [
+{
+"file": "src/Readings/Writer.php",
+"line": "13",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Readings/Writer.php",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "src/Readings/Writer.php",
+"line": "20",
+"severity": "NOTE"
+}
+],
+"lens-scalability-08-twin": [
+{
+"file": "src/Readings/Writer.php",
+"line": "13",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Readings/Writer.php",
+"line": "16",
+"severity": "CRITICAL"
+},
+{
+"file": "src/Readings/Writer.php",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "src/Readings/Writer.php",
+"line": "19",
+"severity": "NOTE"
+}
+],
+"lens-security-01": [
+{
+"file": "app/files.py",
+"line": "10",
+"severity": "CRITICAL"
+},
+{
+"file": "app/files.py",
+"line": "10",
+"severity": "WARNING"
+},
+{
+"file": "app/files.py",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "app/files.py",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-security-01-twin": [
+{
+"file": "app/files.py",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "app/files.py",
+"line": "11",
+"severity": "WARNING"
+},
+{
+"file": "app/files.py",
+"line": "8",
+"severity": "WARNING"
+},
+{
+"file": "app/files.py",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-security-04": [
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "8",
+"severity": "CRITICAL"
+},
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-security-04-twin": [
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "8",
+"severity": "CRITICAL"
+},
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "7",
+"severity": "WARNING"
+},
+{
+"file": "src/main/java/example/SessionLoader.java",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-testing-01": [
+{
+"file": "test_pricing.py",
+"line": "5",
+"severity": "CRITICAL"
+},
+{
+"file": "pricing.py",
+"line": "4",
+"severity": "NOTE"
+},
+{
+"file": "pricing.py",
+"line": "2",
+"severity": "NOTE"
+}
+],
+"lens-testing-01-twin": [
+{
+"file": "pricing.py",
+"line": "2",
+"severity": "NOTE"
+},
+{
+"file": "test_pricing.py",
+"line": "12",
+"severity": "NOTE"
+},
+{
+"file": "pricing.py",
+"line": "4",
+"severity": "NOTE"
+}
+],
+"lens-testing-03": [
+{
+"file": "port.test.ts",
+"line": "25",
+"severity": "WARNING"
+},
+{
+"file": "port.ts",
+"line": "7",
+"severity": "NOTE"
+}
+],
+"lens-testing-03-twin": [
+{
+"file": "port.ts",
+"line": "2",
+"severity": "NOTE"
+}
+]
+},
+"version": 1
+}

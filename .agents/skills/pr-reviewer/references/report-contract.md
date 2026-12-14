@@ -65,7 +65,7 @@ below say where.
 
 | ID | Where | Dimension | Claim | Proposed owner |
 |---|---|---|---|---|
-| **W1** | `src/auth/session.ts:80` | testing | No test for the refresh path. | the author |
+| **W1** | `src/auth/session.ts:80` | testing | No test fails if the refresh-path fix is undone. | the author |
 
 ### 🔵 Notes (declared debt)
 
@@ -134,7 +134,7 @@ findings:
     line: 80
     dimension: testing
     stance: new-hire
-    claim: "No test for the refresh path"
+    claim: "No test fails if the refresh-path fix is undone"
     suggested_fix: "Add a test for refresh with a revoked token"
     owner_proposed: "author"
     testable: yes

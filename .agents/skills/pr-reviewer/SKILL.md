@@ -54,8 +54,8 @@ author reviewing themselves.
 | Severity | Meaning | Effect |
 |---|---|---|
 | **CRITICAL** | Data loss, security breach, production outage, or a break of an invariant the host project declares as non-negotiable in its constitution / `CLAUDE.md` / `AGENTS.md` | Blocks, under either setting |
-| **WARNING** | Likely bug in an edge case, performance or maintainability problem, missing tests for new logic | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fixed now or declared as debt with a named owner |
-| **NOTE** | Style, minor improvement, documentation gap, question, praise | Does not block |
+| **WARNING** | Likely bug in an edge case, performance or maintainability problem | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fixed now or declared as debt with a named owner |
+| **NOTE** | Style, minor improvement, documentation gap, missing test for new logic ([where it lands](references/severity-and-verdict.md)), question, praise | Does not block |
 
 What blocks is the setting `REVIEW_BLOCK_AT`. At `critical` (the default) only a CRITICAL blocks. At
 `warning` a WARNING blocks too, and `warning >= 1` is also **BLOCKED**. A blocking WARNING carries a
