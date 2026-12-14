@@ -821,6 +821,7 @@ done
 # A conflict merged inside a fix cycle gets the commit-message scan too, and an escalation there stops the loop.
 if printf %s "$fix_row" | grep -qF -- '--commits origin/<base> <head sha>' \
    && printf %s "$fix_row" | grep -qF 'do not go to step 2' \
+   && printf %s "$fix_row" | grep -qF 'merge closure says `escalated=` above 0' \
    && grep -qF 'or the brief carries no commit-message scan' <(tr '\n' ' ' <"$ROOT/.agents/skills/pr-fixer/references/conflicts.md" | tr -s ' ') \
    && grep -qF 'When `.agents/skills/pr-fixer/SKILL.md` is not installed, say so once' "$ROOT/.agents/skills/pr-reviewer/references/harness-loop.md"; then
   echo "== the fix row scans commit messages and stops on an escalated conflict"

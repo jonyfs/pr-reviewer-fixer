@@ -273,7 +273,8 @@ flowchart TD
    `max_conflict_files` (15) escalates the whole pull request.
 3. **Classify and resolve** each file per the playbook, with tiers from
    [references/conflict-orchestration.md](references/conflict-orchestration.md). Each sub-agent gets
-   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits.
+   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits. When the scan did not run, leave the PR
+   text and commit messages out of the brief and say why.
 4. **Verify, commit, push**: one merge commit that lists each file, class and resolution;
    `review-cycle.sh screen --staged`; `bash -p scripts/push-guard.sh <pr> --allow <file>...`; then
    `review-cycle.sh stale` and one merge closure comment (marker `pr-merge-fixer-closure`).
