@@ -6,7 +6,7 @@
       "file": "Shipping.kt",
       "line": 2,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "the total >= 100 branch is never exercised by ShippingTest"
     }
   ],

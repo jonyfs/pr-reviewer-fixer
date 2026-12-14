@@ -57,6 +57,18 @@ Checked against `main` after release 0.31.1.
 - Closed in this change: PR 165 N8 and N11 to N15; PR 166 N3, N5, N7 and N10 to N13 (PR 166 N1, N2, N4 and N6 are not in its declared-debt block); PR 167 N3, N4 and N7; PR 168 N3.
 - Accepted by design, nothing to do: PR 165 N5 (a dry run only reads the version and removes its scratch folder), N7 (the stub stays until a person deletes it) and N9 (the real 0.30.0 `update.sh` was run by hand); PR 166 N8 (skill text is guarded by wording) and N9 (the loop reads the labels again before a `fix` dispatch); PR 167 N1 (the row runs in every shard) and N6 (no timing threshold is loosened); PR 168 N1 (no effect) and N2 (no macOS CI job, see PR 97 N3).
 
+## Notes from pull requests 169 to 171 (2026-12-14)
+
+- Closed: PR 169 N1, N2 and N4 (in PR 170); PR 170 N1 for the one rule that is a command (`tests/run-all.sh`
+  now runs the base-copy command of `conflicts.md`); PR 171 N2 (the `Unreleased` entry of `CHANGELOG.md`)
+  and N6 for `lens-testing-04` and `lens-testing-09`.
+- Accepted by design, nothing to do: the rest of PR 170 N1 (prose rules can only be run by a model, so
+  their guards match wording).
+- Waiting for the person: the golden entries named in PR 171 N6 (pr-73, pr-78, pr-79, pr-82, pr-92) grade
+  untested script branches WARNING. They stay as validated. Whether this repository keeps such gaps at
+  WARNING is a project rule only the person can add to AGENTS.md ("new script logic needs a test that
+  fails without it").
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.

@@ -4,6 +4,18 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Less review noise, and a looser gate.** A missing test for new logic is now a NOTE. It is a WARNING
+  only when a fix or behaviour change has no test that would fail if undone, a test is removed or
+  weakened, or the project requires tests. Untested money, authorization or migration code is no longer
+  CRITICAL unless the project declares that invariant, so it no longer blocks by default. A WARNING has
+  to show a failure or a maintenance cost; unrequested hardening is a NOTE, except where the security or
+  privacy checklist grades it WARNING. Some real defects now come out as a NOTE too: on the 2026-12-14
+  lens sample, a deploy that does not wait for its rollout and an unneeded dependency. A project that
+  wants missing tests to be a WARNING says so in its rules; a WARNING blocks only under
+  `REVIEW_BLOCK_AT=warning`.
+
 ## 0.31.1
 
 - **Upgrade and conflict-only fixes** (follow-ups to 0.31.0). `install.sh` says when an upgrade adds
