@@ -139,6 +139,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    inside the window where the green label is true about the commit and false about the work.
    Always write `<pr>`: with no number the script reads the pull request of the checked-out branch,
    which may be another one. Go on only when the `#<n>` it prints is the pull request you work on.
+   Run it from the installed copy, before any checkout of the pull request's head.
 3. **Load state.** Head, base, draft, head writability (fork, maintainer edits, write access),
    mergeability, review decision, failing checks, comments with prior outcomes, changed files.
    Detect a concurrent pass and an interrupted one.
