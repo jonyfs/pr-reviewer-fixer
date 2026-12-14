@@ -195,7 +195,7 @@ C2 refused: does not reproduce.
 
 | ID | Severity | Claim | Owner |
 |---|---|---|---|
-| W2 | 🟡 WARNING | refresh path has no test | person |
+| W2 | 🟡 WARNING | no test fails if the refresh-path fix is undone | person |
 
 ```proofs
 [{"command": "pytest tests/auth/test_session.py", "exit_code": 1, "head_sha": "...", "tree_hash": "...", "tool_versions": {"python3": "3.12.4"}, "output_sha256": "..."},

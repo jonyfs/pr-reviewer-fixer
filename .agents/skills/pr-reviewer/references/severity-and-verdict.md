@@ -42,10 +42,14 @@ stops terminating. A test that exists but cannot fail is a defect of its own, no
 
 ### What a WARNING has to show
 
-A WARNING names a failure that follows from what the diff and the reachable code show. Hardening the
-change did not set out to do (more validation, a retry, a `try`/`catch`, a tighter pin), and a
-scenario that holds only if code you have not seen fails to handle it, are a **NOTE** or a
-`question:`. This does not lower a CRITICAL security or data-loss finding.
+A WARNING names a failure, or a maintenance cost, that follows from what the diff and the reachable
+code show. Hardening the change did not set out to do (more validation, a retry, a `try`/`catch`),
+and a scenario that holds only if code you have not seen fails to handle it, are a **NOTE** or a
+`question:`.
+
+This rule never lowers a CRITICAL, and never lowers a finding that the
+[security](security-checklist.md) or [privacy](privacy-checklist.md) checklist grades WARNING: an
+unpinned action, a hit with no demonstrable path, a missing control with no exposure yet.
 
 ### Promotion cap
 

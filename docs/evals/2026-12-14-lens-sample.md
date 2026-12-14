@@ -29,13 +29,23 @@ files keep no claim text.
 
 ## What it costs
 
-Real seeded defects that now come out as NOTE, so they no longer block under
-`REVIEW_BLOCK_AT=warning`: a deploy that does not wait for the rollout (operability-10) and an
-unnecessary dependency (dependencies-08). Both were WARNINGs before.
+- Under `REVIEW_BLOCK_AT=warning`, untested new logic no longer blocks, except in the three cases in
+  "Where missing tests land".
+- Untested authorization, migration or money code is no longer CRITICAL, and so no longer blocks
+  under the default setting, unless the project declares that invariant.
+- Seeded defects that were WARNINGs and are now NOTEs include a deploy that does not wait for the
+  rollout (operability-10) and an unnecessary dependency (dependencies-08).
+- By line, at slack 6, three hits are lost (dependencies-08, design-10, observability-02) and one is
+  gained (testing-03). operability-10 still counts, through another WARNING on a nearby line.
+
+The "named" row and the claims above come from the report text, which the JSON files do not keep, so
+they cannot be re-derived from this repository.
 
 ## Limits
 
 - One run each on 36 defects: a move of 2 or 3 is noise.
+- The security and privacy checklist exception in "What a WARNING has to show" was added in review,
+  after the second run, and was not measured.
 - The second rule was written after reading the first run on these same cases, so the "after"
   figures are likely optimistic. A held-out sample would settle it.
 - Not the multi-agent pipeline. The cases have not been read by a person.
@@ -47,9 +57,11 @@ unnecessary dependency (dependencies-08). Both were WARNINGs before.
 
 `SUBSET` holds copies of these cases and their `-twin` folders from `tests/eval/lens/cases/`:
 
-api-compat-02 api-compat-05 complexity-02 complexity-07 concurrency-07 concurrency-10 
-correctness-08 correctness-09 data-integrity-06 data-integrity-09 dependencies-01 dependencies-08 
-design-08 design-10 docs-03 docs-07 error-handling-08 error-handling-10 observability-02 
-observability-04 operability-04 operability-10 performance-02 performance-07 privacy-01 privacy-09 
-readability-06 readability-07 reliability-01 reliability-07 scalability-01 scalability-08 
-security-01 security-04 testing-01 testing-03 
+    lens-api-compat-02 lens-api-compat-05 lens-complexity-02 lens-complexity-07 lens-concurrency-07
+    lens-concurrency-10 lens-correctness-08 lens-correctness-09 lens-data-integrity-06
+    lens-data-integrity-09 lens-dependencies-01 lens-dependencies-08 lens-design-08 lens-design-10
+    lens-docs-03 lens-docs-07 lens-error-handling-08 lens-error-handling-10 lens-observability-02
+    lens-observability-04 lens-operability-04 lens-operability-10 lens-performance-02
+    lens-performance-07 lens-privacy-01 lens-privacy-09 lens-readability-06 lens-readability-07
+    lens-reliability-01 lens-reliability-07 lens-scalability-01 lens-scalability-08 lens-security-01
+    lens-security-04 lens-testing-01 lens-testing-03
