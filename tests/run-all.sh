@@ -517,6 +517,8 @@ for check in \
   "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
   "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered trusted reviewer feedback to the fixer at a PASSED head" \
   "pr-reviewer/references/harness-loop.md|A comment never starts the loop. Only the person's invocation does|a comment alone never starts the loop" \
+  "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"Pending reviewer feedback\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
+  "pr-reviewer/references/harness-loop.md|do not dispatch and do not ask the|a spent budget at a PASSED head stops instead of asking extend or halt (PR 174 W2)" \
   "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \

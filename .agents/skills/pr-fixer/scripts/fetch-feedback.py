@@ -55,7 +55,8 @@ closure posted by a login in REVIEW_MARKER_AUTHORS and not edited by another log
 closure marker typed by anyone else answers nothing. Naming, not time, is what answers, so a comment
 posted while the fixer works, or a review started before a closure and submitted after it, stays
 pending until a closure names it. Never pending either: what the skills write under the reviewer's
-login, an inline finding comment (`[C1] ...`) or a comment that opens with a skill banner
+login, an inline finding comment (a review-thread comment that opens `[C1] ...`) or a comment that
+opens with a skill banner
 (`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**`), such as a report overflow.
 
 TRUST. A comment is acted on only when its author is the repository OWNER, a MEMBER or
@@ -111,8 +112,8 @@ WRITE_PERMS = {"admin", "maintain", "write"}
 MARKER_PREFIXES = ("<!-- adversarial-review:", "<!-- pr-fixer-closure:", "<!-- pr-merge-fixer-closure:",
                    "<!-- pr-skill-status:", "<!-- pr-skill-extension:")
 CLOSURE_PREFIX = "<!-- pr-fixer-closure:"
-SKILL_TEXT = re.compile(r"(?:\[[CWN][0-9]+\]|\U0001F916 \*\*Written by pr-reviewer\*\*|"
-                        r"\U0001F527 \*\*Written by pr-fixer\*\*)")
+FINDING_ID = re.compile(r"\[[CWN][0-9]+\]")
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
 FIXER_REPLY = re.compile(r"(?:Closed in [0-9a-f]{7,40} \(|Declined \(|Escalated \()", re.ASCII)
 AUTHOR = "author{login __typename} authorAssociation isMinimized"
 QUERIES = {
@@ -366,7 +367,9 @@ def main():
                          and not (it["edited"] and (it["editor"] or "").lower() != (it["author"] or "").lower()))
     for it in items:
         after_fixer = it.pop("_after_fixer", None)
-        skill_text = (it["author"] or "").lower() in reviewer and bool(SKILL_TEXT.match(it["body"].lstrip()))
+        text = it["body"].lstrip()
+        skill_text = (it["author"] or "").lower() in reviewer and bool(
+            BANNER.match(text) or (it["source"] == "review_thread" and FINDING_ID.match(text)))
         if it["action"] != "act" or skill_text:
             it["pending"] = False
         elif it["source"] == "review_thread":

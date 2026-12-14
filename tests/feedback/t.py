@@ -407,6 +407,10 @@ check("--pending: the reviewer's own inline finding comment is not pending (W5)"
 check("--pending: a skill overflow comment under the reviewer's login is not pending (N2)", "IC_overflow" not in ids, ids)
 check("--pending: the reviewer login's own plain comment is pending", "IC_byhand" in ids, ids)
 check("--pending: a banner typed by another trusted login does not hide its comment", "IC_forgedbanner" in ids, ids)
+own = [ic("ownid", ME, "OWNER", "[N1] please fix this now", 28)]
+setup(PT, PR_, PC + own)
+rc, out, err = run("7", "--pending")
+check("--pending: an issue comment under the reviewer's login that opens with [N1] is still pending (PR 174 N4)", "IC_ownid" in [i["id"] for i in out or []], out)
 rc, out, err = run("7", "--bogus")
 check("an unknown option -> exit 1", rc == 1 and out is None, err)
 
