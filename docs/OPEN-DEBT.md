@@ -54,8 +54,8 @@ Checked against `main` after release 0.28.1.
 Checked against `main` after release 0.31.1.
 
 - Already closed on `main`: PR 165 N16, N17, N18 and N19.
-- Closed in this change: PR 165 N8 and N11 to N15; PR 166 N3, N5, N7 and N10 to N13; PR 167 N3, N4 and N7; PR 168 N3.
-- Accepted by design, nothing to do: PR 165 N5 (a dry run only reads the version and removes its scratch folder), N7 (the stub stays until a person deletes it) and N9 (the real 0.30.0 `update.sh` was run by hand); PR 166 N8 (skill text is guarded by wording) and N9 (the loop reads the labels again before each fixer dispatch); PR 167 N1 (the row runs in every shard) and N6 (no timing threshold is loosened); PR 168 N1 (no effect) and N2 (no macOS CI job, see PR 97 N3).
+- Closed in this change: PR 165 N8 and N11 to N15; PR 166 N3, N5, N7 and N10 to N13 (PR 166 N1, N2, N4 and N6 are not in its declared-debt block); PR 167 N3, N4 and N7; PR 168 N3.
+- Accepted by design, nothing to do: PR 165 N5 (a dry run only reads the version and removes its scratch folder), N7 (the stub stays until a person deletes it) and N9 (the real 0.30.0 `update.sh` was run by hand); PR 166 N8 (skill text is guarded by wording) and N9 (the loop reads the labels again before a `fix` dispatch); PR 167 N1 (the row runs in every shard) and N6 (no timing threshold is loosened); PR 168 N1 (no effect) and N2 (no macOS CI job, see PR 97 N3).
 
 ## How to use this list
 
