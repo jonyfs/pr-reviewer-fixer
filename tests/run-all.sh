@@ -515,6 +515,8 @@ for check in \
   "pr-reviewer/references/report-contract.md|a \`binding\` file (instruction files, the constitution, contributing guides) can justify|a blocking finding that cites a rule needs a binding file (slice 2)" \
   "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
   "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
+  "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered trusted reviewer feedback to the fixer at a PASSED head" \
+  "pr-reviewer/references/harness-loop.md|A comment never starts the loop. Only the person's invocation does|a comment alone never starts the loop" \
   "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \

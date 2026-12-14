@@ -258,7 +258,9 @@ sequenceDiagram
   changes how `node` runs are all set by that person, and the guard does not scrub them. The base
   branch name is trusted as much as `baseRefOid`: a retarget of the pull request moves both.
 - Reads review comments through `scripts/fetch-feedback.py`, which lists every thread, review and
-  comment with its author association. It acts only on comments from an OWNER, a MEMBER or
+  comment with its author association. When a person invokes either skill on a PASSED pull request,
+  the loop runs `fetch-feedback.py <n> --pending` and, when it lists trusted feedback nobody has
+  answered, dispatches the fixer in comment-only mode; a comment alone never starts it. It acts only on comments from an OWNER, a MEMBER or
   COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; anything else is listed as
   `not acted: author not trusted`. A minimized comment, a dismissed review and the inline comments of a dismissed review are skipped. It
   scans that list for hidden text with `scan-hidden.py --feedback-json`. It resolves only threads the reviewer or a trusted bot opened; a

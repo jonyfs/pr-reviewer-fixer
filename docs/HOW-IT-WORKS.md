@@ -273,7 +273,11 @@ flowchart TD
    - **Conflict.** It merges the base into the branch (no force-push), regenerates generated files
      and lockfiles, resolves each hunk with evidence from both sides, and runs the narrowest build and
      test. See [`conflicts.md`](../.agents/skills/pr-fixer/references/conflicts.md).
-   - **Comment.** It reads the work list `fetch-feedback.py` builds and acts only on items marked
+   - **Comment.** When a person invokes either skill and the head is PASSED, the loop still checks the
+     reviewers' comments: if `fetch-feedback.py --pending` lists trusted feedback nobody has answered,
+     it dispatches the fixer in comment-only mode, and the push is reviewed again. A comment alone never
+     starts the loop.
+     It reads the work list `fetch-feedback.py` builds and acts only on items marked
      `act`: comments by the owner, by a member or collaborator with write access, by the reviewer's
      login, or by a bot named in `FIXER_TRUSTED_LOGINS`. Everything else (an outside contributor,
      an unknown bot, a comment edited by another login, a minimized comment, a dismissed review or one of its inline comments) is
@@ -363,7 +367,7 @@ never read as "reviewed".
 | `scan-hidden.py` | Read-only, both skills. Reports invisible text (zero-width, bidi, tag and filler characters, variation-selector runs, HTML comments other than the markers, link references that hide text, a `details` tag, invisible HTML) in the diff, the pull request text and the commit messages, and with `--feedback-json` in the fixer's comment work list, as JSON. It strips nothing. |
 | `path-floor.sh` | Read-only, both skills. Maps the changed paths to the review units that must run, and `lint-report` runs it over the diff it checks. |
 | `triage-pr.sh` | Read-only. Tells the fixer which lanes a pull request has, and whether it is safe to start. |
-| `fetch-feedback.py` | Read-only, fixer only. Every review thread, review body and issue comment as one list, with author association, thread state and whether the fixer may act on it or resolve it. |
+| `fetch-feedback.py` | Read-only, fixer only. Every review thread, review body and issue comment as one list, with author association, thread state and whether the fixer may act on it or resolve it. `--pending` prints only the trusted items nobody has answered yet, the list the loop hands the fixer when a person invokes a skill on a PASSED pull request. |
 | `push-guard.sh` | Read-only. The check the fixer passes before every push. |
 | `proof-check.sh` | Fixer only. Re-runs the `proofs` block of a closure comment (all of it or a seeded sample) in a clean checkout at the head it names and compares exit codes. Runs only commands on an allowlist the person sets, never through a shell. |
 | `behaviour-diff.sh` | Fixer only. Runs the fixer's probes at the pre-fix and the post-fix commit and lists every probe whose result changed; a change no finding names is flagged as supplementary for the reviewer. Probes are argv lists the fixer writes, never run through a shell. |

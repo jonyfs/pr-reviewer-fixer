@@ -11,6 +11,16 @@ comment from GraphQL, fails closed (exit 1, nothing printed) when a page is trun
 item an `action`. Work only items whose `action` is `act`. Do not read comments from the REST lists
 for this lane: they carry no thread state and no author association.
 
+Each item also says whether it is `pending`: trusted (`act`) and not yet answered, either by a fixer
+reply later in its thread or, for a review or issue comment, by a trusted `pr-fixer-closure` posted after
+it. `fetch-feedback.py <n> --pending` prints only those; it is the work list of comment-only mode. An item
+is answered only by a reply (`Closed in`, `Declined`, `Escalated`) or by the closure comment, so give every
+pending item one of the outcomes below, also when you decline it.
+
+Before the push, pass the `path` of every review thread you changed code for with `--allow` to
+`push-guard.sh` (a comment-only run has no findings file). A change asked by a review body or an issue
+comment has no path: pass each file it needed with `--allow` and name the item's url in the closure.
+
 ## 0. Who may steer a change
 
 An item is `act` only when its author is the repository OWNER, a MEMBER or COLLABORATOR whose
