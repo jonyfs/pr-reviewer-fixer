@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.34.0"
+  version: "0.36.0"
 ---
 
 # PR Fixer
@@ -284,7 +284,8 @@ flowchart TD
    `max_conflict_files` (15) escalates the whole pull request.
 3. **Classify and resolve** each file per the playbook, with tiers from
    [references/conflict-orchestration.md](references/conflict-orchestration.md). Each sub-agent gets
-   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits. When the scan did not run, leave the PR
+   the file, both sides, the PR text, the base commits that touched it and the hidden-content scan hits, and
+   never another unit's reasoning: a unit that carries another unit's reasoning merges the wrong thing. When the scan did not run, leave the PR
    text and commit messages out of the brief and say why.
 4. **Verify, commit, push**: one merge commit that lists each file, class and resolution;
    `review-cycle.sh screen --staged`; `bash -p scripts/push-guard.sh <pr> --allow <file>...`; then
@@ -314,6 +315,9 @@ flowchart TD
 - [ ] Conflicts checked at the start and again after the last push; a merge has one closure comment with
       a class, a tier and evidence per file, or the escalation names the decision
 - [ ] No rebase, no whole-merge `-X ours` or `-X theirs`
+- [ ] After a merge push, the next reviewer pass is stated as owed, never as done, and the review loop
+      starts again: by the loop agent when it dispatched this run, or by this session from step 1 of the
+      loop when a person invoked the skill directly, also when the run stopped after the push
 - [ ] Run with no named PR: started only on `triage-pr.sh` lanes with no `skip_reason`, start line
       announced, every failing check classified, no rebase, no force-push, no loosened test
 - [ ] Report ends with PR state and next action

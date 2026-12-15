@@ -1,6 +1,9 @@
 # Communication and merge handling, 0.20.0
 
-Status: design for release 0.20.0. Written before the change, kept as the record of why.
+Status: design for release 0.20.0. Written before the change, kept as the record of why. Since 0.31.0
+there is no `pr-merge-fixer` skill: `pr-fixer` resolves conflicts (its "Conflicts with the base"
+section and `references/conflicts.md`), and the paths below under `.agents/skills/pr-merge-fixer/` no
+longer exist.
 
 Later in the same release, agent comments became plain text: the banners lost their emoji, and
 the tables, checkboxes, headings and Mermaid charts this design puts in comments became labelled
