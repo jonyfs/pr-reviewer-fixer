@@ -852,13 +852,21 @@ for check in \
   ".agents/skills/pr-fixer/SKILL.md|A conflict this run already escalated is not classified again|the recheck leaves an escalated conflict alone (PR 165 N17)" \
   "docs/REFERENCE.md|and the current skill layout are in|the reference note names no stale skill count (PR 165 N19)" \
   ".agents/skills/pr-fixer/references/execution-profiles.md|Merge closure table and comment|the merge closure has a tier (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/references/conflicts.md|A review declared not independent is not an|the merge writer never takes an undeclared-independence review (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|A review declared not independent is not an|the merge writer never offers a review declared not independent (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|and that a new session can|a new session runs the owed pass after a merge (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|it would leave|not running start without a fresh agent says why (pr-merge-fixer parity)" \
   ".agents/skills/pr-fixer/references/conflicts.md|a stopped line that names each escalated file|an escalation's stopped line names files and classes (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|escalated <e> of <k> conflicted files (<path> <class>|the Announce table has the escalated line (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|first visible line of the merge closure comment|the merge finish line opens the merge closure (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|so there is nothing to abort|a fix refusal leaves nothing to abort (pr-merge-fixer parity)" \
   ".agents/skills/pr-fixer/references/conflicts.md|with \`[REDACTED]\` and screen again|the merge closure redacts and screens again (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/SKILL.md|the next reviewer pass is stated as owed, never as done|key check: the pass after a merge is owed (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/SKILL.md|merges the wrong thing|a unit brief carries no other unit's reasoning (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/references/conflict-orchestration.md|deepest first, at the \`standard\` setting|both files order units the same without per-subagent control (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/references/execution-profiles.md|deepest first, at the \`standard\` setting|both files order units the same without per-subagent control (pr-merge-fixer parity)"; do
+  ".agents/skills/pr-fixer/SKILL.md|the next reviewer pass is stated as owed, never as done, and the review loop|key check: the pass after a merge is owed and the loop restarts (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/SKILL.md|loop when a person invoked the skill directly, also when the run stopped after the push|key check: who restarts the loop after a merge (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/SKILL.md|never another unit's reasoning: a unit that carries another unit's reasoning merges the wrong thing|a unit brief carries no other unit's reasoning (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflict-orchestration.md|units of the merge one after another in one agent, deepest first|without per-subagent control, a merge's units run deepest first (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/execution-profiles.md|in the workflow's order (a conflict first)|without per-subagent control, lanes keep the workflow order (PR 179 W1)" \
+  ".agents/skills/pr-fixer/references/execution-profiles.md|within one merge, run its units deepest first|without per-subagent control, a merge's units run deepest first (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|After a merge this context wrote, only a new|the loop never offers a non-independent review of its own merge (PR 179 N2)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/$rel" && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done

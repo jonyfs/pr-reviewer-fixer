@@ -315,8 +315,9 @@ flowchart TD
 - [ ] Conflicts checked at the start and again after the last push; a merge has one closure comment with
       a class, a tier and evidence per file, or the escalation names the decision
 - [ ] No rebase, no whole-merge `-X ours` or `-X theirs`
-- [ ] After a merge push, the next reviewer pass is stated as owed, never as done, and never run by the
-      context that wrote the merge
+- [ ] After a merge push, the next reviewer pass is stated as owed, never as done, and the review loop
+      starts again: by the loop agent when it dispatched this run, or by this session from step 1 of the
+      loop when a person invoked the skill directly, also when the run stopped after the push
 - [ ] Run with no named PR: started only on `triage-pr.sh` lanes with no `skip_reason`, start line
       announced, every failing check classified, no rebase, no force-push, no loosened test
 - [ ] Report ends with PR state and next action

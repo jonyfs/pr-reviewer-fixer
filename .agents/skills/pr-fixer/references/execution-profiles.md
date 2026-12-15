@@ -83,6 +83,6 @@ tool allowlist, `maxTurns` where available. One writer per branch or worktree.
 | Harness rejects the declared model or effort | Report it, dispatch at `standard` or the session default, note the substitution |
 | A person's environment forces the model or effort (`CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`) | Leave it alone; report what was in force. A security-sensitive lane that could not run at `deep` stops and escalates |
 | A lane has no row here | Refuse to dispatch it |
-| Harness without per-subagent control | Run lanes sequentially in one agent, deepest first, at the `standard` setting; raise effort for `deep` lanes, and say in the start line that tiers were not set per lane |
+| Harness without per-subagent control | Run lanes sequentially in one agent, in the workflow's order (a conflict first), at the `standard` setting; raise effort for `deep` lanes; within one merge, run its units deepest first; say in the start line that tiers were not set per lane |
 
 The label shows what is in force, not what was declared.
