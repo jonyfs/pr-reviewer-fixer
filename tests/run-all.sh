@@ -209,6 +209,7 @@ start "triage-pr.sh"                             env TEST_TAG="${P}run" bash "$H
 # The longest suite, so it runs in parts side by side; every part name holds "push-guard", which --only matches.
 sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guard/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
+start "tool-step.py"                             env TEST_TAG="${P}run" bash "$HERE/tool-step/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "fetch-feedback.py"                        env TEST_TAG="${P}run" python3 "$HERE/feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "behaviour-diff.sh"                        env TEST_TAG="${P}run" bash "$HERE/behaviour-diff/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "review eval scorer"                       env TEST_TAG="${P}run" bash "$HERE/eval/selftest.sh"

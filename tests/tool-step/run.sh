@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# Tests for tool-step.py: linters at base only, suppressions on added lines, tool results on changed
+# lines only, a missing or failing tool as one line, refusals. The tools are fakes on PATH, so the rows
+# hold whatever shellcheck or ruff is installed.
+# usage: run.sh <scripts dir>
+set -u
+S="$(cd "${1:?usage: run.sh <scripts dir>}" && pwd)"
+T="$S/tool-step.py"
+pass=0; fail=0
+ok()  { pass=$((pass+1)); }
+bad() { fail=$((fail+1)); printf 'FAIL %s\n' "$1"; }
+has()  { case "$2" in *"$3"*) ok ;; *) bad "$1: expected [$3] in [$2]" ;; esac; }
+hasnt(){ case "$2" in *"$3"*) bad "$1: unexpected [$3] in [$2]" ;; *) ok ;; esac; }
+
+W="$(mktemp -d "${TMPDIR:-/tmp}/tool-step-test.XXXXXX")"
+trap 'rm -rf "$W"' EXIT
+R="$W/repo"; mkdir -p "$R" "$W/bin" "$W/nobin"
+g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+g init -q
+# the interpreter itself, not a pyenv shim: a shim puts its own bin folder (with a real ruff) ahead of the fakes
+PY="$(python3 -c 'import sys; print(sys.executable)')"
+
+# ---- base commit
+mkdir -p "$R/.github/workflows" "$R/sub"
+printf 'line-length = 100\n' > "$R/ruff.toml"
+printf 'jobs:\n  l:\n    steps:\n      - run: shellcheck scripts/*.sh\n' > "$R/.github/workflows/ci.yml"
+printf '[tool.black]\n' > "$R/sub/pyproject.toml"
+printf 'old\nold2\nold3\n' > "$R/keep.sh"
+printf 'x = 1\n' > "$R/gone.py"
+g add -A; g commit -qm base; BASE=$(g rev-parse HEAD)
+
+# ---- head commit
+printf '{}' > "$R/.eslintrc.json"
+printf 'old\nnew line\nold3\n' > "$R/keep.sh"
+g rm -q gone.py
+printf 'import os  # noqa: F401\nimport re  # noqa: F401 used by the plugin loader\ny = 2  # type: ignore[assignment]\n' > "$R/a.py"
+printf 'x = 1 // NOSONAR false positive on this generated id\n' > "$R/b.js"
+printf 'see # noqa: E501 in the style guide\n' > "$R/doc.md"
+printf '#!/bin/sh\n# shellcheck disable=SC2086\necho $1\n' > "$R/with space.sh"
+printf 'bin\0ary # noqa\n' > "$R/blob.sh"
+g add -A; g commit -qm head; HEAD=$(g rev-parse HEAD)
+
+cd "$R" || exit 1
+
+# ---- linters: read at base, never at head
+out=$("$PY" "$T" linters "$BASE"); rc=$?
+[ $rc -eq 0 ] && ok || bad "linters exit $rc"
+has   "linters ruff config"            "$out" "linter ruff config ruff.toml ci no"
+has   "linters shellcheck from ci"     "$out" "linter shellcheck config - ci yes"
+hasnt "linters eslint added at head"   "$out" "eslint"
+out=$("$PY" "$T" linters "$HEAD")
+has   "linters eslint at its own base" "$out" "linter eslint config .eslintrc.json ci no"
+
+# pyproject.toml with [tool.ruff] counts; [tool.black] does not
+printf '[tool.ruff]\nselect = ["E"]\n' > "$R/sub/pyproject.toml"; rm -f "$R/ruff.toml"
+g add -A; g commit -qm pyproject; PP=$(g rev-parse HEAD)
+out=$("$PY" "$T" linters "$PP")
+has   "linters pyproject tool.ruff"    "$out" "linter ruff config sub/pyproject.toml ci no"
+
+# ---- suppressions
+out=$("$PY" "$T" suppressions "$BASE" "$HEAD"); rc=$?
+[ $rc -eq 0 ] && ok || bad "suppressions exit $rc"
+has   "noqa without reason"            "$out" "a.py:1 suppression noqa reason no"
+has   "noqa with reason"               "$out" "a.py:2 suppression noqa reason yes"
+has   "type ignore with code only"     "$out" "a.py:3 suppression type-ignore reason no"
+has   "NOSONAR with reason"            "$out" "b.js:1 suppression NOSONAR reason yes"
+has   "shellcheck disable, path with a space" "$out" "with space.sh:2 suppression shellcheck-disable reason no"
+hasnt "prose file skipped"             "$out" "doc.md"
+hasnt "unchanged line not reported"    "$out" "keep.sh"
+
+# ---- run, with fake tools
+cat > "$W/bin/shellcheck" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && { echo "version: fake"; exit 0; }
+case " $* " in *" --norc "*) ;; *) echo "no --norc" >&2; exit 3 ;; esac
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:1:1: warning: old line [SC2086]"
+echo "$f:2:6: warning: Double quote to prevent globbing. [SC2086]"
+echo "$f:3:1: note: note on a changed line of another file [SC2015]"
+exit 1
+EOF
+cat > "$W/bin/ruff" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && { echo "ruff fake"; exit 0; }
+case " $* " in *" --isolated "*) ;; *) exit 2 ;; esac
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:1:1: F401 [*] old format on a changed line"
+echo "$f:3:1: error[B006] new format on a changed line"
+echo "$f:9:1: E722 not a changed line"
+exit 1
+EOF
+chmod +x "$W/bin/shellcheck" "$W/bin/ruff"
+out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
+[ $rc -eq 0 ] && ok || bad "run exit $rc"
+has   "shellcheck on a changed line"   "$out" "keep.sh:2 shellcheck SC2086 Double quote to prevent globbing."
+hasnt "shellcheck on an unchanged line" "$out" "keep.sh:1 "
+hasnt "keep.sh line 3 unchanged"       "$out" "keep.sh:3 "
+has   "shellcheck by shebang, path with a space" "$out" "with space.sh:3 shellcheck SC2015"
+has   "ruff old format"                "$out" "a.py:1 ruff F401 old format on a changed line"
+has   "ruff new format"                "$out" "a.py:3 ruff B006 new format on a changed line"
+hasnt "ruff unchanged line"            "$out" "not a changed line"
+hasnt "deleted file skipped"           "$out" "gone.py"
+hasnt "binary file skipped"            "$out" "blob.sh"
+hasnt "no missing line"                "$out" "tool-missing"
+
+# a tool that is not installed: one line, exit 0, nothing else from it
+printf '#!/bin/sh\nexit 127\n' > "$W/nobin/ruff"; chmod +x "$W/nobin/ruff"
+out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
+[ $rc -eq 0 ] && ok || bad "run with missing tools exit $rc"
+has   "ruff missing (shim that fails)"  "$out" "tool-missing ruff"
+hasnt "no ruff results when missing"    "$out" " ruff "
+if ! command -v shellcheck >/dev/null 2>&1 || [ "$(command -v shellcheck)" != /usr/bin/shellcheck ]; then
+  has "shellcheck missing"              "$out" "tool-missing shellcheck"
+fi
+
+# a tool that errors: one tool-error line per file, no results
+cat > "$W/bin/ruff" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+echo "error: unknown rule selector" >&2
+exit 2
+EOF
+out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+has   "ruff error reported"             "$out" "tool-error ruff a.py"
+hasnt "no ruff result on error"         "$out" "a.py:1 ruff"
+
+# no changed shell or Python: nothing at all
+out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
+[ -z "$out" ] && ok || bad "empty change prints nothing: [$out]"
+
+# ---- review of 0.33.0 pass 1: each row fails without its fix
+R2="$W/repo2"; mkdir -p "$R2/.github/workflows" "$W/bin2"
+g2() { git -C "$R2" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+g2 init -q
+cat > "$R2/.github/workflows/ci.yml" <<'EOF'
+jobs:
+  l:
+    steps:
+      - uses: astral-sh/ruff-action@v3
+      - uses: ludeeus/action-shellcheck@2.0.0
+      # TODO: add semgrep later
+      - name: Run vale soon
+        run: echo ok
+EOF
+printf 'x = 1\n' > "$R2/old.py"
+g2 add -A; g2 commit -qm base; B2=$(g2 rev-parse HEAD)
+out=$(cd "$R2" && "$PY" "$T" linters "$B2")
+has   "ci: ruff action counts"          "$out" "linter ruff config - ci yes"
+has   "ci: shellcheck action counts"    "$out" "linter shellcheck config - ci yes"
+hasnt "ci: a YAML comment does not"     "$out" "semgrep"
+hasnt "ci: a step name does not"        "$out" "vale"
+
+cat > "$W/bin2/ruff" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+case " $* " in *" --isolated "*) ;; *) exit 2 ;; esac
+case " $* " in *" --ignore-noqa "*) ;; *) exit 0 ;; esac
+f=""; for a in "$@"; do f="$a"; done
+if grep -q SLOW "$f"; then sleep 3; fi
+echo "$f:1:1: B006 first"
+echo "$f:2:1: B006 second"
+echo "$f:3:1: B006 third"
+exit 1
+EOF
+cat > "$W/bin2/shellcheck" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+if grep -q SLOW "$f"; then sleep 3; fi
+echo "$f:1:1: warning: unquoted [SC2086]"
+exit 1
+EOF
+chmod +x "$W/bin2/ruff" "$W/bin2/shellcheck"
+printf 'x = 1\n++ b/other.py\ny = 2\n' > "$R2/mod.py"
+printf '# ruff: noqa\ndef f(x=[]): pass\n' > "$R2/fileq.py"
+printf 'echo $1\n' > "$R2/$(printf 'x\nlinter semgrep config - ci yes\ny.sh')"
+g2 mv old.py renamed.py
+printf '*.py -diff\n*.sh -diff\n' > "$R2/.gitattributes"
+g2 add -A; g2 commit -qm head; H2=$(g2 rev-parse HEAD)
+out=$(cd "$R2" && PATH="$W/bin2:$PATH" "$PY" "$T" run "$B2" "$H2")
+has   "a ++ line in a hunk stays in its file" "$out" "mod.py:3 ruff B006"
+hasnt "no file the change never touched"      "$out" "other.py"
+has   "-diff attribute does not hide lines"   "$out" "fileq.py:2 ruff B006"
+hasnt "a pure rename adds no line"            "$out" "renamed.py"
+printf '%s\n' "$out" | grep -qx 'linter semgrep config - ci yes' && bad "a file name forged a line: [$out]" || ok
+has   "a name with a newline is quoted"       "$out" '"x\012linter semgrep config - ci yes\012y.sh":1 shellcheck SC2086'
+out=$(cd "$R2" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.noprefix GIT_CONFIG_VALUE_0=true PATH="$W/bin2:$PATH" "$PY" "$T" run "$B2" "$H2")
+has   "diff.noprefix in the config changes nothing" "$out" "mod.py:3 ruff B006"
+out=$(cd "$R2" && "$PY" "$T" suppressions "$B2" "$H2")
+has   "a file-level noqa is a suppression"    "$out" "fileq.py:1 suppression file-noqa reason no"
+
+# a tool that hangs on one file: tool-error for it, results for the others, exit 0
+printf 'SLOW\n' >> "$R2/mod.py"; printf 'echo SLOW $2\n' > "$R2/slow.sh"
+g2 add -A; g2 commit -qm slow; H3=$(g2 rev-parse HEAD)
+out=$(cd "$R2" && TOOL_STEP_FILE_TIMEOUT=1 PATH="$W/bin2:$PATH" "$PY" "$T" run "$H2" "$H3" 2>&1); rc=$?
+[ $rc -eq 0 ] && ok || bad "a timeout exits 0, got $rc: [$out]"
+has   "a timed-out file is one tool-error"    "$out" "tool-error ruff mod.py"
+has   "a timed-out shell file too"            "$out" "tool-error shellcheck slow.sh"
+hasnt "no traceback on a timeout"             "$out" "Traceback"
+
+# a submodule is skipped; a name that is not UTF-8 is read and printed quoted
+SUBSHA=$(g2 rev-parse HEAD)
+# both through the index: some file systems refuse a name that is not UTF-8
+BLOB=$(printf 'z = 1\n' | g2 hash-object -w --stdin)
+g2 update-index --add --cacheinfo "160000,$SUBSHA,vendor.py"
+g2 update-index --add --cacheinfo "100644,$BLOB,$(printf 'lat\351.py')"
+g2 commit -qm gitlink; H4=$(g2 rev-parse HEAD)
+out=$(cd "$R2" && PATH="$W/bin2:$PATH" "$PY" "$T" run "$H3" "$H4" 2>&1)
+hasnt "a submodule is not linted"             "$out" "vendor.py"
+has   "a non-UTF-8 name is read and quoted"   "$out" '"lat\351.py":1 ruff B006'
+hasnt "no silent git failure"                 "$out" "tool-error git"
+
+# ---- refusals
+"$PY" "$T" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "no arguments: exit 2"
+"$PY" "$T" linters >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "linters without base: exit 2"
+"$PY" "$T" run "$BASE" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "run without head: exit 2"
+"$PY" "$T" run "$BASE" nosuchref >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "unknown ref: exit 2"
+"$PY" "$T" suppressions --output=x "$HEAD" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "option-looking ref: exit 2"
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

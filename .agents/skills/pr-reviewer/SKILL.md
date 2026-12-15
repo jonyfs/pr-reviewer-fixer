@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.32.0"
+  version: "0.33.0"
 ---
 
 # PR Reviewer
@@ -165,6 +165,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `mandatory_units:` field. When the project's policy sets a review level, `path-floor.sh --level <same
    arguments>` prints it (`quick`, `normal` or `thorough`); run at least that level and state it in the
    coverage note ([references/execution-profiles.md](references/execution-profiles.md), "Review level").
+   Run (or take from the loop agent) the tool step, `scripts/tool-step.py linters <base>`,
+   `tool-step.py run <base> <head>` and `tool-step.py suppressions <base> <head>`, and pass its lines to
+   every agent ([references/agents-and-dispatch.md](references/agents-and-dispatch.md), "Tool step").
    [references/agents-and-dispatch.md](references/agents-and-dispatch.md). Dimensions and checks:
    [references/dimensions.md](references/dimensions.md); stances:
    [references/personas.md](references/personas.md); security:
@@ -316,6 +319,10 @@ selector and a shortcode in a template.
   (overlap of finding fingerprints, unstable dimensions), `scorecard` counts findings, verified,
   refused and debt per dimension and per model from trusted markers, `suppress` (opt-in) names the
   categories the trusted history mostly dismissed ([references/review-metrics.md](references/review-metrics.md))
+- `scripts/tool-step.py` read-only, runs no model: `linters` lists the linters configured at base and
+  whether CI runs them, `run` runs shellcheck and ruff on changed files and prints results on changed
+  lines, `suppressions` lists the lint suppressions the change adds (needs `git`, `python3`; the tools
+  are optional)
 - `scripts/check-version.sh` the update notice (never installs); `--decline` records a no
 - `scripts/update.sh` installs the latest release, only after the person said yes
 - `templates/review-gate.yml` the required status check: no model, no secrets (shared with `pr-fixer`)

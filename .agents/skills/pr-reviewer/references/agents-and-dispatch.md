@@ -93,6 +93,30 @@ Agent(
 )
 ```
 
+## Tool step
+
+`scripts/tool-step.py` decides "a linter owns it" from facts instead of belief. It runs no model and no
+network, and reads the head's files only as data.
+
+- `linters <base>` prints `linter <tool> config <path|-> ci yes|no` for each linter the repository
+  configures at base. A rule class a listed tool covers with `ci yes` is not a model finding: the depth
+  map says `delegated to <tool>`. A tool configured with `ci no` runs nowhere the project can see, so the
+  agents keep its rule classes and the coverage note says the tool does not run in CI.
+- `run <base> <head>` runs `shellcheck` on changed shell files and `ruff check` on changed Python files
+  with a fixed rule set and no project configuration, and prints only results on changed lines. A result
+  is evidence: a finding built on it quotes the tool line and is graded by this skill's severity rules,
+  never by the tool's label. For a file the tool ran on, the agents do not report the rule classes of
+  its fixed set from their own reading.
+  `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each. For the files they
+  name, nothing is delegated: the agents review those rule classes as if the step had not run.
+- Delegation never covers a security finding or a CRITICAL: a tool's rule set is a floor, not a ceiling,
+  and a swallowed error that loses data or breaks an invariant is graded here whatever a tool says.
+- `suppressions <base> <head>` prints each lint suppression the change adds, with `reason yes|no`. One
+  with no reason is a NOTE candidate. It is a WARNING only under the WARNING rules of
+  [severity-and-verdict.md](severity-and-verdict.md), with a scenario showing the defect it hides. `ruff`
+  runs with `--ignore-noqa`, so a result can sit on a suppressed line: with `reason yes` it is the
+  author's stated choice, a finding only when the reason does not hold.
+
 ## Prompt skeleton
 
 ```
@@ -103,6 +127,7 @@ Project invariants: <list, or "none declared">
 Acceptance conditions (pass 1) / carried list (pass 2+): <list>
 Diff scope: <files or partition>
 Checks to apply: <rows of dimensions.md for this dimension>
+Tool step: <the lines `tool-step.py` printed (linters, results on changed lines, suppressions), or none>
 Do not report: anything a linter or formatter enforces; anything already commented on at
 <comment ids>.
 For every finding return: id, severity (CRITICAL|WARNING|NOTE), file, line, claim, impact,
