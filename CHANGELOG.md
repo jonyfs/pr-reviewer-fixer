@@ -12,8 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `REVIEW_BLOCK_AT`; without a scenario it is a NOTE. `severity-and-verdict.md` gains a table for tool
   results: a tool's own label (a "blocker" smell, a hotspot) is input, never this skill's severity. The acronyms
   match in capitals only, so "dry run" or "no solid lock" is a plain word; OCP and LSP are not matched, since
-  they also name a platform and the language server protocol; a spelled-out name counts only next to
-  "principle" or "violates". Replayed on the 98 trusted verdict comments of
+  they also name a platform and the language server protocol; a spelled-out name that is also an
+  everyday phrase ("open/closed", "clean code", "keep it simple") counts only right after "violates",
+  "breaks" or "against" or right before "principle" or "rule". Replayed on the 98 trusted verdict comments of
   pull requests 120 to 176, none would have been refused, but that replay could not refuse anything: 77 ran
   under `block_at=warning`, where the scenario check already applies, and the other 21 had no WARNING. The check
   ships unmeasured, as a format rule. The

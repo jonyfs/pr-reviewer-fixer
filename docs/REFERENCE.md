@@ -177,7 +177,8 @@ sequenceDiagram
   file and a line the diff shows, the counts must match the open entries, and the coverage note
   must list every unit of the path floor as run, and a WARNING with no `scenario:` may not rest on a
   principle name alone (SRP, DRY, KISS, YAGNI, SOLID in capitals, or a spelled-out name such as single
-  responsibility). Its scope comes from `--files <file>` or from
+  responsibility; "open/closed", "clean code" and "keep it simple" only beside "violates", "breaks",
+  "against", "principle" or "rule"). Its scope comes from `--files <file>` or from
   `--base`/`--head`. The findings are read from the report's `findings` block through the
   `review-cycle.sh findings-block` subcommand, which the fixer's `push-guard.sh` also uses. A diff it
   cannot read a path from makes the floor unknown, never empty.

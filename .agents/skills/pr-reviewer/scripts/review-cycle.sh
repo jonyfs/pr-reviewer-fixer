@@ -2626,22 +2626,27 @@ blk = json.loads(os.environ["X_BLOCK"])
 entries = blk["entries"]
 
 # Principle names a WARNING may not rest on alone; whole words only, so "dryrun" or "solid-state" do not match.
-# The acronyms match in capitals only, so "Dry run" or "no solid lock" is a plain word, and "DRY RUN" is not DRY;
-# OCP and LSP are left out, since they also name a platform and the language server protocol. A spelled-out name
-# ("open/closed", "clean code") is also an ordinary phrase, so it counts only when the claim also says "principle"
-# or "violates"; a name this misses is still a NOTE without a scenario, by severity-and-verdict.md.
-PRINCIPLE_ACRONYM = re.compile(r"(?<![\w-])(SRP|DRY(?![\s-]+(?i:run))|KISS|YAGNI|SOLID)(?![\w-])")
-PRINCIPLE_NAME = re.compile(r"(?<![\w-])(single[- ]responsibility|open[/-]closed|law[- ]of[- ]demeter|clean code|"
-                            r"separation of concerns|liskov|interface segregation|dependency inversion|"
-                            r"don[\u2019']?t repeat yourself|keep it simple|you aren[\u2019']?t gonna need it)(?![\w-])", re.I)
-PRINCIPLE_CONTEXT = re.compile(r"\b(principles?|violat\w*)\b", re.I)
+# The acronyms match in capitals only, so "Dry run" or "no solid lock" is a plain word, and "DRY RUN" or "the
+# DRY flag" is not DRY; OCP and LSP are left out, since they also name a platform and the language server protocol.
+# A spelled-out name that is no everyday phrase counts on its own. One that is ("open/closed", "clean code",
+# "keep it simple") counts only right after "violates", "breaks" or "against", or right before "principle" or
+# "rule", so "the clean code path violates lock ordering" is a plain claim. A name this misses is still a NOTE
+# without a scenario, by severity-and-verdict.md.
+PRINCIPLE_ACRONYM = re.compile(r"(?<![\w-])(SRP|DRY(?![\s-]+(?i:run|flag|mode|option))|KISS|YAGNI|SOLID)(?![\w-])")
+PRINCIPLE_NAME = re.compile(r"(?<![\w-])(single[- ]responsibility|law[- ]of[- ]demeter|separation of concerns|liskov|"
+                            r"interface segregation|dependency inversion|don[\u2019']?t repeat yourself|"
+                            r"you aren[\u2019']?t gonna need it)(?![\w-])", re.I)
+_PHRASE = r"(open[/-]closed|clean code|keep it simple)"
+PRINCIPLE_PHRASE = re.compile(r"(?:\b(?:violat\w*|break(?:s|ing)?|against)\s+(?:the\s+|a\s+)?)" + _PHRASE + r"(?![\w-])"
+                              r"|(?<![\w-])" + _PHRASE + r"\s+(?:principle|rule)s?\b", re.I)
 
 
 def principle_name(text):
-    m = PRINCIPLE_ACRONYM.search(text)
-    if not m and PRINCIPLE_CONTEXT.search(text):
-        m = PRINCIPLE_NAME.search(text)
-    return m.group(1) if m else None
+    m = PRINCIPLE_ACRONYM.search(text) or PRINCIPLE_NAME.search(text)
+    if m:
+        return m.group(1)
+    m = PRINCIPLE_PHRASE.search(text)
+    return (m.group(1) or m.group(2)) if m else None
 
 
 problems = []

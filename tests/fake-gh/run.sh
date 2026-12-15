@@ -911,14 +911,17 @@ for c in "Dry run mode deletes the files it should only list" "No solid lock gua
 done
 for c in "The circuit breaker's open/closed state is not persisted" "The valve reports open closed in the log" \
          "The clean code path skips the lock, so two writers lose an update" "The DRY RUN flag deletes files" \
-         "Demeter cluster nodes drop writes"; do
+         "Demeter cluster nodes drop writes" "The DRY flag deletes files" \
+         "The clean code path violates lock ordering, so two writers deadlock" \
+         "The breaker's open/closed flag is read without the lock, which violates the memory model"; do
   sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
   check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
   "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
-  check "lint-report: a spelled-out name with no principle or violates is a plain phrase ($c)" eq "$r0" 0
+  check "lint-report: an everyday phrase or a plain word is not a principle name ($c)" eq "$r0" 0
 done
 for c in "Violates the Law-of-Demeter" "Violates Don't Repeat Yourself" "Breaks the keep it simple principle" \
-         "This violates open/closed"; do
+         "This violates open/closed" "Breaks the Law of Demeter: a.b.c.d" "This duplicates the parser; Don't Repeat Yourself" \
+         "Single responsibility: this class now parses and sends mail" "breaks the open-closed principle"; do
   sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
   check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
   "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
