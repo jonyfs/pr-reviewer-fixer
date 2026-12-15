@@ -99,18 +99,23 @@ Agent(
 network, and reads the head's files only as data.
 
 - `linters <base>` prints `linter <tool> config <path|-> ci yes|no` for each linter the repository
-  configures at base. A rule class a listed tool covers with `ci yes` is never a model finding: the depth
-  map says `delegated to <tool>`. A tool configured with `ci no` is still a tool the project chose; the
-  agents do not report its rule classes either, and the coverage note says the tool does not run in CI.
+  configures at base. A rule class a listed tool covers with `ci yes` is not a model finding: the depth
+  map says `delegated to <tool>`. A tool configured with `ci no` runs nowhere the project can see, so the
+  agents keep its rule classes and the coverage note says the tool does not run in CI.
 - `run <base> <head>` runs `shellcheck` on changed shell files and `ruff check` on changed Python files
   with a fixed rule set and no project configuration, and prints only results on changed lines. A result
   is evidence: a finding built on it quotes the tool line and is graded by this skill's severity rules,
-  never by the tool's label. The agents do not report those rule classes from their own reading.
-  `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each, never findings by
-  hand.
+  never by the tool's label. For a file the tool ran on, the agents do not report the rule classes of
+  its fixed set from their own reading.
+  `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each. For the files they
+  name, nothing is delegated: the agents review those rule classes as if the step had not run.
+- Delegation never covers a security finding or a CRITICAL: a tool's rule set is a floor, not a ceiling,
+  and a swallowed error that loses data or breaks an invariant is graded here whatever a tool says.
 - `suppressions <base> <head>` prints each lint suppression the change adds, with `reason yes|no`. One
   with no reason is a NOTE candidate. It is a WARNING only under the WARNING rules of
-  [severity-and-verdict.md](severity-and-verdict.md), with a scenario showing the defect it hides.
+  [severity-and-verdict.md](severity-and-verdict.md), with a scenario showing the defect it hides. `ruff`
+  runs with `--ignore-noqa`, so a result can sit on a suppressed line: with `reason yes` it is the
+  author's stated choice, a finding only when the reason does not hold.
 
 ## Prompt skeleton
 

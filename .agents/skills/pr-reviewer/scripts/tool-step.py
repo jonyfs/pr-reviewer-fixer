@@ -12,10 +12,11 @@ USAGE
       Which linters the repository configures at <base>, never at the head (a pull request cannot add or
       remove its own tools). One line per tool: `linter <tool> config <path|-> ci yes|no`. `config -`
       means no config file, only a workflow that names the tool. `ci yes` means a workflow file under
-      .github/workflows at <base> names the tool's command. No output: no known linter is configured.
+      .github/workflows at <base> names the tool's command or its known action (`uses:`); YAML comments and
+      step names do not count. No output: no known linter is configured.
   tool-step.py suppressions <base> <head>
       The lint suppressions the change adds (`# noqa`, `# type: ignore`, `eslint-disable`,
-      `@SuppressWarnings`, `#pragma warning disable`, `# shellcheck disable=`, `NOSONAR`, `#nosec`,
+      `# ruff: noqa` for a whole file, `@SuppressWarnings`, `#pragma warning disable`, `# shellcheck disable=`, `NOSONAR`, `#nosec`,
       `rubocop:disable`, `//nolint`). One line per added line that holds one:
       `<path>:<line> suppression <kind> reason yes|no`. `reason yes` means words follow the directive
       and its rule ids on that line. The script reports; it never grades.
@@ -26,8 +27,12 @@ USAGE
       <head>, with a fixed rule set and no configuration from the repository (`--norc`, `--isolated`),
       and prints only results on lines the change added or modified:
       `<path>:<line> <tool> <rule> <message>`. A tool that is not installed or does not run prints one
-      line, `tool-missing <tool>`, and the step goes on: a missing tool is a coverage line, never a
-      failure and never a reason to report its rules by hand.
+      line, `tool-missing <tool>`, and the step goes on. A tool that fails or runs past its time on a file
+      prints `tool-error <tool> <path>` for that file; a file git cannot read prints `tool-error git <path>`.
+      Each file's results print as soon as its tool returns. Submodules are skipped.
+
+A path that holds a control character, a quote, a backslash or bytes that are not UTF-8 is printed
+C-quoted, as git quotes it, so a file name can never make a line of its own.
 
 Exit 0 on success (with or without results), 2 on a usage or git error. The files at <head> are read
 with `git show`, written to a private temporary folder and passed to the tools as data: nothing from
@@ -40,14 +45,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 USAGE = "usage: tool-step.py linters <base> | suppressions <base> <head> | run <base> <head>"
 
 # tool -> (config file patterns at base, command words a workflow uses to run it)
 # A pattern is an exact path, `dir/` (anything under dir) or `*name` (a file of that name at any depth).
 LINTERS = [
-    ("ruff", ["ruff.toml", ".ruff.toml", "*/ruff.toml", "*/.ruff.toml"], ["ruff"]),
-    ("shellcheck", [".shellcheckrc", "*/.shellcheckrc"], ["shellcheck"]),
+    ("ruff", ["ruff.toml", ".ruff.toml", "*/ruff.toml", "*/.ruff.toml"],
+     ["ruff", "astral-sh/ruff-action", "chartboost/ruff-action"]),
+    ("shellcheck", [".shellcheckrc", "*/.shellcheckrc"],
+     ["shellcheck", "ludeeus/action-shellcheck", "reviewdog/action-shellcheck"]),
     ("eslint", [".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml",
                 ".eslintrc.yaml", "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs",
                 "eslint.config.ts"], ["eslint"]),
@@ -57,20 +65,24 @@ LINTERS = [
     ("phpstan", ["phpstan.neon", "phpstan.neon.dist", "phpstan.dist.neon"], ["phpstan"]),
     ("detekt", ["detekt.yml", "config/detekt/detekt.yml"], ["detekt"]),
     ("sonar", ["sonar-project.properties"], ["sonar-scanner", "sonarqube-scan-action", "sonarcloud-github-action"]),
-    ("hadolint", [".hadolint.yaml", ".hadolint.yml"], ["hadolint"]),
+    ("hadolint", [".hadolint.yaml", ".hadolint.yml"], ["hadolint", "hadolint/hadolint-action"]),
     ("tflint", [".tflint.hcl"], ["tflint"]),
-    ("checkov", [".checkov.yaml", ".checkov.yml"], ["checkov"]),
-    ("actionlint", [".github/actionlint.yaml", ".github/actionlint.yml"], ["actionlint"]),
-    ("semgrep", [".semgrep.yml", ".semgrep.yaml", ".semgrep/"], ["semgrep"]),
+    ("checkov", [".checkov.yaml", ".checkov.yml"], ["checkov", "bridgecrewio/checkov-action"]),
+    ("actionlint", [".github/actionlint.yaml", ".github/actionlint.yml"],
+     ["actionlint", "raven-actions/actionlint", "reviewdog/action-actionlint"]),
+    ("semgrep", [".semgrep.yml", ".semgrep.yaml", ".semgrep/"], ["semgrep", "semgrep/semgrep-action",
+                                                                 "returntocorp/semgrep-action"]),
     ("squawk", [".squawk.toml"], ["squawk"]),
     ("buf", ["buf.yaml", "buf.gen.yaml"], ["buf "]),
     ("markdownlint", [".markdownlint.json", ".markdownlint.jsonc", ".markdownlint.yaml", ".markdownlint.yml",
-                      ".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml"], ["markdownlint"]),
-    ("vale", [".vale.ini"], ["vale"]),
+                      ".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml"],
+     ["markdownlint", "DavidAnson/markdownlint-cli2-action"]),
+    ("vale", [".vale.ini"], ["vale", "errata-ai/vale-action"]),
 ]
 
 # kind, pattern; the text after the match is where a reason may stand
 SUPPRESSIONS = [
+    ("file-noqa", re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?", re.I)),
     ("noqa", re.compile(r"#\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?", re.I)),
     ("type-ignore", re.compile(r"#\s*type:\s*ignore(?:\[[^\]]*\])?")),
     ("eslint-disable", re.compile(r"eslint-disable(?:-next-line|-line)?(?:\s+[@\w/-]+(?:\s*,\s*[@\w/-]+)*)?")),
@@ -103,7 +115,39 @@ def git(*args, binary=False):
         die("git not found")
     except subprocess.CalledProcessError as e:
         die("git %s failed: %s" % (args[0], e.stderr.decode("utf-8", "replace").strip()[:300]))
-    return out.stdout if binary else out.stdout.decode("utf-8", "replace")
+    return out.stdout if binary else out.stdout.decode("utf-8", "surrogateescape")
+
+
+def blob(ref, path):
+    """The bytes of <path> at <ref>, or None when git cannot show it (a submodule, a vanished path)."""
+    try:
+        r = subprocess.run(["git", "show", "%s:%s" % (ref, path)], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def show(path):
+    """A path as one printable token, C-quoted the way git quotes it when it holds a control character, a
+    quote, a backslash or bytes that are not UTF-8. A path from the pull request can then never start a
+    line of its own or pose as another kind of line."""
+    raw = path.encode("utf-8", "surrogateescape")
+    try:
+        chars = [(ch, ord(ch)) for ch in raw.decode("utf-8")]
+    except UnicodeDecodeError:
+        chars = [(chr(c), c) if c < 0x80 else (None, c) for c in raw]
+    if all(ch is not None and o >= 0x20 and o != 0x7F and ch not in '"\\' for ch, o in chars):
+        return path
+    res = []
+    for ch, o in chars:
+        if ch is not None and ch in '"\\':
+            res.append("\\" + ch)
+        elif ch is None or o < 0x20 or o == 0x7F:
+            res.append("\\%03o" % o)
+        else:
+            res.append(ch)
+    return '"' + "".join(res) + '"'
 
 
 def commit(ref):
@@ -134,18 +178,30 @@ def pyproject_has(ref, paths, section):
     return None
 
 
+def ci_lines(text):
+    """The parts of a workflow that can run a tool: YAML comments and step or job names are dropped, so
+    `# TODO: add semgrep` or `name: Run ruff later` never counts as running it."""
+    keep = []
+    for line in text.split("\n"):
+        line = re.sub(r"(^|\s)#.*$", "", line)
+        if re.match(r"^\s*(-\s+)?name\s*:", line):
+            continue
+        keep.append(line)
+    return "\n".join(keep)
+
+
 def cmd_linters(base):
     ref = commit(base)
     paths = tree_paths(ref)
     workflows = [p for p in paths if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))]
-    ci_text = "\n".join(git("show", "%s:%s" % (ref, p)) for p in workflows)
+    ci_text = "\n".join(ci_lines(git("show", "%s:%s" % (ref, p))) for p in workflows)
     for tool, patterns, words in LINTERS:
         config = next((p for p in sorted(paths) for pat in patterns if matches(p, pat)), None)
         if config is None and tool == "ruff":
             config = pyproject_has(ref, paths, "tool.ruff")
         ci = any(re.search(r"(?<![\w-])" + re.escape(w.strip()) + r"(?![\w-])", ci_text) for w in words)
         if config or ci:
-            print("linter %s config %s ci %s" % (tool, config or "-", "yes" if ci else "no"))
+            print("linter %s config %s ci %s" % (tool, show(config) if config else "-", "yes" if ci else "no"))
     return 0
 
 
@@ -174,26 +230,47 @@ def unquote(name):
             continue
         out.extend(c.encode("utf-8"))
         i += 1
-    return out.decode("utf-8", "replace")
+    return out.decode("utf-8", "surrogateescape")
 
 
 def added_lines(base, head):
     """{path: {line_number: text}} for lines the change adds or modifies at head."""
-    diff = git("-c", "core.quotePath=false", "diff", "--no-renames", "--no-color", "--no-ext-diff", "-U0",
-               base, head, "--")
-    out, path, ln = {}, None, 0
+    # Pinned so neither the repository nor the user's config changes what is read: -a and --no-textconv
+    # keep a `-diff` or textconv attribute (which the head can commit) from hiding a file's lines, the
+    # prefixes and --no-relative keep `diff.noprefix` and `diff.relative` from changing the headers, and
+    # -M reports a pure rename as no added line.
+    diff = git("-c", "core.quotePath=false", "diff", "-a", "--no-textconv", "--no-ext-diff", "--no-color",
+               "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "-M", "-U0", base, head, "--")
+    out, path, ln, old_left, new_left = {}, None, 0, 0, 0
     for line in diff.split("\n"):
-        if line.startswith("+++ "):
-            path = unquote(line[4:])
-            path = path[2:] if path and path.startswith("b/") else None
+        if old_left == 0 and new_left == 0:
+            # between hunks: only here is a `+++ ` line a header; inside a hunk it is an added line
+            # whose text starts with "++ "
+            if line.startswith("+++ "):
+                path = unquote(line[4:])
+                path = path[2:] if path and path.startswith("b/") else None
+                continue
+            if line.startswith("diff --git "):
+                path = None
+                continue
+            m = re.match(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            if m:
+                old_left = int(m.group(1)) if m.group(1) is not None else 1
+                ln = int(m.group(2))
+                new_left = int(m.group(3)) if m.group(3) is not None else 1
             continue
-        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
-        if m:
-            ln = int(m.group(1))
-            continue
-        if path and line.startswith("+") and not line.startswith("+++"):
-            out.setdefault(path, {})[ln] = line[1:]
+        if line.startswith("-"):
+            old_left -= 1
+        elif line.startswith("+"):
+            if path:
+                out.setdefault(path, {})[ln] = line[1:]
             ln += 1
+            new_left -= 1
+        elif line.startswith("\\"):
+            continue
+        else:
+            # a line the counts did not expect: stop reading this hunk rather than misplace lines
+            old_left = new_left = 0
     return out
 
 
@@ -211,7 +288,7 @@ def cmd_suppressions(base, head):
                 rest = re.sub(r"^[\s:;,.*/#-]+", "", text[m.end():])
                 rest = re.sub(r"\*/\s*$|-->\s*$", "", rest).strip()
                 reason = "yes" if len(re.findall(r"[A-Za-z]{2,}", rest)) >= 2 else "no"
-                print("%s:%d suppression %s reason %s" % (path, ln, kind, reason))
+                print("%s:%d suppression %s reason %s" % (show(path), ln, kind, reason))
                 break
     return 0
 
@@ -230,16 +307,36 @@ def is_shell(path, data):
     return bool(re.match(rb"#!\s*(/usr/bin/env\s+)?(/\S*/)?(ba)?sh\b", first))
 
 
+# per-file and whole-step limits, in seconds: a crafted file can make a tool run for minutes
+FILE_TIMEOUT = int(os.environ.get("TOOL_STEP_FILE_TIMEOUT") or 60)
+STEP_BUDGET = int(os.environ.get("TOOL_STEP_BUDGET") or 300)
+
+
+def run_tool(argv):
+    """(returncode, stdout text), or (None, "") when the tool timed out or could not start."""
+    try:
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=FILE_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+    return r.returncode, r.stdout.decode("utf-8", "replace")
+
+
 def cmd_run(base, head):
     b, h = commit(base), commit(head)
     changed = added_lines(b, h)
     shells, pys = [], []
+    # submodules are commits, not files: there is nothing to lint
+    raw = git("ls-tree", "-r", "-z", h, binary=True)
+    gitlinks = {e.split(b"\t", 1)[1].decode("utf-8", "surrogateescape") for e in raw.split(b"\0")
+                if e.startswith(b"160000 ")}
     tmp = tempfile.mkdtemp(prefix="tool-step.")
     try:
         for i, path in enumerate(sorted(changed)):
-            try:
-                data = git("show", "%s:%s" % (h, path), binary=True)
-            except SystemExit:
+            if path in gitlinks:
+                continue
+            data = blob(h, path)
+            if data is None:
+                print("tool-error git %s" % show(path))
                 continue
             if b"\0" in data[:8000]:
                 continue
@@ -253,38 +350,42 @@ def cmd_run(base, head):
             with open(local, "wb") as f:
                 f.write(data)
             (pys if ext == ".py" else shells).append((path, local))
-        results = []
+        # Each file's results print as soon as its tool returns, so a later timeout loses nothing.
+        deadline = time.monotonic() + STEP_BUDGET
+        jobs = []
         if shells:
             if shutil.which("shellcheck") and tool_works(["shellcheck", "--version"]):
-                for path, local in shells:
-                    r = subprocess.run(["shellcheck", "--norc", "-f", "gcc", "--include=" + SHELLCHECK_RULES, local],
-                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
-                    if r.returncode not in (0, 1):
-                        print("tool-error shellcheck %s" % path)
-                        continue
-                    for line in r.stdout.decode("utf-8", "replace").splitlines():
-                        m = re.match(r"^.*?:(\d+):\d+: \w+: (.*) \[(SC\d+)\]$", line)
-                        if m and int(m.group(1)) in changed[path]:
-                            results.append((path, int(m.group(1)), "shellcheck", m.group(3), m.group(2)))
+                jobs += [("shellcheck", path, ["shellcheck", "--norc", "-f", "gcc", "--include=" + SHELLCHECK_RULES,
+                                               local]) for path, local in shells]
             else:
                 print("tool-missing shellcheck")
         if pys:
             if shutil.which("ruff") and tool_works(["ruff", "--version"]):
-                for path, local in pys:
-                    r = subprocess.run(["ruff", "check", "--isolated", "--no-cache", "--preview",
-                                        "--select", ",".join(RUFF_RULES), "--output-format", "concise", local],
-                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
-                    if r.returncode not in (0, 1):
-                        print("tool-error ruff %s" % path)
-                        continue
-                    for line in r.stdout.decode("utf-8", "replace").splitlines():
-                        m = re.match(r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$", line)
-                        if m and int(m.group(1)) in changed[path]:
-                            results.append((path, int(m.group(1)), "ruff", m.group(2), m.group(3)))
+                # --ignore-noqa: a `# ruff: noqa` line the change adds would otherwise hide the whole file
+                jobs += [("ruff", path, ["ruff", "check", "--isolated", "--no-cache", "--preview", "--ignore-noqa",
+                                         "--select", ",".join(RUFF_RULES), "--output-format", "concise", local])
+                         for path, local in pys]
             else:
                 print("tool-missing ruff")
-        for path, ln, tool, rule, msg in sorted(results):
-            print("%s:%d %s %s %s" % (path, ln, tool, rule, msg))
+        for tool, path, argv in jobs:
+            if time.monotonic() > deadline:
+                print("tool-error %s %s" % (tool, show(path)))
+                continue
+            rc, text = run_tool(argv)
+            if rc not in (0, 1):
+                print("tool-error %s %s" % (tool, show(path)))
+                continue
+            rx = (r"^.*?:(\d+):\d+: \w+: (.*) \[(SC\d+)\]$" if tool == "shellcheck"
+                  else r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$")
+            found = []
+            for line in text.splitlines():
+                m = re.match(rx, line)
+                if m and int(m.group(1)) in changed[path]:
+                    rule, msg = (m.group(3), m.group(2)) if tool == "shellcheck" else (m.group(2), m.group(3))
+                    found.append((int(m.group(1)), rule, msg))
+            for ln, rule, msg in sorted(found):
+                print("%s:%d %s %s %s" % (show(path), ln, tool, rule, msg))
+            sys.stdout.flush()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return 0
