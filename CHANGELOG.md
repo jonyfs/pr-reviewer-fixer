@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   on the 98 trusted verdict comments of pull requests 120 to 176: none would have been refused. The
   identifier-existence and per-hop checks of that item are left out: they cannot be decided reliably by a
   script.
+- **Known-fix rows measured and dropped** (item 8 of the study). A paired blinded run over the 60 data
+  integrity, reliability and scalability lens cases found no drop in clean twins drawing a CRITICAL or
+  WARNING (22 of 30 in both arms), so the text is not shipped. The run is in
+  `docs/evals/2026-12-15-known-fixes-ab.md`.
 
 ## 0.33.0
 
