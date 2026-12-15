@@ -904,12 +904,23 @@ check "lint-report: a word that only contains a principle name (dryrun, solid-st
 # spelled-out names count in any case and with hyphens.
 for c in "Dry run mode deletes the files it should only list" "No solid lock guards the counter write" \
          "The LSP client crashes on an empty file" "Kiss of death: the retry loop never ends" "The OCP endpoint returns 500"; do
-  sed -i.bak "s/^    claim: .*/    claim: \"$c\"/" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
   "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
   check "lint-report: a plain word is not a principle name ($c)" eq "$r0" 0
 done
-for c in "Breaks the Law-of-Demeter" "Violates Don't Repeat Yourself" "Keep it simple: this layer is not needed"; do
-  sed -i.bak "s/^    claim: .*/    claim: \"$c\"/" "$W/lp.md"; rm -f "$W/lp.md.bak"
+for c in "The circuit breaker's open/closed state is not persisted" "The valve reports open closed in the log" \
+         "The clean code path skips the lock, so two writers lose an update" "The DRY RUN flag deletes files" \
+         "Demeter cluster nodes drop writes"; do
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: a spelled-out name with no principle or violates is a plain phrase ($c)" eq "$r0" 0
+done
+for c in "Violates the Law-of-Demeter" "Violates Don't Repeat Yourself" "Breaks the keep it simple principle" \
+         "This violates open/closed"; do
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
   "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
   check "lint-report: a spelled-out principle name counts ($c)" eval '[ $r0 = 1 ] && grep -q "rests on a principle name" "$W/out"'
 done

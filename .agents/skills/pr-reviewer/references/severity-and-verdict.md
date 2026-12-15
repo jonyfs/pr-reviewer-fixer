@@ -55,8 +55,9 @@ A principle name is not a failure. A WARNING whose claim rests on SRP, DRY, KISS
 Law of Demeter, "clean code" or a similar name needs a `scenario:` that names the change that breaks
 (the next edit that has to touch two places, the caller that fails); without one it is a NOTE.
 `review-cycle.sh lint-report` refuses such a WARNING with no `scenario:`. It matches the acronyms in
-capitals only (so "dry run" or "no solid lock" is a plain word) and the spelled-out names in any case;
-a name it misses is still a NOTE without a scenario.
+capitals only (so "dry run" or "no solid lock" is a plain word), and a spelled-out name only when the
+claim also says "principle" or "violates" (so "the open/closed state" is a plain phrase); a name it misses
+is still a NOTE without a scenario.
 
 ### Tool results
 
