@@ -10,9 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `scripts/tool-step.py` in `pr-reviewer` lists the linters the repository configures at base and whether CI
   runs them, runs `shellcheck` and `ruff` on the changed shell and Python files with a fixed bug-class rule set
   and no project configuration, and lists the lint suppressions the change adds. Only results on changed lines
-  are printed. A rule class a configured linter owns is no longer a model finding, a tool result is graded by
-  the skill's own severity rules, and a missing tool is one coverage line. The script runs no model and no
-  network. Not yet measured on the lens set; the held-out run of the design study is still to do.
+  are printed. A rule class a linter owns in CI is no longer a model finding, a tool result is graded by
+  the skill's own severity rules, and a missing tool is one coverage line; a tool that is missing, failed or
+  runs only outside CI delegates nothing, and security findings and CRITICALs are never delegated. The diff
+  is read with pinned options, so a `-diff` attribute or a user's git config cannot hide lines, and a file
+  name cannot forge an output line. The script runs no model and no network. Not yet measured on the lens set; the held-out run of the design study is still to do.
 
 ## 0.32.0
 
