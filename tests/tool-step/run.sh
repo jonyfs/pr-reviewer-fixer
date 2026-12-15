@@ -210,6 +210,47 @@ hasnt "a submodule is not linted"             "$out" "vendor.py"
 has   "a non-UTF-8 name is read and quoted"   "$out" '"lat\351.py":1 ruff B006'
 hasnt "no silent git failure"                 "$out" "tool-error git"
 
+# ---- review of 0.33.0 pass 2 notes
+R3="$W/repo3"; mkdir -p "$R3/.github/workflows"
+g3() { git -C "$R3" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+g3 init -q
+cat > "$R3/.github/workflows/ci.yml" <<'EOF'
+jobs:
+  l:
+    description: semgrep will come later
+    steps:
+      - run: echo "checkov is not run here"
+EOF
+printf 'a = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\ng = 7\n' > "$R3/m.py"
+g3 add -A; g3 commit -qm base; B3=$(g3 rev-parse HEAD)
+out=$(cd "$R3" && "$PY" "$T" linters "$B3")
+hasnt "ci: a description does not count"  "$out" "semgrep"
+hasnt "ci: an echo does not count"        "$out" "checkov"
+printf 'A = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\nG = 7\n' > "$R3/m.py"
+printf '#!/bin/sh\n# shellcheck disable=all\necho $1\n' > "$R3/off.sh"
+printf 'x = 1  # ruff: disable[B006]\n' > "$R3/r.py"
+g3 add -A; g3 commit -qm head; H5=$(g3 rev-parse HEAD)
+cat > "$W/bin2/ruff" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:7:1: B006 seventh"
+exit 1
+EOF
+cat > "$W/bin2/shellcheck" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+grep -q 'shellcheck disable' "$f" && exit 0
+echo "$f:3:6: warning: unquoted [SC2086]"
+exit 1
+EOF
+out=$(cd "$R3" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.interHunkContext GIT_CONFIG_VALUE_0=9 PATH="$W/bin2:$PATH" "$PY" "$T" run "$B3" "$H5")
+has   "diff.interHunkContext loses no hunk"  "$out" "m.py:7 ruff B006"
+has   "an added disable=all hides nothing"   "$out" "off.sh:3 shellcheck SC2086"
+out=$(cd "$R3" && "$PY" "$T" suppressions "$B3" "$H5")
+has   "a ruff range comment is a suppression" "$out" "r.py:1 suppression ruff-disable reason no"
+
 # ---- refusals
 "$PY" "$T" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "no arguments: exit 2"
 "$PY" "$T" linters >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "linters without base: exit 2"

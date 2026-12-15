@@ -16,7 +16,7 @@ USAGE
       step names do not count. No output: no known linter is configured.
   tool-step.py suppressions <base> <head>
       The lint suppressions the change adds (`# noqa`, `# type: ignore`, `eslint-disable`,
-      `# ruff: noqa` for a whole file, `@SuppressWarnings`, `#pragma warning disable`, `# shellcheck disable=`, `NOSONAR`, `#nosec`,
+      `# ruff: noqa` for a whole file, `# ruff: disable[...]`, `@SuppressWarnings`, `#pragma warning disable`, `# shellcheck disable=`, `NOSONAR`, `#nosec`,
       `rubocop:disable`, `//nolint`). One line per added line that holds one:
       `<path>:<line> suppression <kind> reason yes|no`. `reason yes` means words follow the directive
       and its rule ids on that line. The script reports; it never grades.
@@ -83,6 +83,7 @@ LINTERS = [
 # kind, pattern; the text after the match is where a reason may stand
 SUPPRESSIONS = [
     ("file-noqa", re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?", re.I)),
+    ("ruff-disable", re.compile(r"#\s*ruff\s*:\s*disable\[[^\]]*\]", re.I)),
     ("noqa", re.compile(r"#\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?", re.I)),
     ("type-ignore", re.compile(r"#\s*type:\s*ignore(?:\[[^\]]*\])?")),
     ("eslint-disable", re.compile(r"eslint-disable(?:-next-line|-line)?(?:\s+[@\w/-]+(?:\s*,\s*[@\w/-]+)*)?")),
@@ -184,7 +185,7 @@ def ci_lines(text):
     keep = []
     for line in text.split("\n"):
         line = re.sub(r"(^|\s)#.*$", "", line)
-        if re.match(r"^\s*(-\s+)?name\s*:", line):
+        if re.match(r"^\s*(-\s+)?(name|description)\s*:", line) or re.search(r"\becho\b", line):
             continue
         keep.append(line)
     return "\n".join(keep)
@@ -240,7 +241,7 @@ def added_lines(base, head):
     # prefixes and --no-relative keep `diff.noprefix` and `diff.relative` from changing the headers, and
     # -M reports a pure rename as no added line.
     diff = git("-c", "core.quotePath=false", "diff", "-a", "--no-textconv", "--no-ext-diff", "--no-color",
-               "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "-M", "-U0", base, head, "--")
+               "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "-M", "-U0", base, head, "--")
     out, path, ln, old_left, new_left = {}, None, 0, 0, 0
     for line in diff.split("\n"):
         if old_left == 0 and new_left == 0:
@@ -346,6 +347,10 @@ def cmd_run(base, head):
                 ext = ".sh"
             else:
                 continue
+            if ext == ".sh":
+                # a `# shellcheck disable=` the change adds (even `=all`) would hide the fixed rule set;
+                # `suppressions` lists it, and the copy the tool reads keeps every line number
+                data = re.sub(rb"#(\s*)shellcheck(\s+)disable=", rb"#\1shellcheck-off\2", data)
             local = os.path.join(tmp, "f%d%s" % (i, ext))
             with open(local, "wb") as f:
                 f.write(data)

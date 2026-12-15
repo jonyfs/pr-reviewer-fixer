@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   integrity, reliability and scalability lens cases found no drop in clean twins drawing a CRITICAL or
   WARNING (22 of 30 in both arms), so the text is not shipped. The run is in
   `docs/evals/2026-12-15-known-fixes-ab.md`.
+- **Tool step debt of 0.33.0** (notes N5 to N8 of PR 177). The diff is read with `--inter-hunk-context=0`, so a
+  reviewer's own git config cannot merge hunks and lose lines; an added `# shellcheck disable=` (even `=all`)
+  no longer hides results in `run`; `# ruff: disable[...]` is listed as a suppression; a `description:` or an
+  `echo` line in a workflow no longer counts as CI running a tool.
 
 ## 0.33.0
 
