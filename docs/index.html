@@ -329,6 +329,7 @@ next      pr-fixer, cycle 2 of 5</pre>
         <li>The reviewer checks the head and publishes one verdict, PASSED or BLOCKED.</li>
         <li>If BLOCKED, the fixer works the findings, then the reviewer runs again.</li>
         <li>Repeat until PASSED. When the cycle budget is spent, the question goes to you.</li>
+        <li>When you call a skill on a PASSED pull request, the fixer answers the comments of trusted reviewers that nobody answered. If it pushed, the reviewer runs again.</li>
         <li>On PASSED, you read the report and merge. The skills never merge.</li>
       </ol>
     </div>

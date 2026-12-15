@@ -4,8 +4,16 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.32.0
 
+- **Reviewer comments reach the fixer.** When a person invokes `pr-reviewer` or `pr-fixer` and the verdict
+  at the head is PASSED, the review loop reads the feedback of trusted reviewers that nobody answered
+  (`fetch-feedback.py --pending`): open threads, CHANGES_REQUESTED or COMMENTED reviews and issue
+  comments. If there is any, it dispatches `pr-fixer` in comment-only mode; a push makes the head new and
+  the reviewer runs again. A thread is answered by a fixer reply in it, a review or comment by a closure
+  that names its url. Comments the skills post are never pending, and a comment never starts the loop by
+  itself. On an older pull request the first run lists the already handled reviews and comments once,
+  because older closures name no urls.
 - **Less review noise, and a looser gate.** A missing test for new logic is now a NOTE. It is a WARNING
   only when a fix or behaviour change has no test that would fail if undone, a test is removed or
   weakened, or the project requires tests. Untested money, authorization or migration code is no longer
@@ -15,6 +23,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   lens sample, a deploy that does not wait for its rollout and an unneeded dependency. A project that
   wants missing tests to be a WARNING says so in its rules; a WARNING blocks only under
   `REVIEW_BLOCK_AT=warning`.
+- **Safer conflict runs and upgrades** (debt of 0.31.0 and 0.31.1). A conflict-only run always scans the
+  commit messages itself, runs the hidden-text scanner from the base branch's copy of the skills, never the
+  pull request's, and leaves the PR text and commit messages out of a resolver's brief when the scan did not
+  run. The review loop stops before a fixer dispatch when it cannot read the labels. `update.sh` says when
+  an upgrade adds `pr-fixer` in place of `pr-merge-fixer`, as `install.sh` already did.
+- **Design study: specialist personas** (`docs/designs/2026-12-14-specialist-personas.md`). A role
+  label alone does not make a better reviewer; context packs and routing by language and domain do. The
+  four stances stay. Documentation only.
 
 ## 0.31.1
 
