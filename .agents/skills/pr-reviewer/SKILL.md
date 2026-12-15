@@ -200,7 +200,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    before `publish` ([references/report-contract.md](references/report-contract.md), "Project context in a remote review"). Then run
    `scripts/review-cycle.sh lint-report <pr> --report FILE` and fix every problem it prints (a
    finding whose file or line the diff does not show, a `counts:` line that disagrees with the
-   entries, or a mandatory unit of the path floor not listed as run), then run
+   entries, a mandatory unit of the path floor not listed as run, or a WARNING with no `scenario:`
+   that rests on a principle name alone), then run
    `scripts/review-cycle.sh publish --verdict V --pass N --sha <head> --report FILE --critical C --warning W --note N [--model <id> --tier fast|standard|deep]`.
    `N` is `B_NEXT_PASS` from `scripts/review-cycle.sh budget`; `publish` refuses any other number.
    Pass `--model` and `--tier` when the harness reports the model; they are self-attested

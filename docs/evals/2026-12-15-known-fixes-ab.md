@@ -12,8 +12,8 @@ that text before shipping it. Result: **dropped**. It did not lower false alarms
   optimistic; the held-out run of the study (prior study, item 1) has not been done.
 - `lens_blind.py prepare --agents 3 --seed 2027`: three folders of 20, neutral names, a case and its twin in
   different folders. The same folders for both arms.
-- Arms: control = the reference files on `main` (0.33.0); treatment = the same files plus the known-fix
-  tables (12 rows, ids DM-K1..K6, RE-K1..K2, SC-K1, OP-K1..K2, AR-K1..K2). Six sub-agents (`sonnet`), one per
+- Arms: control = the eight reference files the agents read, the same on `main` at 0.32.0 and 0.33.0;
+  treatment = the same files plus the known-fix tables (13 rows, ids DM-K1..K6, RE-K1..K2, SC-K1, OP-K1..K2, AR-K1..K2). Six sub-agents (`sonnet`), one per
   folder and arm, each told to read the eight reference files with one command first and to return the
   line count it read (500 control, 558 treatment; all six returned the right count). One run per arm.
 - A first attempt was discarded: one treatment agent said it had not read the checklists.

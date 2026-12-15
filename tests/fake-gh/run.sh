@@ -900,6 +900,19 @@ check "lint-report: a principle WARNING with a scenario passes" eq "$r0" 0
 sed -i.bak 's/    claim: "This class violates SRP and DRY"/    claim: "The dryrun flag is ignored by the solid-state cache"/; /    scenario:/d' "$W/lp.md"; rm -f "$W/lp.md.bak"
 "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
 check "lint-report: a word that only contains a principle name (dryrun, solid-state) is not one" eq "$r0" 0
+# Acronyms count in capitals only, and OCP and LSP are not principle names here (PR 178 pass 1 W2);
+# spelled-out names count in any case and with hyphens.
+for c in "Dry run mode deletes the files it should only list" "No solid lock guards the counter write" \
+         "The LSP client crashes on an empty file" "Kiss of death: the retry loop never ends" "The OCP endpoint returns 500"; do
+  sed -i.bak "s/^    claim: .*/    claim: \"$c\"/" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: a plain word is not a principle name ($c)" eq "$r0" 0
+done
+for c in "Breaks the Law-of-Demeter" "Violates Don't Repeat Yourself" "Keep it simple: this layer is not needed"; do
+  sed -i.bak "s/^    claim: .*/    claim: \"$c\"/" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: a spelled-out principle name counts ($c)" eval '[ $r0 = 1 ] && grep -q "rests on a principle name" "$W/out"'
+done
 
 # ---- secrets in a published report -----------------------------------------------------------
 # Tokens are built at run time so this file holds none. A real-looking value is what the screen must refuse.

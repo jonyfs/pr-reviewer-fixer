@@ -89,7 +89,7 @@ SUPPRESSIONS = [
     ("eslint-disable", re.compile(r"eslint-disable(?:-next-line|-line)?(?:\s+[@\w/-]+(?:\s*,\s*[@\w/-]+)*)?")),
     ("SuppressWarnings", re.compile(r"@SuppressWarnings\([^)]*\)")),
     ("pragma-warning", re.compile(r"#pragma\s+warning\s+disable(?:\s+[\w,\s]+)?")),
-    ("shellcheck-disable", re.compile(r"#\s*shellcheck\s+disable=[\w,]+")),
+    ("shellcheck-disable", re.compile(r"#\s*shellcheck\s(?:[^\n]*?\s)?disable=[\w,-]+")),
     ("NOSONAR", re.compile(r"NOSONAR\b")),
     ("nosec", re.compile(r"#\s*nosec\b(?:\s+[A-Z][0-9]+(?:\s*,\s*[A-Z][0-9]+)*)?")),
     ("rubocop-disable", re.compile(r"rubocop:disable(?:\s+[\w/]+(?:\s*,\s*[\w/]+)*)?")),
@@ -100,6 +100,8 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = "SC2086,SC2155,SC2164,SC2015"
+# A shellcheck directive comment, to the end of its line.
+SC_DIRECTIVE = re.compile(rb"#[ \t]*shellcheck[ \t][^\n]*")
 RUFF_RULES = ["B006", "B008", "B012", "B017", "B023", "B904", "BLE001", "E722", "S110", "S112",
               "SIM115", "RUF006", "RUF012", "PLW1510", "PLW2901", "PT011", "PT012", "ASYNC210", "ASYNC230"]
 
@@ -348,9 +350,12 @@ def cmd_run(base, head):
             else:
                 continue
             if ext == ".sh":
-                # a `# shellcheck disable=` the change adds (even `=all`) would hide the fixed rule set;
-                # `suppressions` lists it, and the copy the tool reads keeps every line number
-                data = re.sub(rb"#(\s*)shellcheck(\s+)disable=", rb"#\1shellcheck-off\2", data)
+                # a `disable=` in a shellcheck directive (even `=all`, even after `source=`) would hide the
+                # fixed rule set; `suppressions` lists it. Only the key is renamed: the directive keeps its
+                # `shellcheck` word, which shellcheck needs to parse the file, and its other keys, and
+                # shellcheck reports the unknown key as SC1107, which --include leaves out.
+                # No newline is added or removed, so every line number holds.
+                data = SC_DIRECTIVE.sub(lambda m: re.sub(rb"(?<![\w-])disable=", b"ignored-disable=", m.group(0)), data)
             local = os.path.join(tmp, "f%d%s" % (i, ext))
             with open(local, "wb") as f:
                 f.write(data)

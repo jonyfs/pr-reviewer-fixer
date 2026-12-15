@@ -2626,9 +2626,18 @@ blk = json.loads(os.environ["X_BLOCK"])
 entries = blk["entries"]
 
 # Principle names a WARNING may not rest on alone; whole words only, so "dryrun" or "solid-state" do not match.
-PRINCIPLE = re.compile(r"(?<![\w-])(SRP|single[- ]responsibility|OCP|open[/-]closed|DRY|KISS|YAGNI|law of demeter|"
-                       r"demeter|clean code|separation of concerns|SOLID|LSP|liskov|interface segregation|"
-                       r"dependency inversion)(?![\w-])", re.I)
+# The acronyms match in capitals only, so "Dry run" or "no solid lock" is a plain word; OCP and LSP are left out,
+# since they also name a platform and the language server protocol. Spelled-out names match in any case.
+PRINCIPLE_ACRONYM = re.compile(r"(?<![\w-])(SRP|DRY|KISS|YAGNI|SOLID)(?![\w-])")
+PRINCIPLE_NAME = re.compile(r"(?<![\w-])(single[- ]responsibility|open[/ -]closed|law[- ]of[- ]demeter|demeter|clean code|"
+                            r"separation of concerns|liskov|interface segregation|dependency inversion|"
+                            r"don[\u2019']?t repeat yourself|keep it simple|you aren[\u2019']?t gonna need it)(?![\w-])", re.I)
+
+
+def principle_name(text):
+    m = PRINCIPLE_ACRONYM.search(text) or PRINCIPLE_NAME.search(text)
+    return m.group(1) if m else None
+
 
 problems = []
 for f in entries:
@@ -2648,10 +2657,10 @@ for f in entries:
     _sev, _st = f.get("severity", "").upper(), f.get("status") or "open"
     if (_sev == "WARNING" and _st in ("open", "refused-rejected") and not f.get("scenario")
             and os.environ.get("X_BLOCK_AT") != "warning"):
-        _pm = PRINCIPLE.search(f.get("claim") or "")
+        _pm = principle_name(f.get("claim") or "")
         if _pm:
             problems.append("%s: a WARNING that rests on a principle name (%s) needs a `scenario:` naming the change "
-                            "that breaks; without one it is a NOTE" % (fid, _pm.group(1)))
+                            "that breaks; without one it is a NOTE" % (fid, _pm))
     if not path:
         problems.append("%s: no file named, so it cannot be checked against the diff" % fid)
         continue

@@ -175,7 +175,9 @@ sequenceDiagram
   at every level, and `lint-report` refuses a report whose `Review level:` line is below the policy's.
 - Checks its own findings with `review-cycle.sh lint-report` before publishing: each one must name a
   file and a line the diff shows, the counts must match the open entries, and the coverage note
-  must list every unit of the path floor as run. Its scope comes from `--files <file>` or from
+  must list every unit of the path floor as run, and a WARNING with no `scenario:` may not rest on a
+  principle name alone (SRP, DRY, KISS, YAGNI, SOLID in capitals, or a spelled-out name such as single
+  responsibility). Its scope comes from `--files <file>` or from
   `--base`/`--head`. The findings are read from the report's `findings` block through the
   `review-cycle.sh findings-block` subcommand, which the fixer's `push-guard.sh` also uses. A diff it
   cannot read a path from makes the floor unknown, never empty.

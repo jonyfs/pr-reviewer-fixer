@@ -228,6 +228,7 @@ hasnt "ci: a description does not count"  "$out" "semgrep"
 hasnt "ci: an echo does not count"        "$out" "checkov"
 printf 'A = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\nG = 7\n' > "$R3/m.py"
 printf '#!/bin/sh\n# shellcheck disable=all\necho $1\n' > "$R3/off.sh"
+printf '#!/bin/sh\n# shellcheck source=/dev/null disable=all\necho $1\n' > "$R3/off2.sh"
 printf 'x = 1  # ruff: disable[B006]\n' > "$R3/r.py"
 g3 add -A; g3 commit -qm head; H5=$(g3 rev-parse HEAD)
 cat > "$W/bin2/ruff" <<'EOF'
@@ -241,15 +242,26 @@ cat > "$W/bin2/shellcheck" <<'EOF'
 #!/bin/sh
 [ "$1" = "--version" ] && exit 0
 f=""; for a in "$@"; do f="$a"; done
-grep -q 'shellcheck disable' "$f" && exit 0
+# Like shellcheck 0.11: a comment whose first word starts with "shellcheck" and goes on (shellcheck-off)
+# stops the parse, and the parse error is outside --include, so nothing prints.
+grep -Eq '#[[:space:]]*shellcheck[^[:space:]]' "$f" && exit 1
+# A `disable=` key anywhere in a directive hides the results.
+grep -Eq '#[[:space:]]*shellcheck[[:space:]](.*[[:space:]])?disable=' "$f" && exit 0
 echo "$f:3:6: warning: unquoted [SC2086]"
 exit 1
 EOF
 out=$(cd "$R3" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.interHunkContext GIT_CONFIG_VALUE_0=9 PATH="$W/bin2:$PATH" "$PY" "$T" run "$B3" "$H5")
 has   "diff.interHunkContext loses no hunk"  "$out" "m.py:7 ruff B006"
 has   "an added disable=all hides nothing"   "$out" "off.sh:3 shellcheck SC2086"
+has   "a disable after source= hides nothing" "$out" "off2.sh:3 shellcheck SC2086"
+if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
+  out=$(cd "$R3" && "$PY" "$T" run "$B3" "$H5")
+  has "real shellcheck: disable=all hides nothing"       "$out" "off.sh:3 shellcheck SC2086"
+  has "real shellcheck: disable after source= too"       "$out" "off2.sh:3 shellcheck SC2086"
+fi
 out=$(cd "$R3" && "$PY" "$T" suppressions "$B3" "$H5")
 has   "a ruff range comment is a suppression" "$out" "r.py:1 suppression ruff-disable reason no"
+has   "a disable after source= is a suppression" "$out" "off2.sh:2 suppression shellcheck-disable reason no"
 
 # ---- refusals
 "$PY" "$T" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "no arguments: exit 2"
