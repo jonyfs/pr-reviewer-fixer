@@ -4,6 +4,22 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.35.0
+
+- **`pr-fixer` carries the rest of what `pr-merge-fixer` knew.** An audit of the 0.30.0 `pr-merge-fixer`
+  tree against `pr-fixer` found every conflict rule, threshold, class, escalation trigger and script
+  carried, and six statements lost when 0.31.0 merged the skills. They are back: the merge closure has a
+  tier (`fast`, transcribing); the context that wrote a merge never takes a review declared not
+  independent, and a new session runs the owed pass; an escalation's stopped line names each file and
+  its class; the merge closure redacts and screens again on a screen hit; a unit's brief carries no
+  other unit's reasoning; the key checks state the pass after a merge as owed, never done, and who starts the loop
+  again; a `fix` refusal leaves nothing to abort; skipping `start` without a fresh agent says why; and the
+  merge finish line opens the merge closure. Without per-subagent control, lanes keep the workflow's order
+  (a conflict first) and a merge's units run deepest first, in both `execution-profiles.md` and
+  `conflict-orchestration.md`. `harness-loop.md` no longer offers a review declared not independent after
+  a merge the same context wrote. The 0.20.0 design note says the skill it describes is gone.
+  `tests/run-all.sh` guards each restored sentence with its own phrase.
+
 ## 0.33.0
 
 - **A tool step before the review agents** (item 6 of `docs/designs/2026-12-14-review-depth.md`).
