@@ -57,8 +57,7 @@ Law of Demeter, "clean code" or a similar name needs a `scenario:` that names th
 `review-cycle.sh lint-report` refuses such a WARNING with no `scenario:`. It matches the acronyms in
 capitals only (so "dry run" or "no solid lock" is a plain word) and spelled-out names such as the Law
 of Demeter in any case; a name that is also an everyday phrase ("open/closed", "clean code", "keep it
-simple") counts only right after "violates", "breaks" or "against" or right before "principle" or
-"rule" (so "the open/closed state" is a plain phrase). A name it misses is still a NOTE without a
+simple") counts only right before "principle" (so "the open/closed state" is a plain phrase). A name it misses is still a NOTE without a
 scenario.
 
 ### Tool results
