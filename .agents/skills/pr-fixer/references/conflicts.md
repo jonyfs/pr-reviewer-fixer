@@ -99,8 +99,9 @@ file is allowed only for the classes that say so (generated, vendored).
 - A sensitive file (class 🔐), or any file that `push-guard.sh` refuses as a sensitive path.
 - More than `max_conflict_files` conflicted files.
 
-Escalation means `git merge --abort`, no push, and a closure comment in plain words: an
-`escalated` line for each file with its class, and one `Decision for a person:` line.
+Escalation means `git merge --abort`, no push, a stopped line that names each escalated file and its
+class, and a closure comment in plain words: an `escalated` line for each file with its class, and one
+`Decision for a person:` line.
 
 ## Announce
 
@@ -109,11 +110,13 @@ Escalation means `git merge --abort`, no push, and a closure comment in plain wo
 | Start | `pr-fixer: conflicts on PR #N (head <sha7>, base <base>, <k> conflicted files). Plan: <n> units (<deep>/<standard>/<fast>), <e> escalated.` |
 | Finish | `pr-fixer: conflicts on PR #N: resolved <r>, escalated <e>. Head <sha7>. Next: <reviewer pass P, ready for human review, or the decision a person must make>.` |
 | Stopped | `pr-fixer: stopped on PR #N: <reason>. Next action: <one action>.` |
+| Escalated | `pr-fixer: stopped on PR #N: escalated <e> of <k> conflicted files (<path> <class>, ...). Decision for a person: <one decision>.` |
 
 ## Merge closure comment
 
 Same summary shape as the other comments: after
-`review-cycle.sh screen --file <file>` exits 0, post it with `gh pr comment`. It holds an alert with the result in six words or fewer, a table
+`review-cycle.sh screen --file <file>` exits 0, post it with `gh pr comment`; on exit 1, replace the
+value whose kind it names with `[REDACTED]` and screen again. It holds an alert with the result in six words or fewer, a table
 (resolved, escalated, verification, hidden-content scan, and `Next` last), then one table row per
 file. The reader gets the outcome first and the file-by-file detail below it. The alert is `[!TIP]`
 when nothing was escalated and `[!WARNING]` when something was.
@@ -159,7 +162,8 @@ A merge push always owes a review, and the fixer never reviews its own merge.
 - **Invoked directly by a person**: the session's agent takes the loop agent's role and runs
   [harness-loop.md](harness-loop.md) from step 1 on the new head. Before `start`, check that the
   harness can start a fresh-context sub-agent; when it cannot, do not run `start`: say that the pass is
-  owed and was not run.
+  owed and was not run, and that a new session can run it. A review declared not independent is not an
+  option here, since this context wrote the merge.
 - **Escalated, or stopped before the push**: nothing was pushed, so no loop is started. A run that
   stopped after the push still owes the pass: follow the bullet above that matches how the run was
   started, and say which step stopped.

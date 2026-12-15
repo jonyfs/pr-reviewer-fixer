@@ -850,7 +850,15 @@ for check in \
   ".agents/skills/pr-fixer/SKILL.md|A conflict-only run still stops on \`review:needs-human\`|a conflict-only run honors the halt (PR 165 N18)" \
   ".agents/skills/pr-fixer/references/conflicts.md|read the labels **before** \`fix\`|the playbook reads the halt before fix withdraws it (PR 165 N18)" \
   ".agents/skills/pr-fixer/SKILL.md|A conflict this run already escalated is not classified again|the recheck leaves an escalated conflict alone (PR 165 N17)" \
-  "docs/REFERENCE.md|and the current skill layout are in|the reference note names no stale skill count (PR 165 N19)"; do
+  "docs/REFERENCE.md|and the current skill layout are in|the reference note names no stale skill count (PR 165 N19)" \
+  ".agents/skills/pr-fixer/references/execution-profiles.md|Merge closure table and comment|the merge closure has a tier (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|A review declared not independent is not an|the merge writer never takes an undeclared-independence review (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|a stopped line that names each escalated file|an escalation's stopped line names files and classes (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|with \`[REDACTED]\` and screen again|the merge closure redacts and screens again (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/SKILL.md|the next reviewer pass is stated as owed, never as done|key check: the pass after a merge is owed (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/SKILL.md|merges the wrong thing|a unit brief carries no other unit's reasoning (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/conflict-orchestration.md|deepest first, at the \`standard\` setting|both files order units the same without per-subagent control (pr-merge-fixer parity)" \
+  ".agents/skills/pr-fixer/references/execution-profiles.md|deepest first, at the \`standard\` setting|both files order units the same without per-subagent control (pr-merge-fixer parity)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/$rel" && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done

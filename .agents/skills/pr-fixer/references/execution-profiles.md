@@ -28,6 +28,7 @@ lists the unverified items; only the Claude Code pages were re-opened on that da
 | Textual overlap or rename conflict | fast, standard after one failed check | yes | Disjoint edits with a clear reason |
 | Lockfile, generated or vendored conflict | none | yes, by regeneration | The output is produced, not written |
 | Verification after a merge (build and tests) | standard | no | Reads output and reports it |
+| Merge closure table and comment | fast | the closure comment only | Transcribes decisions the units already made |
 | Finding fix (CRITICAL) | deep, then standard once the red test exists | yes | Reasoning is in understanding the threat; the edit is bounded |
 | Check repair | standard (deep after two failed attempts) | yes | Test output gives a tight loop |
 | Comment fixes | standard | yes | Scoped edits with a stated intent |
@@ -82,6 +83,6 @@ tool allowlist, `maxTurns` where available. One writer per branch or worktree.
 | Harness rejects the declared model or effort | Report it, dispatch at `standard` or the session default, note the substitution |
 | A person's environment forces the model or effort (`CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`) | Leave it alone; report what was in force. A security-sensitive lane that could not run at `deep` stops and escalates |
 | A lane has no row here | Refuse to dispatch it |
-| Harness without per-subagent control | Run lanes sequentially in one agent at the `standard` setting; raise effort for `deep` lanes |
+| Harness without per-subagent control | Run lanes sequentially in one agent, deepest first, at the `standard` setting; raise effort for `deep` lanes, and say in the start line that tiers were not set per lane |
 
 The label shows what is in force, not what was declared.

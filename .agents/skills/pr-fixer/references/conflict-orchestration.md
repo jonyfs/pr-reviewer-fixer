@@ -50,8 +50,9 @@ declared, as in [execution-profiles.md](execution-profiles.md).
 ## 4. Harness independence
 
 - With per-subagent control (model and effort on each call), dispatch each unit with its tier.
-- Without it, run the units one after another in one agent, deepest first, and say in the start line
-  that the tiers were not set per unit.
+- Without it, run the units one after another in one agent, deepest first, at the `standard` setting with
+  effort raised for `deep` units (as in [execution-profiles.md](execution-profiles.md)), and say in the
+  start line that the tiers were not set per unit.
 - A harness that rejects a declared model or effort falls back to `standard` and says so.
 
 ## 5. Stop rules
