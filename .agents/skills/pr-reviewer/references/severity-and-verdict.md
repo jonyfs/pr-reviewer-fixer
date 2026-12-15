@@ -51,6 +51,26 @@ This rule never lowers a CRITICAL, and never lowers a finding that the
 [security](security-checklist.md) or [privacy](privacy-checklist.md) checklist grades WARNING: an
 unpinned action, a hit with no demonstrable path, a missing control with no exposure yet.
 
+A principle name is not a failure. A WARNING whose claim rests on SRP, DRY, KISS, YAGNI, SOLID, the
+Law of Demeter, "clean code" or a similar name needs a `scenario:` that names the change that breaks
+(the next edit that has to touch two places, the caller that fails); without one it is a NOTE.
+`review-cycle.sh lint-report` refuses such a WARNING with no `scenario:`.
+
+### Tool results
+
+A linter's or analyzer's own label is input, never this skill's severity. The tool step
+([agents-and-dispatch.md](agents-and-dispatch.md), "Tool step") and any CI annotation are read this way:
+
+| Tool says | This skill |
+|---|---|
+| a bug class (a defect the tool says will misbehave) | a WARNING only with a reachable trigger shown from the diff; otherwise a NOTE |
+| a code smell or style rule, whatever its tool severity | a NOTE, unless it names a maintenance cost this diff creates |
+| a security hotspot (code to look at, not a confirmed issue) | a `question:`, or a finding graded by [security-checklist.md](security-checklist.md) |
+| a vulnerability | graded by [security-checklist.md](security-checklist.md) |
+
+A tool's "blocker" or "critical" never makes a CRITICAL by itself: CRITICAL keeps the definition
+above (data loss, a breach, an outage, a declared invariant).
+
 ### Promotion cap
 
 A finding raised from 2 or more stances rises one level and **stops at WARNING**. Promotion

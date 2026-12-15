@@ -887,6 +887,19 @@ check "lint-report: a WARNING with no scenario is fine by default, a problem und
 sed -i.bak 's/    claim: "x"/    scenario: "n=2 returns a trailing undefined"\n    claim: "x"/' "$W/lw.md"; rm -f "$W/lw.md.bak"
 REVIEW_BLOCK_AT=warning "$RC" lint-report --report "$W/lw.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r1=$?
 check "lint-report: a WARNING with a scenario passes under block-at warning" eq "$r1" 0
+# A WARNING that rests on a principle name with no scenario is refused under the default setting too
+# (review-depth X3); with a scenario it passes. Matching is on whole words: "dryrun" is not DRY.
+printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n\n```findings\nversion: 1\ncounts: {critical: 0, warning: 1, note: 0}\nfindings:\n  - id: W1\n    severity: WARNING\n    file: src/a.ts\n    line: 11\n    claim: "This class violates SRP and DRY"\n```\n' >"$W/lp.md"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a WARNING resting on a principle name with no scenario is a problem by default" eval '[ $r0 = 1 ] && grep -q "rests on a principle name (SRP)" "$W/out"'
+REVIEW_BLOCK_AT=warning "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1
+check "lint-report: under block-at warning the principle WARNING gets one problem, not two" eval '[ "$(grep -c "^  - W1:" "$W/out")" = 1 ]'
+sed -i.bak 's/    claim: "This class violates SRP and DRY"/    scenario: "adding a currency to render() also edits parse()"\n    claim: "This class violates SRP and DRY"/' "$W/lp.md"; rm -f "$W/lp.md.bak"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a principle WARNING with a scenario passes" eq "$r0" 0
+sed -i.bak 's/    claim: "This class violates SRP and DRY"/    claim: "The dryrun flag is ignored by the solid-state cache"/; /    scenario:/d' "$W/lp.md"; rm -f "$W/lp.md.bak"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a word that only contains a principle name (dryrun, solid-state) is not one" eq "$r0" 0
 
 # ---- secrets in a published report -----------------------------------------------------------
 # Tokens are built at run time so this file holds none. A real-looking value is what the screen must refuse.

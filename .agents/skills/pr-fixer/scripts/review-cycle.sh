@@ -109,7 +109,9 @@
 #                          path-floor.sh (beside this script) finds mandatory units in the changed
 #                          paths, the `findings` block's `mandatory_units` field must list each with
 #                          `status: run`, `effort: max` where the floor says max. An entry's optional
-#                          `repro:` must be reproduced, not-reproduced or skipped. The floor comes
+#                          `repro:` must be reproduced, not-reproduced or skipped. An open WARNING
+#                          whose claim rests on a principle name (SRP, DRY, YAGNI...) needs a
+#                          `scenario:`, under either REVIEW_BLOCK_AT. The floor comes
 #                          from a structured file list only: the PR's API file list with a number,
 #                          else --files (NUL-separated) or --base/--head; --diff alone is exit 2.
 #                          The anchors read `gh pr diff --color=never`, or --diff. Run before
@@ -2623,6 +2625,11 @@ for ln in diff:
 blk = json.loads(os.environ["X_BLOCK"])
 entries = blk["entries"]
 
+# Principle names a WARNING may not rest on alone; whole words only, so "dryrun" or "solid-state" do not match.
+PRINCIPLE = re.compile(r"(?<![\w-])(SRP|single[- ]responsibility|OCP|open[/-]closed|DRY|KISS|YAGNI|law of demeter|"
+                       r"demeter|clean code|separation of concerns|SOLID|LSP|liskov|interface segregation|"
+                       r"dependency inversion)(?![\w-])", re.I)
+
 problems = []
 for f in entries:
     fid = f["id"]
@@ -2636,6 +2643,15 @@ for f in entries:
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):
         problems.append("%s: a WARNING blocks under REVIEW_BLOCK_AT=warning, so it needs a `scenario:` with a concrete failing input; without one it is a NOTE" % fid)
+    # A WARNING that rests on a principle name (SRP, DRY, ...) with no scenario states a taste, not a failure
+    # (review-depth X3); under REVIEW_BLOCK_AT=warning the rule above already says so, once.
+    _sev, _st = f.get("severity", "").upper(), f.get("status") or "open"
+    if (_sev == "WARNING" and _st in ("open", "refused-rejected") and not f.get("scenario")
+            and os.environ.get("X_BLOCK_AT") != "warning"):
+        _pm = PRINCIPLE.search(f.get("claim") or "")
+        if _pm:
+            problems.append("%s: a WARNING that rests on a principle name (%s) needs a `scenario:` naming the change "
+                            "that breaks; without one it is a NOTE" % (fid, _pm.group(1)))
     if not path:
         problems.append("%s: no file named, so it cannot be checked against the diff" % fid)
         continue

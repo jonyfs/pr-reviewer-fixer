@@ -4,6 +4,17 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.34.0
+
+- **A principle name is not a failure** (item 7 of `docs/designs/2026-12-14-review-depth.md`, rows X1 and
+  X3). `review-cycle.sh lint-report` refuses an open WARNING whose claim rests on SRP, DRY, KISS, YAGNI,
+  SOLID, the Law of Demeter, "clean code" or a similar name and has no `scenario:`, under either
+  `REVIEW_BLOCK_AT`; without a scenario it is a NOTE. `severity-and-verdict.md` gains a table for tool
+  results: a tool's own label (a "blocker" smell, a hotspot) is input, never this skill's severity. Replayed
+  on the 98 trusted verdict comments of pull requests 120 to 176: none would have been refused. The
+  identifier-existence and per-hop checks of that item are left out: they cannot be decided reliably by a
+  script.
+
 ## 0.33.0
 
 - **A tool step before the review agents** (item 6 of `docs/designs/2026-12-14-review-depth.md`).
