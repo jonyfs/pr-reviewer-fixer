@@ -30,8 +30,9 @@ author reviewing themselves.
   [references/harness-loop.md](references/harness-loop.md) and
   [references/trigger-and-handoff.md](references/trigger-and-handoff.md)).
 - After `pr-fixer` pushes corrections: this skill runs the second pass.
-- Invoked with no target at all (a bare `/pr-reviewer`: no PR number, branch, diff or paste): every
-  open pull request. The session runs the sweep in
+- Invoked with no target at all (a bare `/pr-reviewer`: no PR number, branch, diff, paste, or words
+  asking for the working tree): every open pull request. Uncommitted work is reviewed only when the
+  person asks for the working tree. The session runs the sweep in
   [references/harness-loop.md](references/harness-loop.md) ("Sweep: every open pull request"):
   `scripts/sweep-prs.sh` lists them, conflicts first, and each gets its own loop of fresh
   sub-agents (a conflict-only fixer first when it conflicts, then this skill, then `pr-fixer` on a

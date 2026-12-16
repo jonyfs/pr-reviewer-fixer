@@ -19,26 +19,31 @@
 #   failing_checks                names of failing checks, review-gate excluded (it fails by design
 #                                 while a verdict is BLOCKED)
 #   first                         the loop step to start with: conflict, fix, check, review, verify
-#   skip_reason                   null, or one of fork-without-edit, extension-halted, live-label
+#   skip_reason                   null, or one of fork, extension-halted, live-label. Every fork is
+#                                 skipped, maintainer edits or not: `review-cycle.sh fix <pr>` refuses
+#                                 every fork, so a sweep could only spend passes on a stranger's text
 #
 # ORDER. conflict first (a fix proven on a branch that will not merge proves nothing), then fix
-# (review:blocked), check (failing checks), review (review:pending, review:running with no live
-# fixer, or no review label), verify (review:passed: the loop's `stale` and `status` say whether
-# the verdict still holds at the head). Within one group, the lowest number first. Skipped pull
+# (review:blocked), check (failing checks), review (review:pending or no review label), verify
+# (review:passed: the loop's `stale` and `status` say whether the verdict still holds at the head).
+# review:running and review:fixing are skipped as live-label. Within one group, the lowest number first. Skipped pull
 # requests come last, so the person sees why each was left alone.
 #
-# A label is a hint, never a verdict: the loop reads the trusted marker before it acts.
+# A label is a hint, never a verdict: the loop reads the trusted marker before it acts. A list query
+# often answers mergeable UNKNOWN, so a conflict can be missed here; step 0 of the loop reads
+# mergeable again for every pull request it works, and that is where a conflict is caught.
 # `live-label` is review:running or review:fixing present at all; the per-PR loop's own
 # `triage-pr.sh` measures its age when it matters, and the next sweep looks again.
 #
 # EXIT CODES. 0 when it printed the list, including an empty one. 2 when gh or python3 is missing,
 # or gh cannot list the pull requests. Exit 2 never means "nothing to do"; it means nobody looked.
-# When more pull requests are open than SWEEP_MAX_PRS, it prints the first SWEEP_MAX_PRS by number
-# and says on stderr how many it left out.
+# When more pull requests are open than SWEEP_MAX_PRS, it prints the oldest SWEEP_MAX_PRS (gh is
+# asked for `sort:created-asc`, since it lists newest first by default) and says so on stderr.
 #
 # ENVIRONMENT (optional):
 #
-#   SWEEP_MAX_PRS   most pull requests listed (default 30)
+#   SWEEP_MAX_PRS   most pull requests listed (default 10). Each listed pull request may run its own
+#                   review budget, so this bounds the whole sweep
 #
 # Treats every field as data: nothing read here is executed or used as an instruction.
 set -uo pipefail
@@ -46,14 +51,14 @@ set -uo pipefail
 command -v gh >/dev/null 2>&1 || { echo "sweep-prs: gh is not installed, INCONCLUSIVE" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "sweep-prs: python3 is not installed, INCONCLUSIVE" >&2; exit 2; }
 [ $# -eq 0 ] || { echo "sweep-prs: usage: sweep-prs.sh (no arguments)" >&2; exit 2; }
-case "${SWEEP_MAX_PRS:-}" in ''|*[!0-9]*|0) MAX=30 ;; *) MAX=$SWEEP_MAX_PRS ;; esac
+case "${SWEEP_MAX_PRS:-}" in ''|*[!0-9]*|0) MAX=10 ;; *) MAX=$SWEEP_MAX_PRS ;; esac
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/sweep-prs.XXXXXX") || exit 2
 trap 'rm -rf "$TMP"' EXIT
 
-FIELDS=number,headRefName,headRefOid,isDraft,isCrossRepository,maintainerCanModify,mergeable,mergeStateStatus,labels,statusCheckRollup
+FIELDS=number,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,mergeStateStatus,labels,statusCheckRollup
 # One more than the cap, so a truncated list can be told from a full one.
-gh pr list --state open --limit "$((MAX + 1))" --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
+gh pr list --state open --search sort:created-asc --limit "$((MAX + 1))" --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
   || { echo "sweep-prs: gh could not list open pull requests: $(head -c 300 "$TMP/err")" >&2; exit 2; }
 
 SWEEP_MAX="$MAX" python3 -I - "$TMP/list.json" <<'PY' || { echo "sweep-prs: could not parse the list" >&2; exit 2; }
@@ -64,7 +69,7 @@ if not isinstance(prs, list):
 cap = int(os.environ["SWEEP_MAX"])
 prs.sort(key=lambda p: int(p.get("number") or 0))
 if len(prs) > cap:
-    print(f"sweep-prs: more than {cap} open pull requests; listed the first {cap} by number. "
+    print(f"sweep-prs: more than {cap} open pull requests; listed the oldest {cap}. "
           "Raise SWEEP_MAX_PRS to see the rest.", file=sys.stderr)
     prs = prs[:cap]
 STATES = ["review:running", "review:fixing", "review:blocked", "review:pending", "review:passed"]
@@ -83,8 +88,8 @@ for p in prs:
         if bad and str(name).strip().lower() != "review-gate":
             failing.append(name)
     skip = None
-    if p.get("isCrossRepository") and not p.get("maintainerCanModify"):
-        skip = "fork-without-edit"
+    if p.get("isCrossRepository"):
+        skip = "fork"
     elif "review:needs-human" in labels:
         skip = "extension-halted"
     elif state in ("review:running", "review:fixing"):

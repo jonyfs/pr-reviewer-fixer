@@ -102,8 +102,8 @@ sweep:
    every other `skip_reason` does.
 5. `skip_reason` `live-label`: run `.agents/skills/pr-fixer/scripts/triage-pr.sh <pr>` (without `pr-fixer`, leave the pull request). When it no longer says `live-label` (the
    label is older than `TRIAGE_LIVE_LABEL_MINUTES`), work the pull request; otherwise leave it for
-   the next sweep. `fork-without-edit` and `extension-halted` are never worked: a halted pull
-   request waits for a person's `continue N`.
+   the next sweep. `fork` and `extension-halted` are never worked: `review-cycle.sh fix <pr>` refuses
+   every fork, maintainer edits or not, and a halted pull request waits for a person's `continue N`.
 6. Every reviewer and fixer is a fresh-context sub-agent, as in a single loop. The session never
    reviews, fixes or merges in its own context, so a merge a dispatched fixer pushed is reviewed by
    another fresh sub-agent, and the rule above about a merge this context wrote does not stop the
@@ -113,7 +113,10 @@ sweep:
    (asked for that pull request, then the sweep goes on to the next), `review:needs-human`, two
    merges per run, `max_conflict_files`, the comment budget. An escalation or a stop ends the loop
    of that pull request only; the sweep goes on to the next.
-8. One writer per branch: one pull request at a time, and never two fixers at once.
+8. One writer per branch: one pull request at a time, and never two fixers at once. A sweep works at
+   most `SWEEP_MAX_PRS` pull requests (default 10, the oldest first), each within its own review
+   budget, so one bare invocation is bounded by that cap times the budget; the start line names the
+   count, and the person may stop the sweep between two pull requests.
 9. After the last pull request, say the finish line, one entry per pull request:
    `pr-skill: sweep done. #a PASSED at <sha7> (base merged), #b BLOCKED (asked), #c escalated (<decision>), #x skipped (<reason>).`
 

@@ -10,8 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   with no number no longer fall back to the checked-out branch: the session runs the new sweep in
   `harness-loop.md` ("Sweep: every open pull request"). New read-only `scripts/sweep-prs.sh` (both
   skills, identical) lists the open pull requests in work order: conflict first, then fix (BLOCKED),
-  check, review, verify, and the skipped ones (fork without maintainer edits, `review:needs-human`, a
-  live label) last. Each pull request gets its own loop of fresh sub-agents with its number named, one
+  check, review, verify, and the skipped ones (any fork, since `fix` refuses every fork;
+  `review:needs-human`; a live label) last. At most `SWEEP_MAX_PRS` (default 10), the oldest first. Each pull request gets its own loop of fresh sub-agents with its number named, one
   at a time; a conflict goes to step 0 as soon as the sweep sees it. Drafts are worked, since these
   skills open every pull request as a draft. An escalation or the budget question stops one pull
   request, not the sweep. The sweep never merges and never works a skipped pull request. Tests:

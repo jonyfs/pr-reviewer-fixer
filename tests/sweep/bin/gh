@@ -1,7 +1,24 @@
 #!/usr/bin/env bash
 # Fake gh for sweep-prs.sh: answers `pr list` from $FAKE_DIR/list.json and logs every call.
+# Like gh, it lists newest first (highest number) unless the search asks for sort:created-asc,
+# and it honours --limit, so a cap is tested against the order gh really uses.
 D="${FAKE_DIR:?}"
 printf '%s\n' "gh $*" >>"$D/calls.log"
 [ -f "$D/offline" ] && { echo "fake gh: offline" >&2; exit 1; }
-if [ "$1 $2" = "pr list" ]; then cat "$D/list.json"; exit 0; fi
-echo "fake gh: unexpected call: $*" >&2; exit 1
+[ "$1 $2" = "pr list" ] || { echo "fake gh: unexpected call: $*" >&2; exit 1; }
+shift 2; limit=30; asc=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --limit) limit="$2"; shift 2 ;;
+    --search) case "$2" in *sort:created-asc*) asc=1 ;; esac; shift 2 ;;
+    *) shift ;;
+  esac
+done
+python3 -I - "$D/list.json" "$limit" "$asc" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+if isinstance(d, list):
+    d.sort(key=lambda p: p.get("number", 0), reverse=sys.argv[3] != "1")
+    d = d[:int(sys.argv[2])]
+print(json.dumps(d))
+PY

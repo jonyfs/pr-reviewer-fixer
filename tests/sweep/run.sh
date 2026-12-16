@@ -48,18 +48,27 @@ reset; list "[{\"number\": 9, \"labels\": $(L review:passed)},
 expect "mixed list: conflict, fix, check, review, verify, then skips" \
   '[.[].number] == [5, 7, 6, 8, 9, 4, 2, 3] and [.[].first] == ["conflict", "fix", "check", "review", "verify", "conflict", "review", "review"]'
 expect "a draft with review:blocked is listed, not skipped" '(.[] | select(.number == 7)) | .draft == true and .skip_reason == null and .first == "fix"'
-expect "fork without maintainer edit: skip fork-without-edit" '(.[] | select(.number == 4)) | .skip_reason == "fork-without-edit"'
+expect "fork without maintainer edit: skip fork" '(.[] | select(.number == 4)) | .skip_reason == "fork"'
 expect "review:needs-human: skip extension-halted" '(.[] | select(.number == 3)) | .skip_reason == "extension-halted"'
 expect "review:fixing: skip live-label" '(.[] | select(.number == 2)) | .skip_reason == "live-label" and .review_label == "review:fixing"'
 
 reset; list "[{\"number\": 1, \"mergeStateStatus\": \"DIRTY\"}, {\"number\": 2, \"isCrossRepository\": True, \"maintainerCanModify\": True}]"
-expect "DIRTY alone is a conflict; a fork with maintainer edit is not skipped" '.[0].number == 1 and .[0].conflicts == true and .[1].skip_reason == null'
+expect "DIRTY alone is a conflict; a fork is skipped even with maintainer edits, since fix refuses every fork (PR 180 W2)" '.[0].number == 1 and .[0].conflicts == true and .[1].skip_reason == "fork"'
+
+reset; list "[{\"number\": 1, \"labels\": $(L review:running)}]"
+expect "review:running: skip live-label (PR 180 N1)" '.[0].skip_reason == "live-label" and .[0].review_label == "review:running"'
+
+reset; list "[{\"number\": 1, \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"a\", \"conclusion\": \"TIMED_OUT\"}, {\"__typename\": \"CheckRun\", \"name\": \"b\", \"conclusion\": \"STARTUP_FAILURE\"}, {\"__typename\": \"CheckRun\", \"name\": \"c\", \"conclusion\": \"SUCCESS\"}]}]"
+expect "TIMED_OUT and STARTUP_FAILURE count as failing, SUCCESS does not (PR 180 N1)" '.[0].failing_checks == ["a", "b"] and .[0].first == "check"'
 
 reset; list "[{\"number\": 1, \"statusCheckRollup\": [$GATE]}, {\"number\": 2, \"statusCheckRollup\": [{\"__typename\": \"StatusContext\", \"context\": \"ci/legacy\", \"state\": \"ERROR\"}]}]"
 expect "review-gate never counts as failing; a status context does" '.[0].number == 2 and .[0].failing_checks == ["ci/legacy"] and .[1].failing_checks == [] and .[1].first == "review"'
 
 reset; list '[{"number": 3}, {"number": 1}, {"number": 2}]'
 SWEEP_MAX_PRS=2 expect "cap: first SWEEP_MAX_PRS by number" '[.[].number] == [1, 2]'
+# PR 180 W1: gh lists newest first, so a cap must ask for the oldest, never keep the lowest of the newest.
+reset; list '[{"number": 1, "mergeable": "CONFLICTING"}, {"number": 2}, {"number": 3}, {"number": 4}]'
+SWEEP_MAX_PRS=2 expect "cap: the oldest open pull requests are kept, a conflicted #1 among them (PR 180 W1)" '[.[].number] == [1, 2] and .[0].first == "conflict"'
 SWEEP_MAX_PRS=2 "$SW" >/dev/null 2>"$FAKE_DIR/err2"
 grep -q 'more than 2 open pull requests' "$FAKE_DIR/err2" && row "cap: says on stderr that it left some out" ok || row "cap: says on stderr that it left some out" bad "$(cat "$FAKE_DIR/err2")"
 grep -q -- '--limit 3' "$FAKE_DIR/calls.log" && row "cap: asks gh for one more than the cap" ok || row "cap: asks gh for one more than the cap" bad "$(cat "$FAKE_DIR/calls.log")"
