@@ -887,6 +887,51 @@ check "lint-report: a WARNING with no scenario is fine by default, a problem und
 sed -i.bak 's/    claim: "x"/    scenario: "n=2 returns a trailing undefined"\n    claim: "x"/' "$W/lw.md"; rm -f "$W/lw.md.bak"
 REVIEW_BLOCK_AT=warning "$RC" lint-report --report "$W/lw.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r1=$?
 check "lint-report: a WARNING with a scenario passes under block-at warning" eq "$r1" 0
+# A WARNING that rests on a principle name with no scenario is refused under the default setting too
+# (review-depth X3); with a scenario it passes. Matching is on whole words: "dryrun" is not DRY.
+printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n\n```findings\nversion: 1\ncounts: {critical: 0, warning: 1, note: 0}\nfindings:\n  - id: W1\n    severity: WARNING\n    file: src/a.ts\n    line: 11\n    claim: "This class violates SRP and DRY"\n```\n' >"$W/lp.md"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a WARNING resting on a principle name with no scenario is a problem by default" eval '[ $r0 = 1 ] && grep -q "rests on a principle name (SRP)" "$W/out"'
+REVIEW_BLOCK_AT=warning "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1
+check "lint-report: under block-at warning the principle WARNING gets one problem, not two" eval '[ "$(grep -c "^  - W1:" "$W/out")" = 1 ]'
+sed -i.bak 's/    claim: "This class violates SRP and DRY"/    scenario: "adding a currency to render() also edits parse()"\n    claim: "This class violates SRP and DRY"/' "$W/lp.md"; rm -f "$W/lp.md.bak"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a principle WARNING with a scenario passes" eq "$r0" 0
+sed -i.bak 's/    claim: "This class violates SRP and DRY"/    claim: "The dryrun flag is ignored by the solid-state cache"/; /    scenario:/d' "$W/lp.md"; rm -f "$W/lp.md.bak"
+"$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+check "lint-report: a word that only contains a principle name (dryrun, solid-state) is not one" eq "$r0" 0
+# Acronyms count in capitals only, and OCP and LSP are not principle names here (PR 178 pass 1 W2);
+# spelled-out names count in any case and with hyphens.
+for c in "Dry run mode deletes the files it should only list" "No solid lock guards the counter write" \
+         "The LSP client crashes on an empty file" "Kiss of death: the retry loop never ends" "The OCP endpoint returns 500"; do
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: a plain word is not a principle name ($c)" eq "$r0" 0
+done
+for c in "The circuit breaker's open/closed state is not persisted" "The valve reports open closed in the log" \
+         "The clean code path skips the lock, so two writers lose an update" "The DRY RUN flag deletes files" \
+         "Demeter cluster nodes drop writes" "The DRY flag deletes files" \
+         "The clean code path violates lock ordering, so two writers deadlock" \
+         "The breaker's open/closed flag is read without the lock, which violates the memory model" \
+         "The patch breaks the open/closed state of the breaker, so a failing backend keeps getting traffic" \
+         "Restarting breaks the open-closed toggle, so the valve stays open after a crash" \
+         "The guard checks against the open/closed set of PRs, so a closed PR's marker still passes" \
+         "The clean code rule set in the linter config is never loaded, so lint passes everything" \
+         "The DRY=1 env var is ignored"; do
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: an everyday phrase or a plain word is not a principle name ($c)" eq "$r0" 0
+done
+for c in "Violates the Law-of-Demeter" "Violates Don't Repeat Yourself" "Breaks the keep it simple principle" \
+         "This violates the open/closed principle" "Breaks the Law of Demeter: a.b.c.d" "This duplicates the parser; Don't Repeat Yourself" \
+         "Single responsibility: this class now parses and sends mail" "breaks the open-closed principle"; do
+  sed -i.bak "s|^    claim: .*|    claim: \"$c\"|" "$W/lp.md"; rm -f "$W/lp.md.bak"
+  check "lint-report: the test claim is set ($c)" grep -qF "claim: \"$c\"" "$W/lp.md"
+  "$RC" lint-report --report "$W/lp.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r0=$?
+  check "lint-report: a spelled-out principle name counts ($c)" eval '[ $r0 = 1 ] && grep -q "rests on a principle name" "$W/out"'
+done
 
 # ---- secrets in a published report -----------------------------------------------------------
 # Tokens are built at run time so this file holds none. A real-looking value is what the screen must refuse.

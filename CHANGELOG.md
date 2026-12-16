@@ -4,6 +4,30 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.36.0
+
+- **A principle name is not a failure** (item 7 of `docs/designs/2026-12-14-review-depth.md`, rows X1 and
+  X3). `review-cycle.sh lint-report` refuses an open WARNING whose claim rests on SRP, DRY, KISS, YAGNI,
+  SOLID, the Law of Demeter, "clean code" or a similar name and has no `scenario:`, under either
+  `REVIEW_BLOCK_AT`; without a scenario it is a NOTE. `severity-and-verdict.md` gains a table for tool
+  results: a tool's own label (a "blocker" smell, a hotspot) is input, never this skill's severity. The acronyms
+  match in capitals only, so "dry run" or "no solid lock" is a plain word; OCP and LSP are not matched, since
+  they also name a platform and the language server protocol; a spelled-out name that is also an
+  everyday phrase ("open/closed", "clean code", "keep it simple") counts only right before "principle". Replayed on the 98 trusted verdict comments of
+  pull requests 120 to 176, none would have been refused, but that replay could not refuse anything: 77 ran
+  under `block_at=warning`, where the scenario check already applies, and the other 21 had no WARNING. The check
+  ships unmeasured, as a format rule. The
+  identifier-existence and per-hop checks of that item are left out: they cannot be decided reliably by a
+  script.
+- **Known-fix rows measured and dropped** (item 8 of the study). A paired blinded run over the 60 data
+  integrity, reliability and scalability lens cases found no drop in clean twins drawing a CRITICAL or
+  WARNING (22 of 30 in both arms), so the text is not shipped. The run is in
+  `docs/evals/2026-12-15-known-fixes-ab.md`.
+- **Tool step debt of 0.33.0** (notes N5 to N8 of PR 177). The diff is read with `--inter-hunk-context=0`, so a
+  reviewer's own git config cannot merge hunks and lose lines; a `disable=` key in a shellcheck directive (even
+  `=all`, even after `source=`) no longer hides results in `run`, and is listed as a suppression;
+  `# ruff: disable[...]` is listed as a suppression; a `description:` or an `echo` line in a workflow no longer counts as CI running a tool.
+
 ## 0.35.0
 
 - **`pr-fixer` carries the rest of what `pr-merge-fixer` knew.** An audit of the 0.30.0 `pr-merge-fixer`

@@ -203,7 +203,8 @@ flowchart TD
    level, but never past WARNING, because agreement is not consequence.
 7. **Report and lint.** The report ends with a fenced `findings` block, one entry per finding. Then
    `review-cycle.sh lint-report` checks it: every finding must name a file the diff touches and a line
-   inside a hunk, the `counts:` line must match the open entries, and the coverage note must carry a
+   inside a hunk, the `counts:` line must match the open entries, a WARNING with no `scenario:` may not rest on a principle
+   name alone, and the coverage note must carry a
    `Declined to judge:` line (it says `none` when nothing was skipped) and, when the path floor is not
    empty, a `mandatory_units:` field in its findings block that lists each of its units as run.
    The reviewer fixes its own report until the lint passes.

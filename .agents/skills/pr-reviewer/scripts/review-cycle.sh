@@ -109,7 +109,9 @@
 #                          path-floor.sh (beside this script) finds mandatory units in the changed
 #                          paths, the `findings` block's `mandatory_units` field must list each with
 #                          `status: run`, `effort: max` where the floor says max. An entry's optional
-#                          `repro:` must be reproduced, not-reproduced or skipped. The floor comes
+#                          `repro:` must be reproduced, not-reproduced or skipped. An open WARNING
+#                          whose claim rests on a principle name (SRP, DRY, YAGNI...) needs a
+#                          `scenario:`, under either REVIEW_BLOCK_AT. The floor comes
 #                          from a structured file list only: the PR's API file list with a number,
 #                          else --files (NUL-separated) or --base/--head; --diff alone is exit 2.
 #                          The anchors read `gh pr diff --color=never`, or --diff. Run before
@@ -2623,6 +2625,29 @@ for ln in diff:
 blk = json.loads(os.environ["X_BLOCK"])
 entries = blk["entries"]
 
+# Principle names a WARNING may not rest on alone; whole words only, so "dryrun" or "solid-state" do not match.
+# The acronyms match in capitals only, so "Dry run" or "no solid lock" is a plain word, and "DRY RUN" or "the
+# DRY flag" is not DRY; OCP and LSP are left out, since they also name a platform and the language server protocol.
+# A spelled-out name that is no everyday phrase counts on its own. One that is ("open/closed", "clean code",
+# "keep it simple") counts only right before "principle", so "the clean code path violates lock ordering" or "breaks
+# the open/closed state" is a plain claim. A name this misses is still a NOTE without a scenario, by
+# severity-and-verdict.md; a miss fails open, a wrong match refuses a real defect, so the match stays narrow.
+PRINCIPLE_ACRONYM = re.compile(r"(?<![\w-])(SRP|DRY(?![\s-]+(?i:run|flag|mode|option)|=)|KISS|YAGNI|SOLID)(?![\w-])")
+PRINCIPLE_NAME = re.compile(r"(?<![\w-])(single[- ]responsibility|law[- ]of[- ]demeter|separation of concerns|liskov|"
+                            r"interface segregation|dependency inversion|don[\u2019']?t repeat yourself|"
+                            r"you aren[\u2019']?t gonna need it)(?![\w-])", re.I)
+_PHRASE = r"(open[/-]closed|clean code|keep it simple)"
+PRINCIPLE_PHRASE = re.compile(r"(?<![\w-])" + _PHRASE + r"\s+principles?\b", re.I)
+
+
+def principle_name(text):
+    m = PRINCIPLE_ACRONYM.search(text) or PRINCIPLE_NAME.search(text)
+    if m:
+        return m.group(1)
+    m = PRINCIPLE_PHRASE.search(text)
+    return m.group(1) if m else None
+
+
 problems = []
 for f in entries:
     fid = f["id"]
@@ -2636,6 +2661,15 @@ for f in entries:
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):
         problems.append("%s: a WARNING blocks under REVIEW_BLOCK_AT=warning, so it needs a `scenario:` with a concrete failing input; without one it is a NOTE" % fid)
+    # A WARNING that rests on a principle name (SRP, DRY, ...) with no scenario states a taste, not a failure
+    # (review-depth X3); under REVIEW_BLOCK_AT=warning the rule above already says so, once.
+    _sev, _st = f.get("severity", "").upper(), f.get("status") or "open"
+    if (_sev == "WARNING" and _st in ("open", "refused-rejected") and not f.get("scenario")
+            and os.environ.get("X_BLOCK_AT") != "warning"):
+        _pm = principle_name(f.get("claim") or "")
+        if _pm:
+            problems.append("%s: a WARNING that rests on a principle name (%s) needs a `scenario:` naming the change "
+                            "that breaks; without one it is a NOTE" % (fid, _pm))
     if not path:
         problems.append("%s: no file named, so it cannot be checked against the diff" % fid)
         continue

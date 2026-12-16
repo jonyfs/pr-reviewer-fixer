@@ -402,8 +402,8 @@ the kind and never prints the value), and does not rewrite the report (a login i
 rejects comment bodies over 65536 characters), and it refuses when the login `gh` is signed in to
 is not on `REVIEW_MARKER_AUTHORS` or cannot be resolved. Never type the marker with `gh pr comment`.
 Before it, run `review-cycle.sh lint-report <n> --report FILE`: it exits 1 when a finding names a file
-the diff does not touch, a line no hunk shows, or when the `counts:` line differs from the open
-entries. It posts nothing, and `publish` does not call it.
+the diff does not touch, a line no hunk shows, when the `counts:` line differs from the open
+entries, or when a WARNING with no `scenario:` rests on a principle name alone. It posts nothing, and `publish` does not call it.
 
 **Inline review comments.** Each body starts with its finding id, `[C1]`, `[W2]`, so a reply can
 name it. Inline comments need `gh api` with `path`, `line`, `side` and `commit_id`, which the
