@@ -64,6 +64,7 @@ Notifications carry no secrets, no log excerpts and no finding bodies.
 | Only comments, no report | Comment lane only; no cycle count against the review budget |
 | Conflict present | Resolve it before the lanes, check again after the last push. Playbook: [conflicts.md](conflicts.md) |
 | Dispatched with nobody naming the PR and `triage-pr.sh` returns lanes with no `skip_reason` | Announce the start line, then work the lanes it named. `skip_reason` set: do nothing and say why in the session |
+| A person invoked the skill with no pull request number | The sweep: the session says the sweep's start and finish lines ([harness-loop.md](harness-loop.md), "Sweep: every open pull request") and dispatches one run per pull request, each with its number named; each run announces itself as above |
 | Head not writable (fork, no edit access) | Produce a patch and replies, say no push will happen |
 | Failing check looks transient | Re-run once, announce it, then classify. Playbook: [ci-failures.md](ci-failures.md) |
 | Failure is pre-existing on base | Report it, do not widen the PR |

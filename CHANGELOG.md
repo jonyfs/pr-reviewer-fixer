@@ -4,6 +4,19 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.37.0
+
+- **A bare invocation sweeps every open pull request.** `/pr-reviewer` with no target and `/pr-fixer`
+  with no number no longer fall back to the checked-out branch: the session runs the new sweep in
+  `harness-loop.md` ("Sweep: every open pull request"). New read-only `scripts/sweep-prs.sh` (both
+  skills, identical) lists the open pull requests in work order: conflict first, then fix (BLOCKED),
+  check, review, verify, and the skipped ones (fork without maintainer edits, `review:needs-human`, a
+  live label) last. Each pull request gets its own loop of fresh sub-agents with its number named, one
+  at a time; a conflict goes to step 0 as soon as the sweep sees it. Drafts are worked, since these
+  skills open every pull request as a draft. An escalation or the budget question stops one pull
+  request, not the sweep. The sweep never merges and never works a skipped pull request. Tests:
+  `tests/sweep/run.sh` (15 rows) and phrase guards in `tests/run-all.sh`.
+
 ## 0.36.0
 
 - **A principle name is not a failure** (item 7 of `docs/designs/2026-12-14-review-depth.md`, rows X1 and

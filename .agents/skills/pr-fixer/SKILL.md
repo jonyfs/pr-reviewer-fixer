@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.36.0"
+  version: "0.37.0"
 ---
 
 # PR Fixer
@@ -33,6 +33,10 @@ independent report is the author reviewing themselves, which is what the pair ex
   CHANGES_REQUESTED or COMMENTED reviews, issue comments): comment-only mode. The work list is
   `scripts/fetch-feedback.py <pr> --pending`; the review loop dispatches it when a person invokes either
   skill ([references/harness-loop.md](references/harness-loop.md), "Pending reviewer feedback").
+- Invoked with no pull request number (a bare `/pr-fixer`): every open pull request. The session runs
+  the sweep in [references/harness-loop.md](references/harness-loop.md) ("Sweep: every open pull
+  request"): `scripts/sweep-prs.sh` lists them, conflicts first, and each is worked by fresh
+  sub-agents in turn. A conflict is resolved as soon as the sweep or a run finds it.
 - A watch or notification says a PR changed and it sits with stale checks or unresolved comments.
 - The review loop agent dispatches it (see [references/harness-loop.md](references/harness-loop.md)),
   or a session scan found a failed CI run on an open same-repository PR with nobody
@@ -320,6 +324,9 @@ flowchart TD
       loop when a person invoked the skill directly, also when the run stopped after the push
 - [ ] Run with no named PR: started only on `triage-pr.sh` lanes with no `skip_reason`, start line
       announced, every failing check classified, no rebase, no force-push, no loosened test
+- [ ] Bare invocation: the sweep covered every open pull request `sweep-prs.sh` listed, conflicts
+      first, one pull request at a time, each script call naming its number, each pull request worked
+      by fresh sub-agents, and the sweep's finish line names the outcome of each
 - [ ] Report ends with PR state and next action
 - [ ] Start line in one status comment after `fix` took the cycle, edited in place at the end;
       escalation and the halt notified
@@ -347,6 +354,9 @@ flowchart TD
   (identical copy of the reviewer's; need `gh`, `python3` 3.9+, `node`)
 - `scripts/triage-pr.sh <n>` read-only triage for runs with no named PR: one JSON object with lanes,
   failing checks and `skip_reason` (needs `gh`, `node`)
+- `scripts/sweep-prs.sh` read-only: every open pull request, one JSON line each, in the sweep's work
+  order (conflict, fix, check, review, verify, then skipped), drafts included (identical copy of the
+  reviewer's; needs `gh`, `python3`)
 - `scripts/fetch-feedback.py <n>` read-only: every review thread, review body and issue comment as
   one JSON list of work items with author association, thread state and the action allowed (needs
   `gh`, `python3`)

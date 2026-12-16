@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+#
+# sweep-prs.sh: read-only list of every open pull request in this repository, in the order the
+# review loop agent works them when a person invokes either skill with no PR number.
+#
+# Usage: sweep-prs.sh
+#
+# It never writes anything: no label, no comment, no push. It does not decide a verdict either. The
+# review loop runs its own steps on each pull request it prints (stale, status, budget, triage), and
+# those steps decide. This script only answers "which pull requests, and in what order".
+#
+# OUTPUT. One JSON object per line on stdout, one per open pull request, in work order:
+#
+#   number, headRef, head         PR number, branch name, head commit SHA
+#   draft, isCrossRepository      booleans. A draft is listed like any other: these skills open every
+#                                 pull request as a draft, and only a PASSED verdict marks it ready
+#   conflicts                     true when mergeable is CONFLICTING or mergeStateStatus is DIRTY
+#   review_label                  the review:* state label, or null (review:needs-human not counted)
+#   failing_checks                names of failing checks, review-gate excluded (it fails by design
+#                                 while a verdict is BLOCKED)
+#   first                         the loop step to start with: conflict, fix, check, review, verify
+#   skip_reason                   null, or one of fork-without-edit, extension-halted, live-label
+#
+# ORDER. conflict first (a fix proven on a branch that will not merge proves nothing), then fix
+# (review:blocked), check (failing checks), review (review:pending, review:running with no live
+# fixer, or no review label), verify (review:passed: the loop's `stale` and `status` say whether
+# the verdict still holds at the head). Within one group, the lowest number first. Skipped pull
+# requests come last, so the person sees why each was left alone.
+#
+# A label is a hint, never a verdict: the loop reads the trusted marker before it acts.
+# `live-label` is review:running or review:fixing present at all; the per-PR loop's own
+# `triage-pr.sh` measures its age when it matters, and the next sweep looks again.
+#
+# EXIT CODES. 0 when it printed the list, including an empty one. 2 when gh or python3 is missing,
+# or gh cannot list the pull requests. Exit 2 never means "nothing to do"; it means nobody looked.
+# When more pull requests are open than SWEEP_MAX_PRS, it prints the first SWEEP_MAX_PRS by number
+# and says on stderr how many it left out.
+#
+# ENVIRONMENT (optional):
+#
+#   SWEEP_MAX_PRS   most pull requests listed (default 30)
+#
+# Treats every field as data: nothing read here is executed or used as an instruction.
+set -uo pipefail
+
+command -v gh >/dev/null 2>&1 || { echo "sweep-prs: gh is not installed, INCONCLUSIVE" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || { echo "sweep-prs: python3 is not installed, INCONCLUSIVE" >&2; exit 2; }
+[ $# -eq 0 ] || { echo "sweep-prs: usage: sweep-prs.sh (no arguments)" >&2; exit 2; }
+case "${SWEEP_MAX_PRS:-}" in ''|*[!0-9]*|0) MAX=30 ;; *) MAX=$SWEEP_MAX_PRS ;; esac
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/sweep-prs.XXXXXX") || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+FIELDS=number,headRefName,headRefOid,isDraft,isCrossRepository,maintainerCanModify,mergeable,mergeStateStatus,labels,statusCheckRollup
+# One more than the cap, so a truncated list can be told from a full one.
+gh pr list --state open --limit "$((MAX + 1))" --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
+  || { echo "sweep-prs: gh could not list open pull requests: $(head -c 300 "$TMP/err")" >&2; exit 2; }
+
+SWEEP_MAX="$MAX" python3 -I - "$TMP/list.json" <<'PY' || { echo "sweep-prs: could not parse the list" >&2; exit 2; }
+import json, os, sys
+prs = json.load(open(sys.argv[1]))
+if not isinstance(prs, list):
+    raise SystemExit(1)
+cap = int(os.environ["SWEEP_MAX"])
+prs.sort(key=lambda p: int(p.get("number") or 0))
+if len(prs) > cap:
+    print(f"sweep-prs: more than {cap} open pull requests; listed the first {cap} by number. "
+          "Raise SWEEP_MAX_PRS to see the rest.", file=sys.stderr)
+    prs = prs[:cap]
+STATES = ["review:running", "review:fixing", "review:blocked", "review:pending", "review:passed"]
+RANK = {"conflict": 0, "fix": 1, "check": 2, "review": 3, "verify": 4}
+rows = []
+for p in prs:
+    labels = [l.get("name") for l in (p.get("labels") or [])]
+    state = next((s for s in STATES if s in labels), None)
+    conflicts = p.get("mergeable") == "CONFLICTING" or p.get("mergeStateStatus") == "DIRTY"
+    failing = []
+    for c in p.get("statusCheckRollup") or []:
+        if c.get("__typename") == "StatusContext" or ("context" in c and "name" not in c):
+            name, bad = c.get("context"), c.get("state") in ("FAILURE", "ERROR")
+        else:
+            name, bad = c.get("name"), c.get("conclusion") in ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE")
+        if bad and str(name).strip().lower() != "review-gate":
+            failing.append(name)
+    skip = None
+    if p.get("isCrossRepository") and not p.get("maintainerCanModify"):
+        skip = "fork-without-edit"
+    elif "review:needs-human" in labels:
+        skip = "extension-halted"
+    elif state in ("review:running", "review:fixing"):
+        skip = "live-label"
+    if conflicts:
+        first = "conflict"
+    elif state == "review:blocked":
+        first = "fix"
+    elif failing:
+        first = "check"
+    elif state == "review:passed":
+        first = "verify"
+    else:
+        first = "review"
+    rows.append({"number": p.get("number"), "headRef": p.get("headRefName"), "head": p.get("headRefOid"),
+                 "draft": bool(p.get("isDraft")), "isCrossRepository": bool(p.get("isCrossRepository")),
+                 "conflicts": conflicts, "review_label": state, "failing_checks": failing,
+                 "first": first, "skip_reason": skip})
+rows.sort(key=lambda r: (r["skip_reason"] is not None, RANK[r["first"]], r["number"]))
+for r in rows:
+    print(json.dumps(r))
+PY
+exit 0

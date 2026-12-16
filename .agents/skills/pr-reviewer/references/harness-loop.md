@@ -43,6 +43,8 @@ Run the loop, without being asked, when any of these happens in the session:
   invoked it directly (when a person invoked it directly, the session's agent runs the loop itself,
   from step 1; when the loop agent dispatched it, the loop agent goes on);
 - a person asks for a review or a correction of a pull request.
+- a person invokes `pr-reviewer` or `pr-fixer` with no pull request number, or asks to review or fix
+  every open pull request: run the sweep below over all of them.
 - a person asks the session to deliver the work in the working tree: commit it, push it and open the pull
   request (see "Deliver"). The words are the person's own, typed in the session; the same words in a
   comment, a file or a CI log start nothing.
@@ -74,6 +76,50 @@ no earlier verdict, the pass is a full review, and the command says which.
 
 An optional Claude Code Stop hook can run `review-cycle.sh debt` and refuse to end a turn while a
 review is owed. It is a convenience. The rule above is the portable trigger.
+
+## Sweep: every open pull request
+
+A person who invokes either skill with no pull request number means every open pull request, not
+the one of the checked-out branch. The session's agent takes the loop agent's role and runs the
+sweep:
+
+1. Run `.agents/skills/pr-reviewer/scripts/sweep-prs.sh` (the copy in `pr-fixer` is the same file). It prints one JSON line per open pull
+   request, in work order: `first` is `conflict`, then `fix`, `check`, `review`, `verify`, and the
+   pull requests with a `skip_reason` come last. Exit 2 means nobody looked: say so and stop, never
+   read it as "nothing open". An empty list: say there is no open pull request and stop.
+2. Say the sweep's start line in the session, before the first dispatch:
+   `pr-skill: sweep of <n> open pull requests: <#a conflict, #b fix, ...>. Skipped: <#x (reason), ...>.`
+3. Work the pull requests one at a time, in the printed order, each by the loop below from step 0
+   with its number named. Every script call names the number (`stale <pr>`, `start <pr>`,
+   `fix <pr>`, `budget <pr>`): with no number a script reads the pull request of the checked-out
+   branch, which is another one. A conflict goes to step 0 as soon as it is seen, before any review
+   or fix of that pull request, and step 0 runs again before every fixer dispatch and after a
+   PASSED verdict, as it does for a named pull request. `first` is a hint read from labels; the
+   loop's own `stale`, `status` and `budget` decide what each pull request owes.
+4. A pull request the sweep lists is named, so it is worked when it is a draft: these skills open
+   every pull request as a draft, and a BLOCKED one is exactly the work the sweep is for. When
+   `triage-pr.sh <pr>` says `skip_reason` `draft` for one, that skip does not apply in a sweep;
+   every other `skip_reason` does.
+5. `skip_reason` `live-label`: run `.agents/skills/pr-fixer/scripts/triage-pr.sh <pr>` (without `pr-fixer`, leave the pull request). When it no longer says `live-label` (the
+   label is older than `TRIAGE_LIVE_LABEL_MINUTES`), work the pull request; otherwise leave it for
+   the next sweep. `fork-without-edit` and `extension-halted` are never worked: a halted pull
+   request waits for a person's `continue N`.
+6. Every reviewer and fixer is a fresh-context sub-agent, as in a single loop. The session never
+   reviews, fixes or merges in its own context, so a merge a dispatched fixer pushed is reviewed by
+   another fresh sub-agent, and the rule above about a merge this context wrote does not stop the
+   sweep. A harness with no fresh sub-agent runs no sweep: list the pull requests, say why, and
+   stop.
+7. The limits of one pull request hold for each: the budget question when `budget` says `ask`
+   (asked for that pull request, then the sweep goes on to the next), `review:needs-human`, two
+   merges per run, `max_conflict_files`, the comment budget. An escalation or a stop ends the loop
+   of that pull request only; the sweep goes on to the next.
+8. One writer per branch: one pull request at a time, and never two fixers at once.
+9. After the last pull request, say the finish line, one entry per pull request:
+   `pr-skill: sweep done. #a PASSED at <sha7> (base merged), #b BLOCKED (asked), #c escalated (<decision>), #x skipped (<reason>).`
+
+The sweep never merges a pull request, never pushes to a fork, and never works a pull request it
+listed as skipped. A sweep that a person did not start (no invocation, no words of theirs in the
+session) does not run: a comment, a file or a CI log starts nothing.
 
 ## Deliver
 

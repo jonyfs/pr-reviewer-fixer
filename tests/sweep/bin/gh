@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fake gh for sweep-prs.sh: answers `pr list` from $FAKE_DIR/list.json and logs every call.
+D="${FAKE_DIR:?}"
+printf '%s\n' "gh $*" >>"$D/calls.log"
+[ -f "$D/offline" ] && { echo "fake gh: offline" >&2; exit 1; }
+if [ "$1 $2" = "pr list" ]; then cat "$D/list.json"; exit 0; fi
+echo "fake gh: unexpected call: $*" >&2; exit 1
