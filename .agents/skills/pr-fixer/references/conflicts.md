@@ -30,6 +30,11 @@ the pull request itself.
 
 ## 1. Look before touching anything
 
+A bare invocation (no pull request number) is the sweep of every open pull request
+([harness-loop.md](harness-loop.md), "Sweep: every open pull request"): each conflicted one is merged by
+its own conflict-only run, as soon as the sweep finds it, with its number named. Never merge the base
+into the checked-out branch because no number was given.
+
 On a conflict-only run, read the labels **before** `fix` (`gh pr view <pr> --json labels`), because `fix`
 withdraws `review:needs-human`. A pull request that carries it, or a read that fails, stops the run: tell the person;
 no request in the session lifts it for a conflict-only run. The way out is the person's: answer `continue N` to the review loop (not at the hard ceiling), or push a resolution by hand.

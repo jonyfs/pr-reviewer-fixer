@@ -368,6 +368,7 @@ never read as "reviewed".
 | `scan-hidden.py` | Read-only, both skills. Reports invisible text (zero-width, bidi, tag and filler characters, variation-selector runs, HTML comments other than the markers, link references that hide text, a `details` tag, invisible HTML) in the diff, the pull request text and the commit messages, and with `--feedback-json` in the fixer's comment work list, as JSON. It strips nothing. |
 | `path-floor.sh` | Read-only, both skills. Maps the changed paths to the review units that must run, and `lint-report` runs it over the diff it checks. |
 | `triage-pr.sh` | Read-only. Tells the fixer which lanes a pull request has, and whether it is safe to start. |
+| `sweep-prs.sh` | Read-only, both skills. Lists every open pull request in the order a bare `/pr-reviewer` or `/pr-fixer` works them, conflicts first, drafts included. |
 | `fetch-feedback.py` | Read-only, fixer only. Every review thread, review body and issue comment as one list, with author association, thread state and whether the fixer may act on it or resolve it. `--pending` prints only the trusted items nobody has answered yet, the list the loop hands the fixer when a person invokes a skill on a PASSED pull request. |
 | `push-guard.sh` | Read-only. The check the fixer passes before every push. |
 | `proof-check.sh` | Fixer only. Re-runs the `proofs` block of a closure comment (all of it or a seeded sample) in a clean checkout at the head it names and compares exit codes. Runs only commands on an allowlist the person sets, never through a shell. |

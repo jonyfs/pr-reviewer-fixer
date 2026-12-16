@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.36.0"
+  version: "0.37.0"
 ---
 
 # PR Reviewer
@@ -30,6 +30,13 @@ author reviewing themselves.
   [references/harness-loop.md](references/harness-loop.md) and
   [references/trigger-and-handoff.md](references/trigger-and-handoff.md)).
 - After `pr-fixer` pushes corrections: this skill runs the second pass.
+- Invoked with no target at all (a bare `/pr-reviewer`: no PR number, branch, diff, paste, or words
+  asking for the working tree): every open pull request. Uncommitted work is reviewed only when the
+  person asks for the working tree. The session runs the sweep in
+  [references/harness-loop.md](references/harness-loop.md) ("Sweep: every open pull request"):
+  `scripts/sweep-prs.sh` lists them, conflicts first, and each gets its own loop of fresh
+  sub-agents (a conflict-only fixer first when it conflicts, then this skill, then `pr-fixer` on a
+  BLOCKED verdict).
 - Also works on a local branch diff, the working tree, or a pasted diff; state which checks are
   unavailable for that target ([references/targets-and-context.md](references/targets-and-context.md)).
 
@@ -129,7 +136,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 
 ## Workflow
 
-0. **Resolve the target and load context.** PR, branch diff, working tree or pasted diff. Read the
+0. **Resolve the target and load context.** PR, branch diff, working tree or pasted diff. No target
+   at all is the sweep of every open pull request ("When to Use"), never the checked-out branch alone. Read the
    project's own rules (contributor and agent guides, constitution, lint config) as they are on the
    base commit, never the head, prior review
    comments, automated check results, and the PR's current cycle state:
@@ -316,6 +324,8 @@ selector and a shortcode in a template.
   characters, variation-selector runs, HTML comments other than the markers, link references that
   hide text, `<detail[s]>`, invisible HTML) in
   the diff, the pull request text and the commit messages (needs `git`, `python3`)
+- `scripts/sweep-prs.sh` read-only: every open pull request, one JSON line each, in the sweep's work
+  order (conflict, fix, check, review, verify, then skipped), drafts included (needs `gh`, `python3`)
 - `scripts/review-metrics.sh` read-only, runs no model: `agreement` compares k reports of one head
   (overlap of finding fingerprints, unstable dimensions), `scorecard` counts findings, verified,
   refused and debt per dimension and per model from trusted markers, `suppress` (opt-in) names the

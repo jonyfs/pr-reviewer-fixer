@@ -89,6 +89,7 @@ Decide each run from facts, and say what was decided in the start line or the co
 | Rate limit or budget cap | Run deep units first, list deferred units as not run, finish with `PASSED` or `BLOCKED` only on what ran, flagged incomplete |
 | Required check failing or not yet finished | Say so; never PASSED over it without a stated reason |
 | Target is not a PR | Local diff review, no marker, no label, finish line says "no PR to publish to" |
+| No target at all (a bare invocation) | The sweep of every open pull request: the session says the sweep's start and finish lines ([harness-loop.md](harness-loop.md), "Sweep: every open pull request"), and each reviewer it dispatches announces its own pass as above |
 
 ## Failure honesty
 

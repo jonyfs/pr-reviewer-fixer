@@ -206,6 +206,7 @@ run_t0=$(date +%s)
 # copy differs by one byte, so a second run of the same bytes adds time and no coverage.
 sharded 3 "review-cycle.sh and gate"             "${P}rev" bash "$HERE/fake-gh/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "triage-pr.sh"                             env TEST_TAG="${P}run" bash "$HERE/fake-gh/triage/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
+start "sweep-prs.sh"                             env TEST_TAG="${P}run" bash "$HERE/sweep/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 # The longest suite, so it runs in parts side by side; every part name holds "push-guard", which --only matches.
 sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guard/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
@@ -866,7 +867,24 @@ for check in \
   ".agents/skills/pr-fixer/references/conflict-orchestration.md|units of the merge one after another in one agent, deepest first|without per-subagent control, a merge's units run deepest first (pr-merge-fixer parity)" \
   ".agents/skills/pr-fixer/references/execution-profiles.md|in the workflow's order (a conflict first)|without per-subagent control, lanes keep the workflow order (PR 179 W1)" \
   ".agents/skills/pr-fixer/references/execution-profiles.md|within one merge, run its units deepest first|without per-subagent control, a merge's units run deepest first (pr-merge-fixer parity)" \
-  ".agents/skills/pr-fixer/references/harness-loop.md|After a merge this context wrote, only a new|the loop never offers a non-independent review of its own merge (PR 179 N2)"; do
+  ".agents/skills/pr-fixer/references/harness-loop.md|After a merge this context wrote, only a new|the loop never offers a non-independent review of its own merge (PR 179 N2)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|## Sweep: every open pull request|a bare invocation sweeps every open pull request (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|or asks to review or fix|the sweep is a trigger of the loop (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|maintainer edits or not, and a halted pull request|every fork is skipped by the sweep (PR 180 W2)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|so one bare invocation is bounded by that cap times the budget|the sweep as a whole is bounded (PR 180 N5)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|A conflict goes to step 0 as soon as it is seen|a conflict is resolved as soon as the sweep sees it (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|Every script call names the number|no sweep call falls back to the checked-out branch (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|that skip does not apply in a sweep|a draft listed by the sweep is worked (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|A harness with no fresh sub-agent runs no sweep|the sweep never reviews its own merge (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|An escalation or a stop ends the loop of that pull request only; the sweep goes on to the next|an escalation stops one pull request, not the sweep (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|never works a pull request it|a skipped pull request is never worked (sweep)" \
+  ".agents/skills/pr-fixer/SKILL.md|Invoked with no pull request number (a bare|a bare /pr-fixer is the sweep (sweep)" \
+  ".agents/skills/pr-fixer/SKILL.md|Bare invocation: the sweep covered every open pull request|key check for the sweep (sweep)" \
+  ".agents/skills/pr-reviewer/SKILL.md|Invoked with no target at all (a bare|a bare /pr-reviewer is the sweep (sweep)" \
+  ".agents/skills/pr-reviewer/SKILL.md|at all is the sweep of every open pull request (\"When to Use\"), never the checked-out branch alone|step 0 resolves no target to the sweep (sweep)" \
+  ".agents/skills/pr-fixer/references/conflicts.md|Never merge the base|a bare run never merges into the checked-out branch (sweep)" \
+  ".agents/skills/pr-fixer/references/trigger-and-handoff.md|A person invokes it with no pull request number|fixer trigger for the sweep (sweep)" \
+  ".agents/skills/pr-reviewer/references/trigger-and-handoff.md|A person invokes either skill with no pull request number|reviewer trigger for the sweep (sweep)"; do
   rel="${check%%|*}"; rest="${check#*|}"; phrase="${rest%%|*}"; why="${rest#*|}"
   grep -qF "$phrase" "$ROOT/$rel" && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done

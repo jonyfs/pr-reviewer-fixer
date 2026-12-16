@@ -27,6 +27,9 @@ The fixer starts when any of these holds at the **current head**:
    said `fix`, or a person's session found a failing check on an open same-repository PR and
    `scripts/triage-pr.sh <n>` returned lanes and no `skip_reason`. Playbook:
    [ci-failures.md](ci-failures.md); a conflict starts a conflict-only run ([conflicts.md](conflicts.md)).
+6. **A person invokes it with no pull request number**: the sweep of every open pull request
+   ([harness-loop.md](harness-loop.md), "Sweep: every open pull request"). `scripts/sweep-prs.sh`
+   lists them, conflicts first, and each is dispatched as in 1 to 5, with its number named.
 
 Nothing starts while the pull request carries `review:needs-human`: a halted PR waits for a person.
 The next run of the loop asks again (`budget` says `ask`), and a `continue N` answer resumes it.
