@@ -69,9 +69,28 @@ SWEEP_MAX_PRS=2 expect "cap: first SWEEP_MAX_PRS by number" '[.[].number] == [1,
 # PR 180 W1: gh lists newest first, so a cap must ask for the oldest, never keep the lowest of the newest.
 reset; list '[{"number": 1, "mergeable": "CONFLICTING"}, {"number": 2}, {"number": 3}, {"number": 4}]'
 SWEEP_MAX_PRS=2 expect "cap: the oldest open pull requests are kept, a conflicted #1 among them (PR 180 W1)" '[.[].number] == [1, 2] and .[0].first == "conflict"'
+# PR 180 W3: under the cap a conflict outranks an older pull request with less to do.
+reset; list '[{"number": 1}, {"number": 2}, {"number": 3}, {"number": 4, "mergeable": "CONFLICTING"}]'
+SWEEP_MAX_PRS=2 expect "cap: a newer conflict is kept before an older pull request with less to do (PR 180 W3)" '[.[].number] == [4, 1]'
 SWEEP_MAX_PRS=2 "$SW" >/dev/null 2>"$FAKE_DIR/err2"
-grep -q 'more than 2 open pull requests' "$FAKE_DIR/err2" && row "cap: says on stderr that it left some out" ok || row "cap: says on stderr that it left some out" bad "$(cat "$FAKE_DIR/err2")"
-grep -q -- '--limit 3' "$FAKE_DIR/calls.log" && row "cap: asks gh for one more than the cap" ok || row "cap: asks gh for one more than the cap" bad "$(cat "$FAKE_DIR/calls.log")"
+grep -q 'left out' "$FAKE_DIR/err2" && row "cap: says on stderr that it left some out" ok || row "cap: says on stderr that it left some out" bad "$(cat "$FAKE_DIR/err2")"
+grep -q -- '--limit 1001' "$FAKE_DIR/calls.log" && row "asks gh for the whole open list (1000, plus one to see more), not only the cap (PR 180 W3)" ok || row "asks gh for the whole open list (1000, plus one to see more), not only the cap (PR 180 W3)" bad "$(cat "$FAKE_DIR/calls.log")"
+
+# PR 180 W3: skipped pull requests never take a slot under the cap. Ten old forks and a conflict at #31:
+# the default cap still reaches the conflict, and the forks are listed as skipped.
+reset; python3 -I - "$FAKE_DIR/list.json" <<'PY'
+import json, sys
+b = lambda n, **o: dict({"number": n, "headRefName": "f", "headRefOid": "a" * 40, "isDraft": False, "isCrossRepository": False,
+                          "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "labels": [], "statusCheckRollup": []}, **o)
+d = [b(n, isCrossRepository=True) for n in range(1, 11)] + [b(n) for n in range(11, 31)] + [b(31, mergeable="CONFLICTING")]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+expect "cap counts workable pull requests only: ten old forks do not hide a conflict at #31 (PR 180 W3)" \
+  '[.[] | select(.skip_reason == null)] | length == 10 and .[0].number == 31 and .[0].first == "conflict"'
+expect "the skipped forks are still listed, after the workable ones (PR 180 W3)" \
+  '[.[] | select(.skip_reason == "fork")] | length == 10'
+SWEEP_MAX_PRS=3 "$SW" >/dev/null 2>"$FAKE_DIR/err3"
+grep -q 'left out' "$FAKE_DIR/err3" && row "cap: stderr says how many workable pull requests it left out (PR 180 W3)" ok || row "cap: stderr says how many workable pull requests it left out (PR 180 W3)" bad "$(cat "$FAKE_DIR/err3")"
 
 reset; list '[]'; touch "$FAKE_DIR/offline"
 expect "gh cannot list: exit 2, never an empty list" '' 2

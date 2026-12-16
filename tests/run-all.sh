@@ -876,7 +876,7 @@ for check in \
   ".agents/skills/pr-fixer/references/harness-loop.md|Every script call names the number|no sweep call falls back to the checked-out branch (sweep)" \
   ".agents/skills/pr-fixer/references/harness-loop.md|that skip does not apply in a sweep|a draft listed by the sweep is worked (sweep)" \
   ".agents/skills/pr-fixer/references/harness-loop.md|A harness with no fresh sub-agent runs no sweep|the sweep never reviews its own merge (sweep)" \
-  ".agents/skills/pr-fixer/references/harness-loop.md|An escalation or a stop ends the loop|an escalation stops one pull request, not the sweep (sweep)" \
+  ".agents/skills/pr-fixer/references/harness-loop.md|An escalation or a stop ends the loop of that pull request only; the sweep goes on to the next|an escalation stops one pull request, not the sweep (sweep)" \
   ".agents/skills/pr-fixer/references/harness-loop.md|never works a pull request it|a skipped pull request is never worked (sweep)" \
   ".agents/skills/pr-fixer/SKILL.md|Invoked with no pull request number (a bare|a bare /pr-fixer is the sweep (sweep)" \
   ".agents/skills/pr-fixer/SKILL.md|Bare invocation: the sweep covered every open pull request|key check for the sweep (sweep)" \

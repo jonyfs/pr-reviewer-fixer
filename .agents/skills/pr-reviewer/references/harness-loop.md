@@ -111,10 +111,10 @@ sweep:
    stop.
 7. The limits of one pull request hold for each: the budget question when `budget` says `ask`
    (asked for that pull request, then the sweep goes on to the next), `review:needs-human`, two
-   merges per run, `max_conflict_files`, the comment budget. An escalation or a stop ends the loop
-   of that pull request only; the sweep goes on to the next.
+   merges per run, `max_conflict_files`, the comment budget.
+   An escalation or a stop ends the loop of that pull request only; the sweep goes on to the next.
 8. One writer per branch: one pull request at a time, and never two fixers at once. A sweep works at
-   most `SWEEP_MAX_PRS` pull requests (default 10, the oldest first), each within its own review
+   most `SWEEP_MAX_PRS` pull requests (default 10, in work order; skipped ones never count), each within its own review
    budget, so one bare invocation is bounded by that cap times the budget; the start line names the
    count, and the person may stop the sweep between two pull requests.
 9. After the last pull request, say the finish line, one entry per pull request:

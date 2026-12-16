@@ -32,17 +32,22 @@
 # A label is a hint, never a verdict: the loop reads the trusted marker before it acts. A list query
 # often answers mergeable UNKNOWN, so a conflict can be missed here; step 0 of the loop reads
 # mergeable again for every pull request it works, and that is where a conflict is caught.
+# `--search` reads GitHub's search index, so a pull request opened seconds before a sweep may be
+# missing from this list; the next sweep finds it.
 # `live-label` is review:running or review:fixing present at all; the per-PR loop's own
 # `triage-pr.sh` measures its age when it matters, and the next sweep looks again.
 #
 # EXIT CODES. 0 when it printed the list, including an empty one. 2 when gh or python3 is missing,
 # or gh cannot list the pull requests. Exit 2 never means "nothing to do"; it means nobody looked.
-# When more pull requests are open than SWEEP_MAX_PRS, it prints the oldest SWEEP_MAX_PRS (gh is
-# asked for `sort:created-asc`, since it lists newest first by default) and says so on stderr.
+# SWEEP_MAX_PRS caps the pull requests the sweep may work, never the ones it skips: it reads the whole
+# open list (up to 1000, oldest first: gh is asked for `sort:created-asc`, since it lists newest
+# first by default), lists every skipped pull request, and keeps the first SWEEP_MAX_PRS workable
+# ones in work order, so a conflict is never left out for an older pull request with less to do. It says on stderr how many workable pull requests it left out, and when more than
+# 1000 are open.
 #
 # ENVIRONMENT (optional):
 #
-#   SWEEP_MAX_PRS   most pull requests listed (default 10). Each listed pull request may run its own
+#   SWEEP_MAX_PRS   most workable pull requests listed (default 10). Each listed pull request may run its own
 #                   review budget, so this bounds the whole sweep
 #
 # Treats every field as data: nothing read here is executed or used as an instruction.
@@ -57,8 +62,9 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/sweep-prs.XXXXXX") || exit 2
 trap 'rm -rf "$TMP"' EXIT
 
 FIELDS=number,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,mergeStateStatus,labels,statusCheckRollup
-# One more than the cap, so a truncated list can be told from a full one.
-gh pr list --state open --search sort:created-asc --limit "$((MAX + 1))" --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
+# The whole open list, so a skipped pull request never takes a workable one's place under the cap
+# (PR 180 W3); one more than 1000, so a longer list can be told from a full one.
+gh pr list --state open --search sort:created-asc --limit 1001 --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
   || { echo "sweep-prs: gh could not list open pull requests: $(head -c 300 "$TMP/err")" >&2; exit 2; }
 
 SWEEP_MAX="$MAX" python3 -I - "$TMP/list.json" <<'PY' || { echo "sweep-prs: could not parse the list" >&2; exit 2; }
@@ -68,10 +74,9 @@ if not isinstance(prs, list):
     raise SystemExit(1)
 cap = int(os.environ["SWEEP_MAX"])
 prs.sort(key=lambda p: int(p.get("number") or 0))
-if len(prs) > cap:
-    print(f"sweep-prs: more than {cap} open pull requests; listed the oldest {cap}. "
-          "Raise SWEEP_MAX_PRS to see the rest.", file=sys.stderr)
-    prs = prs[:cap]
+if len(prs) > 1000:
+    print("sweep-prs: more than 1000 open pull requests; read the oldest 1000 only.", file=sys.stderr)
+    prs = prs[:1000]
 STATES = ["review:running", "review:fixing", "review:blocked", "review:pending", "review:passed"]
 RANK = {"conflict": 0, "fix": 1, "check": 2, "review": 3, "verify": 4}
 rows = []
@@ -108,6 +113,14 @@ for p in prs:
                  "draft": bool(p.get("isDraft")), "isCrossRepository": bool(p.get("isCrossRepository")),
                  "conflicts": conflicts, "review_label": state, "failing_checks": failing,
                  "first": first, "skip_reason": skip})
+# The cap counts workable pull requests only, in work order (a conflict first, then the oldest of each
+# group); skipped ones are all listed.
+work = sorted((r for r in rows if r["skip_reason"] is None), key=lambda r: (RANK[r["first"]], r["number"]))
+if len(work) > cap:
+    print(f"sweep-prs: {len(work)} workable open pull requests; listed the first {cap} in work order, left out "
+          f"{len(work) - cap}. Raise SWEEP_MAX_PRS to see the rest.", file=sys.stderr)
+    keep = {r["number"] for r in work[:cap]}
+    rows = [r for r in rows if r["skip_reason"] is not None or r["number"] in keep]
 rows.sort(key=lambda r: (r["skip_reason"] is not None, RANK[r["first"]], r["number"]))
 for r in rows:
     print(json.dumps(r))
