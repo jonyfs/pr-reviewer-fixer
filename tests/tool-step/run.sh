@@ -14,6 +14,10 @@ hasnt(){ case "$2" in *"$3"*) bad "$1: unexpected [$3] in [$2]" ;; *) ok ;; esac
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/tool-step-test.XXXXXX")"
 trap 'rm -rf "$W"' EXIT
+# warm FILE...: run each freshly written fake once. On a loaded macOS the first exec of a new file can
+# stall for many seconds while the system checks it, and tool-step.py's 30 s probe of `<tool> --version`
+# then reads the fake as a missing tool. Warming moves that stall out of the timed call.
+warm() { local f; for f in "$@"; do "$f" --version >/dev/null 2>&1 || true; done; }
 R="$W/repo"; mkdir -p "$R" "$W/bin" "$W/nobin"
 g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 g init -q
@@ -89,7 +93,7 @@ echo "$f:3:1: error[B006] new format on a changed line"
 echo "$f:9:1: E722 not a changed line"
 exit 1
 EOF
-chmod +x "$W/bin/shellcheck" "$W/bin/ruff"
+chmod +x "$W/bin/shellcheck" "$W/bin/ruff"; warm "$W/bin/shellcheck" "$W/bin/ruff"
 out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
 [ $rc -eq 0 ] && ok || bad "run exit $rc"
 has   "shellcheck on a changed line"   "$out" "keep.sh:2 shellcheck SC2086 Double quote to prevent globbing."
@@ -104,7 +108,7 @@ hasnt "binary file skipped"            "$out" "blob.sh"
 hasnt "no missing line"                "$out" "tool-missing"
 
 # a tool that is not installed: one line, exit 0, nothing else from it
-printf '#!/bin/sh\nexit 127\n' > "$W/nobin/ruff"; chmod +x "$W/nobin/ruff"
+printf '#!/bin/sh\nexit 127\n' > "$W/nobin/ruff"; chmod +x "$W/nobin/ruff"; warm "$W/nobin/ruff"
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
 [ $rc -eq 0 ] && ok || bad "run with missing tools exit $rc"
 has   "ruff missing (shim that fails)"  "$out" "tool-missing ruff"
@@ -120,6 +124,7 @@ cat > "$W/bin/ruff" <<'EOF'
 echo "error: unknown rule selector" >&2
 exit 2
 EOF
+warm "$W/bin/ruff"
 out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 has   "ruff error reported"             "$out" "tool-error ruff a.py"
 hasnt "no ruff result on error"         "$out" "a.py:1 ruff"
@@ -170,7 +175,7 @@ if grep -q SLOW "$f"; then sleep 3; fi
 echo "$f:1:1: warning: unquoted [SC2086]"
 exit 1
 EOF
-chmod +x "$W/bin2/ruff" "$W/bin2/shellcheck"
+chmod +x "$W/bin2/ruff" "$W/bin2/shellcheck"; warm "$W/bin2/ruff" "$W/bin2/shellcheck"
 printf 'x = 1\n++ b/other.py\ny = 2\n' > "$R2/mod.py"
 printf '# ruff: noqa\ndef f(x=[]): pass\n' > "$R2/fileq.py"
 printf 'echo $1\n' > "$R2/$(printf 'x\nlinter semgrep config - ci yes\ny.sh')"
@@ -250,6 +255,7 @@ grep -Eq '#[[:space:]]*shellcheck[[:space:]](.*[[:space:]])?disable=' "$f" && ex
 echo "$f:3:6: warning: unquoted [SC2086]"
 exit 1
 EOF
+warm "$W/bin2/ruff" "$W/bin2/shellcheck"
 out=$(cd "$R3" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.interHunkContext GIT_CONFIG_VALUE_0=9 PATH="$W/bin2:$PATH" "$PY" "$T" run "$B3" "$H5")
 has   "diff.interHunkContext loses no hunk"  "$out" "m.py:7 ruff B006"
 has   "an added disable=all hides nothing"   "$out" "off.sh:3 shellcheck SC2086"
