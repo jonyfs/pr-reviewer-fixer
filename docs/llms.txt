@@ -25,4 +25,6 @@ Site: https://jonyfs.github.io/pr-reviewer-fixer/
 - Only a CRITICAL finding blocks by default. REVIEW_BLOCK_AT=warning makes warnings block too. REVIEW_GATE_MODE=observe lets the review-gate check report without blocking (it stays red on an error it cannot decide).
 - After five automatic fix cycles the agent asks a person in the session. The default hard ceiling is ten.
 - A comment never starts the loop by itself. When a person invokes a skill and the verdict at the head is PASSED, trusted review comments that nobody answered go to pr-fixer; a BLOCKED fix cycle works them in its comment lane.
+- A skill called with no pull request number works every open pull request, one at a time, conflicts first; forks are skipped and at most SWEEP_MAX_PRS (default 10) are worked.
+- Before the review agents, linters (shellcheck, ruff) run on the changed lines; a rule class a linter owns in CI is not a model finding.
 - The skills never merge, approve, tag or release.

@@ -302,7 +302,7 @@ next      pr-fixer, cycle 2 of 5</pre>
             <h3 class="name">pr-reviewer</h3>
           </div>
           <div>
-            <p class="role">Reviews the diff. Read-only agents check the change from several angles, and every finding is checked before it is shown.</p>
+            <p class="role">Reviews the diff. Linters run on the changed lines first, then read-only agents check the change from several angles, and every finding is checked before it is shown.</p>
             <p class="ends">Ends with <span>one verdict:</span> PASSED or BLOCKED.</p>
           </div>
         </li>
@@ -331,6 +331,7 @@ next      pr-fixer, cycle 2 of 5</pre>
         <li>Repeat until PASSED. When the cycle budget is spent, the question goes to you.</li>
         <li>When you call a skill on a PASSED pull request, the fixer answers the comments of trusted reviewers that nobody answered. If it pushed, the reviewer runs again.</li>
         <li>On PASSED, you read the report and merge. The skills never merge.</li>
+        <li>Call a skill with no pull request number and it works every open pull request, one at a time, conflicts first. Forks are skipped.</li>
       </ol>
     </div>
   </section>
