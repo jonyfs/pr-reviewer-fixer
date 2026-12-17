@@ -64,10 +64,15 @@ Checked against `main` after release 0.31.1.
   and N6 for `lens-testing-04` and `lens-testing-09`.
 - Accepted by design, nothing to do: the rest of PR 170 N1 (prose rules can only be run by a model, so
   their guards match wording).
-- Waiting for the person: the golden entries named in PR 171 N6 (pr-73, pr-78, pr-79, pr-82, pr-92) grade
-  untested script branches WARNING. They stay as validated. Whether this repository keeps such gaps at
-  WARNING is a project rule only the person can add to AGENTS.md ("new script logic needs a test that
-  fails without it").
+- Decided on 2026-12-16: the golden entries named in PR 171 N6 (pr-73, pr-78, pr-79, pr-82, pr-92) grade
+  untested script branches WARNING, and they stay as validated. The person added the project rule to
+  AGENTS.md ("new script logic needs a test that fails without it"), so these grades now rest on it.
+
+## Decisions from 2026-12-16
+
+- PR 176 (review-depth catalog): X382 moved from defer to reject. Its triggers read PR text, which R#57 forbids.
+- Still open, owner @jonyfs: PR 177 N4. Routing on the `linters` tag shipped before the held-out precision
+  measurement of the review-depth study. The person chose to run that measurement later.
 
 ## How to use this list
 

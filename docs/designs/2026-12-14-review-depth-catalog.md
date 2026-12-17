@@ -2,7 +2,7 @@
 
 Date: 2026-12-14. Status: a catalog of candidates; nothing below is built and nothing is measured. It accompanies the design study [2026-12-14-review-depth.md](2026-12-14-review-depth.md) and follows the prior study `2026-12-14-specialist-personas.md` (S1..S100), whose conclusions bind: no role-label personas, specialist = context pack plus deterministic routing, precision gate (rule 5), at most about 20 packs, row-only loading capped at about 25 rows per agent.
 
-Inputs: five research tables with 647 raw rows (A1..A120 code quality, B1..B146 architecture and data, C1..C153 product and documents, D1..D138 engineering specialists, E1..E90 review method and repair). After merging the same change across tables and dropping rows that only restate R#, F#, S# or an existing checklist row, 434 distinct rows remain: 249 adopt, 165 defer, 20 reject. 199 raw rows were merged into another row and 14 were dropped; the appendix lists every raw id.
+Inputs: five research tables with 647 raw rows (A1..A120 code quality, B1..B146 architecture and data, C1..C153 product and documents, D1..D138 engineering specialists, E1..E90 review method and repair). After merging the same change across tables and dropping rows that only restate R#, F#, S# or an existing checklist row, 434 distinct rows remain: 249 adopt, 164 defer, 21 reject (X382 moved from defer to reject on 2026-12-16). 199 raw rows were merged into another row and 14 were dropped; the appendix lists every raw id.
 
 Columns: `id` is the catalog id (X1.. in table order). `src` holds every raw research id merged into the row. `skill` is reviewer, fixer or both. `change` is one concrete row, script or rule. `known fix / refutation` is the pattern that, when present in the diff or reachable code, drops the finding. `linter-owned` says whether a deterministic tool decides it (then it is a tool step, never a model finding). `enriches` names the existing dimension unit that gets the row. `overlaps` names R# (reviewer catalog), F# (fixer catalog), S# (prior study), existing checklist rows, or raw ids of related rows (the appendix maps raw ids to X ids). `source` keeps every URL the researchers gave.
 
@@ -33,9 +33,9 @@ A pack is a perspective, not an identity: a trigger, rows, a work product its re
 | P16 docs and technical writing | 13 | 5 | 1 | 19 |
 | P17 product and requirements | 3 | 6 | 0 | 9 |
 | P18 legal, licensing, privacy and compliance | 13 | 7 | 1 | 21 |
-| P19 release and changelog | 7 | 2 | 0 | 9 |
+| P19 release and changelog | 7 | 1 | 1 | 9 |
 | P20 fixer-proof | 36 | 14 | 2 | 52 |
-| total | 249 | 165 | 20 | 434 |
+| total | 249 | 164 | 21 | 434 |
 
 ## Core: method, routing and precision rules (not a pack; applies to every unit)
 
@@ -617,7 +617,7 @@ A pack is a perspective, not an identity: a trigger, rows, a work product its re
 | X379 | C64 | reviewer | Removing a public symbol, flag or endpoint that was not marked deprecated at base is an API compat finding with the upgrade scenario | Callers break on a minor upgrade with no transition release | Symbol is internal (not exported, underscore, `internal/`); version is 0.y.z; deprecation shipped in an earlier tagged release (cite the tag) | no | API / backward-compat | C61 | adopt: three checkable refutations keep it precise | https://semver.org/ |
 | X380 | C66 | both | A major bump or a BREAKING entry needs an upgrade section; its commands and file names pass `doc-facts` (C3) | A breaking release with no upgrade path, or a guide whose command does not exist | Guide present and grounded; break needs no user action (say so in the entry) | no | Docs | C3, C60 | adopt: NOTE for absence; WARNING only for a grounded mismatch in a runnable step | https://keepachangelog.com/en/1.1.0/ |
 | X381 | C63 | reviewer | Dates are ISO 8601, newest first, one section per version | Ambiguous regional dates; unordered history | n/a | partly | Docs | C6 | defer: marginal value; fold into C59's script later | https://keepachangelog.com/en/1.1.0/ |
-| X382 | C67, C69 | reviewer | Rows: breaking diff under `fix:` or `feat:` without `!` or a BREAKING CHANGE footer when release automation exists at base; a PR described as a vulnerability fix needs a Security changelog entry with the advisory id | Automation publishes a break as patch or minor; Users cannot tell that an upgrade is security-relevant | `!` or footer present; host squash-merges and the PR title carries it; Entry under Security with the id; no public id yet (entry still states the class of fix) | no | API / backward-compat, Docs | C61; C58 | defer: both trigger on PR title, label or description; triggers never read PR text (R#57) | https://www.conventionalcommits.org/en/v1.0.0/ https://www.bestpractices.dev/en/criteria/0 |
+| X382 | C67, C69 | reviewer | Rows: breaking diff under `fix:` or `feat:` without `!` or a BREAKING CHANGE footer when release automation exists at base; a PR described as a vulnerability fix needs a Security changelog entry with the advisory id | Automation publishes a break as patch or minor; Users cannot tell that an upgrade is security-relevant | `!` or footer present; host squash-merges and the PR title carries it; Entry under Security with the id; no public id yet (entry still states the class of fix) | no | API / backward-compat, Docs | C61; C58 | reject: both trigger on PR title, label or description; triggers never read PR text (R#57). Changed from defer by the person on 2026-12-16 | https://www.conventionalcommits.org/en/v1.0.0/ https://www.bestpractices.dev/en/criteria/0 |
 
 ## P20 fixer-proof
 
