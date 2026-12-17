@@ -168,6 +168,7 @@ Rules for doing it:
 ## Conventions
 
 - Write everything in this project in English: code, comments, docs, commit messages, PR text and skill prose.
+- New script logic needs a test that fails without it. In a review of this repository, a new or changed branch in a script that no test turns red when the branch is removed is a WARNING (missing tests for new logic). Scripts here are those under `.agents/skills/*/scripts/` and `.github/scripts/`, the root scripts (`install.sh`, `install-remote.sh`, `remote-review.sh`), and the logic the tests share (drivers, fakes, scorers, the scan in `tests/run-all.sh`). A test's own assertions and case rows are not branches under this rule.
 - `SKILL.md` frontmatter uses `name`, `description` and `metadata.version`. Do not add harness-specific keys.
 - `templates/review-gate.yml` calls scripts at `.agents/skills/pr-reviewer/scripts/`. Keep that prefix, since `docs/REFERENCE.md` tells users to replace it if they install elsewhere. Claude Code does not scan `.agents/skills/`, so tell a sub-agent to read `.agents/skills/<skill>/SKILL.md` by path.
 - Third-party actions in workflows and templates are pinned to full commit SHAs. Keep them pinned.
