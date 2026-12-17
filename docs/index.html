@@ -302,7 +302,7 @@ next      pr-fixer, cycle 2 of 5</pre>
             <h3 class="name">pr-reviewer</h3>
           </div>
           <div>
-            <p class="role">Reviews the diff. Read-only agents check the change from several angles, and every finding is checked before it is shown.</p>
+            <p class="role">Reviews the diff. If shellcheck or ruff is installed, it runs on the changed shell and Python lines first, then read-only agents check the change from several angles, and every finding is checked before it is shown.</p>
             <p class="ends">Ends with <span>one verdict:</span> PASSED or BLOCKED.</p>
           </div>
         </li>
@@ -324,7 +324,7 @@ next      pr-fixer, cycle 2 of 5</pre>
       <h2>How a pull request moves</h2>
       <p class="intro">The loop runs by itself, in the agent session you already use. It asks you only when the budget of automatic cycles is spent or a decision belongs to you.</p>
       <ol class="path">
-        <li>A pull request is opened or updated.</li>
+        <li>A pull request is opened or updated. Call a skill with no target and it works every open pull request this way, one at a time, conflicts first; forks are skipped.</li>
         <li>If it conflicts with its base, the fixer resolves what it can.</li>
         <li>The reviewer checks the head and publishes one verdict, PASSED or BLOCKED.</li>
         <li>If BLOCKED, the fixer works the findings, then the reviewer runs again.</li>
