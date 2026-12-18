@@ -99,9 +99,11 @@ Agent(
 network, and reads the head's files only as data.
 
 - `linters <base>` prints `linter <tool> config <path|-> ci yes|no` for each linter the repository
-  configures at base. A rule class a listed tool covers with `ci yes` is not a model finding: the depth
-  map says `delegated to <tool>`. A tool configured with `ci no` runs nowhere the project can see, so the
-  agents keep its rule classes and the coverage note says the tool does not run in CI.
+  configures at base. These lines are coverage data only: the coverage note names each tool and whether
+  CI runs it, and nothing is delegated because of them. A defect with a failure scenario is reported even
+  when a tool listed with `ci yes` would also flag it; a style or formatting rule that tool enforces is
+  still not a finding. (Measured on 2026-12-17: with `ci yes` lines the reviewers still reported every
+  defect such a tool flags, with no more false alarms; see `docs/evals/2026-12-17-linter-routing.md`.)
 - `run <base> <head>` runs `shellcheck` on changed shell files and `ruff check` on changed Python files
   with a fixed rule set and no project configuration, and prints only results on changed lines. A result
   is evidence: a finding built on it quotes the tool line and is graded by this skill's severity rules,

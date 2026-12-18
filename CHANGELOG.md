@@ -4,6 +4,17 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.38.0
+
+- **A defect a CI linter would also flag is reported.** The `linters` lines of `tool-step.py` (each linter the
+  repository configures at base, and whether CI runs it) are now coverage data only: they no longer delegate a
+  rule class away from the review agents. A style or formatting rule a linter enforces is still never a
+  finding. Measured first (PR 185, `docs/evals/2026-12-17-linter-routing.md`): given `linter ... ci yes`, the
+  reviewers still reported every defect the CI tool would flag, with no more false alarms on clean twins, so the
+  routing did nothing and could only drop a defect where a project configuration turns the rule off. Closes
+  PR 177 N4. `SKILL.md`, `agents-and-dispatch.md`, `HOW-IT-WORKS.md`, `REFERENCE.md` and `llms.txt` say the same.
+  `tool-step.py` is unchanged; `run` results stay evidence as before.
+
 ## 0.37.0
 
 - **A bare invocation sweeps every open pull request.** `/pr-reviewer` with no target and `/pr-fixer`

@@ -185,7 +185,8 @@ sequenceDiagram
   the verdict is `PASSED` and the pull request is a draft, the script marks it ready for review.
 - Runs a tool step before the agents with `scripts/tool-step.py`: which linters the repository configures
   at base and whether CI runs them, shellcheck and ruff results on changed lines, and the lint
-  suppressions the change adds. A rule a linter owns is then never a model finding.
+  suppressions the change adds. A style rule a linter enforces is never a model finding; a defect is
+  reported even when a linter in CI would also flag it.
 - Measures itself with `scripts/review-metrics.sh`, which runs no model and is read-only on GitHub.
   `agreement` compares k reports that fresh-context reviewers wrote for one head. It fingerprints
   each finding by file, dimension and normalized claim, ignoring the line, and reports the Jaccard

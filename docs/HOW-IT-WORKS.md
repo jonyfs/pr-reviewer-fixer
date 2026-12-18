@@ -152,7 +152,8 @@ flowchart TD
    own rules (`CLAUDE.md`, `AGENTS.md`, contributor guide, lint config). It reads those rules from the
    base commit, not from the pull request, so a change cannot rewrite the rules it is judged by. If
    the pull request edits a rules file, that edit is reviewed as code. A documented project rule
-   beats generic practice, a rule a linter owns is never a finding, and a comment someone already
+   beats generic practice, a style rule a linter enforces is never a finding (a real defect is, even
+   when a linter would also flag it), and a comment someone already
    made is never repeated. Before the review starts, `review-cycle.sh screen --diff <base> <head>`
    screens the lines the pull request adds for tokens and private keys; each hit is a CRITICAL
    finding at that line, with the value redacted, whatever any agent thinks of it. Then
@@ -405,7 +406,7 @@ never read as "reviewed".
 
 - They do not start a review from a GitHub event on their own.
 - They do not merge, approve, tag a release or publish one.
-- They do not block on style, on a rule a linter owns, or on anything below CRITICAL.
+- They do not block on style, on a style rule a linter enforces, or on anything below CRITICAL.
 - They do not measure their own review quality in CI. `tests/eval/` holds seeded cases and a scorer
   that computes recall and precision for reports a person produced in a harness session.
 - They do not tell a truthful report from an invented one. The scripts guarantee that a verdict
