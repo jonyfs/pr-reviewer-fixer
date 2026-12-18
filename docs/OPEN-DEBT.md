@@ -74,6 +74,14 @@ Checked against `main` after release 0.31.1.
 - Still open, owner @jonyfs: PR 177 N4. Routing on the `linters` tag shipped before the held-out precision
   measurement of the review-depth study. The person chose to run that measurement later.
 
+## Update on 2026-12-17
+
+- The held-out sample of the study (S2) is drawn and its seeds are fixed in
+  [evals/2026-12-17-held-out-sample.md](evals/2026-12-17-held-out-sample.md). No arm has run on it.
+- PR 177 N4 stays open: the lens cases cannot measure it. They have no base, so `tool-step.py linters`
+  prints nothing and no rule class is delegated in either arm. It needs seeded cases whose base runs
+  shellcheck or ruff in CI.
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
