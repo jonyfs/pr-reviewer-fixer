@@ -29,7 +29,7 @@ USAGE
       `<path>:<line> <tool> <rule> <message>`. A tool that is not installed or does not run prints one
       line, `tool-missing <tool>`, and the step goes on. A tool that fails or runs past its time on a file
       prints `tool-error <tool> <path>` for that file; so does a file the tool cannot parse (ruff's
-      `invalid-syntax`, shellcheck's parse stop), after any result it found before the stop. A file git
+      `invalid-syntax`, shellcheck's parse stop or unsupported shell), after any result it found. A file git
       cannot read prints `tool-error git <path>`.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
@@ -102,11 +102,13 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = "SC2086,SC2155,SC2164,SC2015"
-# The codes shellcheck prints when its parse stops: the rest of the file is not checked. --include names
-# them too (outside it they print nothing), and they become `tool-error`, never a result.
-SHELLCHECK_PARSE_STOP = ("SC1070", "SC1072", "SC1088", "SC1089")
+# The codes shellcheck prints when it checks only part of a file or none of it: a parse stop (SC1070,
+# SC1072, SC1088, SC1089) or a shell it does not support, such as a zsh or fish shebang (SC1071).
+# --include names them too (outside it they print nothing), and they become `tool-error`, never a result.
+SHELLCHECK_PARSE_STOP = ("SC1070", "SC1071", "SC1072", "SC1088", "SC1089")
 # ruff's line for a file it cannot parse: `error[invalid-syntax]` in recent releases, `SyntaxError:`
-# or `E999` in older ones.
+# or `E999` in older ones. ruff also prints `invalid-syntax` for an error it finds after a full parse
+# (a duplicate parameter): that file gets a `tool-error` too, which only makes the agents read it.
 RUFF_PARSE_ERROR = re.compile(r"^.*?:\d+:\d+: (?:error\[invalid-syntax\]|SyntaxError:|E999 )")
 # A shellcheck directive comment, to the end of its line.
 SC_DIRECTIVE = re.compile(rb"#[ \t]*shellcheck[ \t][^\n]*")

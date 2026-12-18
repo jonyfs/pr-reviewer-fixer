@@ -8,8 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **A file shellcheck or ruff cannot parse is no longer silent.** `tool-step.py run` passed a file with a
   syntax error as if it were clean: ruff's `invalid-syntax` line matched no rule, and shellcheck's parse stop
-  (SC1072, SC1089...) fell outside `--include`. Such a file now prints `tool-error <tool> <path>`, after any
-  result found before the stop, so the agents review its rule classes themselves.
+  (SC1072, SC1089...) fell outside `--include`, as did SC1071, its refusal of a shell it does not support
+  (a `.sh` file with a zsh or fish shebang). Such a file now prints `tool-error <tool> <path>`, after any
+  result found, so the agents review its rule classes themselves. `AGENTS.md` says the same.
 - **A change that breaks an unchanged line reaches the agents.** `run` prints results on changed lines only,
   and the agents skipped the fixed rule classes on every file the tool ran on. They now skip them only on
   changed lines (`agents-and-dispatch.md`, "Tool step").

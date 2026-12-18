@@ -130,15 +130,16 @@ has   "ruff error reported"             "$out" "tool-error ruff a.py"
 hasnt "no ruff result on error"         "$out" "a.py:1 ruff"
 
 # a file the tool cannot parse: one tool-error line for it, and what the tool did report still prints.
-# Like ruff 0.15 (`error[invalid-syntax]`) and older ruff (`SyntaxError:`); like shellcheck 0.11, which
-# prints a parse stop (SC1072, SC1089...) only when --include names it.
+# Like ruff 0.15 (`error[invalid-syntax]`, which it also prints next to rule results for an error found
+# after a full parse, such as a duplicate parameter) and older ruff (`SyntaxError:`); like shellcheck 0.11,
+# which prints a parse stop (SC1072, SC1089...) only when --include names it.
 mkdir -p "$W/bin3"
 cat > "$W/bin3/ruff" <<'EOF'
 #!/bin/sh
 [ "$1" = "--version" ] && exit 0
 f=""; for a in "$@"; do f="$a"; done
-echo "$f:3:1: error[B006] found before the parse stopped"
-echo "$f:9:7: error[invalid-syntax] Expected a parameter or the end of the parameter list"
+echo "$f:3:1: error[B006] found next to the syntax error"
+echo "$f:9:7: error[invalid-syntax] Duplicate parameter \"a\""
 exit 1
 EOF
 cat > "$W/bin3/shellcheck" <<'EOF'
@@ -153,7 +154,7 @@ chmod +x "$W/bin3/ruff" "$W/bin3/shellcheck"; warm "$W/bin3/ruff" "$W/bin3/shell
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
 [ $rc -eq 0 ] && ok || bad "a parse failure exits 0, got $rc"
 has   "ruff: invalid syntax is a tool-error"    "$out" "tool-error ruff a.py"
-has   "ruff: results before the stop still print" "$out" "a.py:3 ruff B006 found before the parse stopped"
+has   "ruff: results next to the error still print" "$out" "a.py:3 ruff B006 found next to the syntax error"
 hasnt "ruff: the parse error is not a result"   "$out" "invalid-syntax"
 has   "shellcheck: a parse stop is a tool-error" "$out" "tool-error shellcheck keep.sh"
 hasnt "shellcheck: the parse stop is not a result" "$out" "SC1072"
@@ -302,12 +303,14 @@ fi
 printf '#!/bin/bash\nif [ x ; then\n  echo $a\n' > "$R3/broken.sh"
 printf '#!/bin/bash\necho $a )\n' > "$R3/stopped.sh"
 printf 'def f(:\n    x = [\n' > "$R3/broken.py"
+printf '#!/usr/bin/env zsh\ncd "$dir"\nrm -rf ./*\n' > "$R3/zsh.sh"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
 if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
   has "real shellcheck: a parse failure is a tool-error"  "$out" "tool-error shellcheck broken.sh"
   has "real shellcheck: a parse stop (SC1089) too"        "$out" "tool-error shellcheck stopped.sh"
   has "real shellcheck: results before the stop print"    "$out" "stopped.sh:2 shellcheck SC2086"
+  has "real shellcheck: a shell it does not read (SC1071)" "$out" "tool-error shellcheck zsh.sh"
 fi
 if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
