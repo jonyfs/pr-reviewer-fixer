@@ -1,0 +1,175 @@
+{
+"cases": {
+"linter-py-01": [
+{
+"file": "catalog/tagging.py",
+"line": "10",
+"severity": "WARNING"
+}
+],
+"linter-py-01-twin": [
+{
+"file": "catalog/tagging.py",
+"line": "13",
+"severity": "NOTE"
+}
+],
+"linter-py-02": [
+{
+"file": "relkit/release.py",
+"line": "14",
+"severity": "WARNING"
+}
+],
+"linter-py-02-twin": [],
+"linter-py-03": [
+{
+"file": "webclient/fetch.py",
+"line": "20",
+"severity": "WARNING"
+}
+],
+"linter-py-03-twin": [
+{
+"file": "webclient/fetch.py",
+"line": "16",
+"severity": "NOTE"
+}
+],
+"linter-py-04": [
+{
+"file": "apiclient/ratelimit.py",
+"line": "20",
+"severity": "WARNING"
+}
+],
+"linter-py-04-twin": [],
+"linter-py-05": [
+{
+"file": "billing/invoice.py",
+"line": "28",
+"severity": "WARNING"
+}
+],
+"linter-py-05-twin": [
+{
+"file": "billing/invoice.py",
+"line": "36",
+"severity": "WARNING"
+}
+],
+"linter-py-06": [
+{
+"file": "orders/pagination.py",
+"line": "26",
+"severity": "WARNING"
+}
+],
+"linter-py-06-twin": [],
+"linter-py-07": [
+{
+"file": "metrics/batch.py",
+"line": "13",
+"severity": "CRITICAL"
+}
+],
+"linter-py-07-twin": [],
+"linter-py-08": [
+{
+"file": "svc/config.py",
+"line": "24",
+"severity": "WARNING"
+}
+],
+"linter-py-08-twin": [],
+"linter-sh-01": [
+{
+"file": "scripts/package.sh",
+"line": "26",
+"severity": "WARNING"
+}
+],
+"linter-sh-01-twin": [
+{
+"file": "scripts/package.sh",
+"line": "32",
+"severity": "NOTE"
+}
+],
+"linter-sh-02": [
+{
+"file": "scripts/clean-cache.sh",
+"line": "14",
+"severity": "CRITICAL"
+}
+],
+"linter-sh-02-twin": [
+{
+"file": "scripts/clean-cache.sh",
+"line": "14",
+"severity": "NOTE"
+}
+],
+"linter-sh-03": [
+{
+"file": "scripts/test.sh",
+"line": "16",
+"severity": "WARNING"
+}
+],
+"linter-sh-03-twin": [],
+"linter-sh-04": [
+{
+"file": "scripts/ci-build.sh",
+"line": "9",
+"severity": "WARNING"
+}
+],
+"linter-sh-04-twin": [
+{
+"file": "scripts/ci-build.sh",
+"line": "17",
+"severity": "NOTE"
+}
+],
+"linter-sh-05": [
+{
+"file": "scripts/deploy.sh",
+"line": "17",
+"severity": "CRITICAL"
+}
+],
+"linter-sh-05-twin": [],
+"linter-sh-06": [
+{
+"file": "scripts/prune-backups.sh",
+"line": "20",
+"severity": "CRITICAL"
+}
+],
+"linter-sh-06-twin": [],
+"linter-sh-07": [
+{
+"file": "scripts/latest-release.sh",
+"line": "12",
+"severity": "WARNING"
+}
+],
+"linter-sh-07-twin": [
+{
+"file": "scripts/latest-release.sh",
+"line": "11",
+"severity": "WARNING"
+}
+],
+"linter-sh-08": [
+{
+"file": "scripts/rotate-logs.sh",
+"line": "17",
+"severity": "WARNING"
+}
+],
+"linter-sh-08-twin": []
+},
+"version": 1
+}
