@@ -81,6 +81,11 @@ Checked against `main` after release 0.31.1.
 - PR 177 N4 stays open: the lens cases cannot measure it. They have no base, so `tool-step.py linters`
   prints nothing and no rule class is delegated in either arm. It needs seeded cases whose base runs
   shellcheck or ruff in CI.
+- PR 177 N4 measured on such cases: [evals/2026-12-17-linter-routing.md](evals/2026-12-17-linter-routing.md).
+  The routing changed nothing the reviewers did: they still reported every default-config linter defect, and
+  several said the tool step printed nothing beside the `ci yes` line. The pre-registered keep rule is not met
+  (one twin more with a WARNING in run 2), so N4 stays open. Waiting for the person: rewrite the `linters`
+  paragraph so that `ci yes` alone delegates and measure again, or reduce it to a coverage line.
 
 ## How to use this list
 
