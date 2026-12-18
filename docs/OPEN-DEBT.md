@@ -83,7 +83,7 @@ Checked against `main` after release 0.31.1.
   shellcheck or ruff in CI.
 - PR 177 N4 measured on such cases: [evals/2026-12-17-linter-routing.md](evals/2026-12-17-linter-routing.md).
   The routing changed nothing the reviewers did: they still reported every default-config linter defect, and
-  several said the tool step printed nothing beside the `ci yes` line. The pre-registered keep rule is not met
+  several said the tool step printed nothing, with the `ci yes` line in their input. The pre-registered keep rule is not met
   (one twin more with a WARNING in run 2), so N4 stays open. Waiting for the person: rewrite the `linters`
   paragraph so that `ci yes` alone delegates and measure again, or reduce it to a coverage line.
 
