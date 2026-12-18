@@ -707,8 +707,13 @@ def load(environ: Mapping[str, str] | None = None) -> dict[str, str]:
 
 # ---------------------------------------------------------------- writer
 
+# The caller's git configuration must not shape the diff (prefixes, hooks, signing).
+GIT_ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+
 def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          env=GIT_ENV).stdout
 
 
 def write_tree(root, files):
@@ -753,7 +758,8 @@ def emit(name, c, head, defects):
 
 def main():
     global OUT
-    if len(sys.argv) != 2 or (os.path.exists(sys.argv[1]) and os.listdir(sys.argv[1])):
+    if len(sys.argv) != 2 or (os.path.exists(sys.argv[1]) and
+                              (not os.path.isdir(sys.argv[1]) or os.listdir(sys.argv[1]))):
         sys.exit("usage: build_cases.py OUT_DIR (a new or empty directory)")
     OUT = sys.argv[1]
     for c in CASES:

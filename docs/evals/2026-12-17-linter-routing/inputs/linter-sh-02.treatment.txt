@@ -1,0 +1,2 @@
+linter shellcheck config - ci yes
+scripts/clean-cache.sh:13 shellcheck SC2164 Use 'cd ... || exit' or 'cd ... || return' in case cd fails.

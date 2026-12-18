@@ -11,13 +11,18 @@ Result: **the routing on `linters` changed nothing the reviewers did.** The pre-
   rule set of `tool-step.py run` on its line, each kind B defect by the tool at its default configuration and
   not by the fixed set, each kind C defect by neither, and no twin has a flag within 2 lines of the old defect.
   Every base has `.github/workflows/lint.yml` running `shellcheck` or `ruff check .`. Candidates: no person has
-  read them.
+  read them. Change from the plan: the plan named a committed `tests/eval/linter/cases/` folder; the generator is
+  kept here instead, so that 32 nested `.github/workflows/` files stay out of the tree, where a reader or a
+  future check could take them for real CI. Nothing in the suite scores these cases. The generator's output is
+  byte-identical to the folders the run used.
 - `tool-step.txt` per case from the real `tool-step.py` (shellcheck 0.11.0, ruff 0.15.9) on the case's base and
   head. Control: the `run` and `suppressions` lines. Treatment: the same lines plus `linter <tool> config - ci yes`.
 - `lens_blind.py prepare --agents 4 --seed 4242`; the same folders in both arms; run folders named neutrally,
   the arm key and alias map kept outside them. 16 sub-agents (`sonnet`), 4 per run and arm, 8 cases each, two
   paired runs. Each read only its folder: a `RULES.md` with the "Tool step" section of `agents-and-dispatch.md`
-  and `severity-and-verdict.md`, then each case's description, diff and `tool-step.txt`.
+  and `severity-and-verdict.md`, then each case's description, diff and `tool-step.txt`. The exact inputs are in
+  `2026-12-17-linter-routing/inputs/`: `RULES.md`, `brief.md`, and per case `<case>.control.txt` and
+  `<case>.treatment.txt`, the `tool-step.txt` each arm saw.
 - Scored by line at slack 6 and the case's `min_severity` (WARNING). Findings per case are in the four JSON files
   next to this one (`lens_blind.py unpack` reads them; `blind-map.json` is the alias map).
 
@@ -33,14 +38,15 @@ Result: **the routing on `linters` changed nothing the reviewers did.** The pre-
 
 Decision rule (plan): keep the routing when, in both runs, twin C and twin C+W do not rise in treatment, kind C
 hits do not fall by more than 1, and no kind B defect is a silent miss. Kind C and the silent-miss condition hold;
-twin C+W rose by one in run 2 (3 against 2). The rule is not met, so N4 stays open.
+twin C+W rose by one in run 2 (3 against 2). The rule, fixed before the run, has no noise margin, so it is not
+met and N4 stays open; the rise is too small to show an effect either way (see below).
 
 ## Reading it
 
 - **The reviewers did not delegate.** In treatment every kind B defect was still reported, at WARNING, or at
   CRITICAL for the `rsync --delete` to `/` (sh-05, where the CRITICAL exception applies anyway). Five of the twelve
   treatment kind B reports say in words that "the tool step printed nothing, so nothing is delegated", with the
-  `ci yes` line in the same file. They read delegation as coming from `run` results only. The `linters` routing,
+  `ci yes` line in the same file (verbatim in `inputs/delegation-remarks.md`; the packed JSON keeps no claim text). They read delegation as coming from `run` results only. The `linters` routing,
   as written in the prose, did not reach the model's behaviour on these cases.
 - So neither side of the trade appeared: no recall was lost to delegation (no silent miss), and no false alarm
   was removed by it.
@@ -49,7 +55,8 @@ twin C+W rose by one in run 2 (3 against 2). The rule is not met, so N4 stays op
   two (the new script is added without the executable bit), `linter-sh-07-twin` in control run 2 (a `grep` with
   no match under `set -e` and `pipefail` ends the script before its error branch). The extra one in treatment run 2 is on
   `linter-py-04-twin` (an HTTP-date `Retry-After` is ignored), also a real remark on the fixture and not about a
-  linter class. At this size a move of 1 is noise.
+  linter class. A move of 1 at this size cannot be told from noise; that is why the result is read as "no
+  effect", while the decision follows the rule as written.
 
 ## Limits
 

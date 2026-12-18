@@ -1,0 +1,1 @@
+scripts/package.sh:26 shellcheck SC2086 Double quote to prevent globbing and word splitting.
