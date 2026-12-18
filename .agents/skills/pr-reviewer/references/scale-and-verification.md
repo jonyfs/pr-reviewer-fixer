@@ -56,7 +56,8 @@ For **every** finding:
    downgrade it to a `question:` with stated confidence, or drop it. Never keep it as a defect.
 2. **Check outside the diff**: a construct that looks unsafe in isolation is often guarded by a
    caller, a decorator, a framework contract, or a type. Look before asserting.
-3. **Machine-owned?** If a linter/formatter already enforces it, drop it.
+3. **Machine-owned?** If it is a style or formatting rule a linter/formatter already enforces, drop it.
+   A defect with a failure scenario stays, even when a linter would also flag it.
 4. **Duplicate?** If a human or bot already said it, drop it or explicitly concur/dispute.
 
 For every **CRITICAL** finding, additionally:

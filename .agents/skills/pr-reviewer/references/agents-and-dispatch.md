@@ -95,7 +95,8 @@ Agent(
 
 ## Tool step
 
-`scripts/tool-step.py` decides "a linter owns it" from facts instead of belief. It runs no model and no
+`scripts/tool-step.py` puts facts in front of the agents: which linters the base configures, what they say on
+the changed lines, and which suppressions the change adds. It runs no model and no
 network, and reads the head's files only as data.
 
 - `linters <base>` prints `linter <tool> config <path|-> ci yes|no` for each linter the repository
@@ -103,7 +104,8 @@ network, and reads the head's files only as data.
   CI runs it, and nothing is delegated because of them. A defect with a failure scenario is reported even
   when a tool listed with `ci yes` would also flag it; a style or formatting rule that tool enforces is
   still not a finding. (Measured on 2026-12-17: with `ci yes` lines the reviewers still reported every
-  defect such a tool flags, with no more false alarms; see `docs/evals/2026-12-17-linter-routing.md`.)
+  defect such a tool flags, with no more false alarms; see `docs/evals/2026-12-17-linter-routing.md` in
+  https://github.com/jonyfs/pr-reviewer-fixer.)
 - `run <base> <head>` runs `shellcheck` on changed shell files and `ruff check` on changed Python files
   with a fixed rule set and no project configuration, and prints only results on changed lines. A result
   is evidence: a finding built on it quotes the tool line and is graded by this skill's severity rules,
@@ -130,7 +132,8 @@ Acceptance conditions (pass 1) / carried list (pass 2+): <list>
 Diff scope: <files or partition>
 Checks to apply: <rows of dimensions.md for this dimension>
 Tool step: <the lines `tool-step.py` printed (linters, results on changed lines, suppressions), or none>
-Do not report: anything a linter or formatter enforces; anything already commented on at
+Do not report: a style or formatting rule a linter or formatter enforces (a defect with a failure scenario
+is reported even when a linter would also flag it); anything already commented on at
 <comment ids>.
 For every finding return: id, severity (CRITICAL|WARNING|NOTE), file, line, claim, impact,
 failure_scenario (mandatory for CRITICAL), suggested_fix, confidence (0-1), testable (yes|no).

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """tool-step.py: the deterministic tool step that runs before the review agents.
 
-WHY IT EXISTS. A rule a linter owns is never a model finding (SKILL.md, step 0), but "a linter owns it"
-was a belief, not a fact: nobody looked at which tools the repository configures, whether CI runs them,
+WHY IT EXISTS. A style rule a linter enforces is never a model finding (SKILL.md, step 0), but "a linter
+enforces it" was a belief, not a fact: nobody looked at which tools the repository configures, whether CI runs them,
 or what they say about the changed lines. A model that re-reports a linter rule does it with lower
 precision, and a rule class no tool runs is reviewed by nobody. This script makes the three facts
 checkable, with no model and no network:

@@ -12,8 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   finding. Measured first (PR 185, `docs/evals/2026-12-17-linter-routing.md`): given `linter ... ci yes`, the
   reviewers still reported every defect the CI tool would flag, with no more false alarms on clean twins, so the
   routing did nothing and could only drop a defect where a project configuration turns the rule off. Closes
-  PR 177 N4. `SKILL.md`, `agents-and-dispatch.md`, `HOW-IT-WORKS.md`, `REFERENCE.md` and `llms.txt` say the same.
-  `tool-step.py` is unchanged; `run` results stay evidence as before.
+  PR 177 N4. `SKILL.md`, `agents-and-dispatch.md` (the Tool step section and the agents' "Do not report"
+  line), `scale-and-verification.md` (self-verification step 3), `targets-and-context.md`, the `tool-step.py`
+  docstring, `HOW-IT-WORKS.md`, `REFERENCE.md` and `llms.txt` say the same.
+  `tool-step.py` behaves as before (its docstring changes only); `run` results stay evidence.
 
 ## 0.37.0
 
