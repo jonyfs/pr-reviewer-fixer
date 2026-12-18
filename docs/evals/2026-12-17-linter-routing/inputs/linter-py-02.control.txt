@@ -1,0 +1,1 @@
+relkit/release.py:14 ruff PLW1510 `subprocess.run` without explicit `check` argument

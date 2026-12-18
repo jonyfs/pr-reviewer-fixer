@@ -1,0 +1,1 @@
+catalog/tagging.py:10 ruff B006 Do not use mutable data structures for argument defaults
