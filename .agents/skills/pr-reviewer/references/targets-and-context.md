@@ -61,8 +61,9 @@ Rules:
 - A documented project rule **overrides** a conflicting generic best practice. Cite the rule.
 - **Exception**: a security or correctness requirement wins over a project rule, and the conflict
   must be stated explicitly as a conflict, not applied silently.
-- **Never** report a rule a formatter or linter already enforces. That is machine-owned; a human
-  finding about it is noise.
+- **Never** report a style or formatting rule a formatter or linter already enforces. That is
+  machine-owned; a human finding about it is noise. A defect with a failure scenario is reported even
+  when a linter would also flag it.
 - Conventions that contradict each other → surface the contradiction, do not pick silently.
 
 ## Automated Check Results

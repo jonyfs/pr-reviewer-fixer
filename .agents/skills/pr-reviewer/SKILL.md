@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.37.0"
+  version: "0.38.0"
 ---
 
 # PR Reviewer
@@ -141,8 +141,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    project's own rules (contributor and agent guides, constitution, lint config) as they are on the
    base commit, never the head, prior review
    comments, automated check results, and the PR's current cycle state:
-   `scripts/review-cycle.sh status`. A documented project rule beats generic practice; a linter-owned
-   rule is never a finding; an existing comment is never restated as new. Run (or take from the
+   `scripts/review-cycle.sh status`. A documented project rule beats generic practice; a style or formatting
+   rule a linter enforces is never a finding (a defect with a failure scenario is, even when a linter would also
+   flag it); an existing comment is never restated as new. Run (or take from the
    loop agent) `scripts/review-cycle.sh screen --diff <base> <head>`: each `path:line kind` it
    prints is a mandatory CRITICAL finding, `credential committed`
    ([references/security-checklist.md](references/security-checklist.md)). Run (or take from the
@@ -274,7 +275,7 @@ selector and a shortcode in a template.
 - [ ] Acceptance conditions written at pass 1 (or carried from the pass-1 report), never rewritten
 - [ ] Every finding has location, dimension, stance, impact, concrete suggestion or question
 - [ ] Every CRITICAL carries a failure scenario; every WARNING and NOTE names a proposed owner
-- [ ] No finding a linter owns, no duplicate of an existing comment, no invented line
+- [ ] No style finding a linter enforces, no duplicate of an existing comment, no invented line
 - [ ] Verdict equals the arithmetic; counts in the prose equal counts in the marker
 - [ ] Failing required check read; no PASSED over an unexplained one
 - [ ] Review agents made no write of any kind

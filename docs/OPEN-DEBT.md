@@ -71,7 +71,7 @@ Checked against `main` after release 0.31.1.
 ## Decisions from 2026-12-16
 
 - PR 176 (review-depth catalog): X382 moved from defer to reject. Its triggers read PR text, which R#57 forbids.
-- Still open, owner @jonyfs: PR 177 N4. Routing on the `linters` tag shipped before the held-out precision
+- PR 177 N4 (closed on 2026-12-18, see the update below). Routing on the `linters` tag shipped before the held-out precision
   measurement of the review-depth study. The person chose to run that measurement later.
 
 ## Update on 2026-12-17
@@ -84,8 +84,10 @@ Checked against `main` after release 0.31.1.
 - PR 177 N4 measured on such cases: [evals/2026-12-17-linter-routing.md](evals/2026-12-17-linter-routing.md).
   The routing changed nothing the reviewers did: they still reported every default-config linter defect, and
   several said the tool step printed nothing, with the `ci yes` line in their input. The pre-registered keep rule is not met
-  (one twin more with a WARNING in run 2), so N4 stays open. Waiting for the person: rewrite the `linters`
-  paragraph so that `ci yes` alone delegates and measure again, or reduce it to a coverage line.
+  (one twin more with a WARNING in run 2).
+- Decided on 2026-12-18, PR 177 N4 closed: the person chose to drop the routing. In 0.38.0 the `linters`
+  lines are coverage data only, and a defect a CI linter would also flag is reported; a style rule a linter
+  enforces is still not a finding.
 
 ## How to use this list
 
