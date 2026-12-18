@@ -4,6 +4,17 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.38.1
+
+- **A file shellcheck or ruff cannot parse is no longer silent.** `tool-step.py run` passed a file with a
+  syntax error as if it were clean: ruff's `invalid-syntax` line matched no rule, and shellcheck's parse stop
+  (SC1072, SC1089...) fell outside `--include`. Such a file now prints `tool-error <tool> <path>`, after any
+  result found before the stop, so the agents review its rule classes themselves.
+- **A change that breaks an unchanged line reaches the agents.** `run` prints results on changed lines only,
+  and the agents skipped the fixed rule classes on every file the tool ran on. They now skip them only on
+  changed lines (`agents-and-dispatch.md`, "Tool step").
+  Both were noted by the PR 186 review, outside its scope.
+
 ## 0.38.0
 
 - **A defect a CI linter would also flag is reported.** The `linters` lines of `tool-step.py` (each linter the

@@ -28,7 +28,9 @@ USAGE
       and prints only results on lines the change added or modified:
       `<path>:<line> <tool> <rule> <message>`. A tool that is not installed or does not run prints one
       line, `tool-missing <tool>`, and the step goes on. A tool that fails or runs past its time on a file
-      prints `tool-error <tool> <path>` for that file; a file git cannot read prints `tool-error git <path>`.
+      prints `tool-error <tool> <path>` for that file; so does a file the tool cannot parse (ruff's
+      `invalid-syntax`, shellcheck's parse stop), after any result it found before the stop. A file git
+      cannot read prints `tool-error git <path>`.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
 A path that holds a control character, a quote, a backslash or bytes that are not UTF-8 is printed
@@ -100,6 +102,12 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = "SC2086,SC2155,SC2164,SC2015"
+# The codes shellcheck prints when its parse stops: the rest of the file is not checked. --include names
+# them too (outside it they print nothing), and they become `tool-error`, never a result.
+SHELLCHECK_PARSE_STOP = ("SC1070", "SC1072", "SC1088", "SC1089")
+# ruff's line for a file it cannot parse: `error[invalid-syntax]` in recent releases, `SyntaxError:`
+# or `E999` in older ones.
+RUFF_PARSE_ERROR = re.compile(r"^.*?:\d+:\d+: (?:error\[invalid-syntax\]|SyntaxError:|E999 )")
 # A shellcheck directive comment, to the end of its line.
 SC_DIRECTIVE = re.compile(rb"#[ \t]*shellcheck[ \t][^\n]*")
 RUFF_RULES = ["B006", "B008", "B012", "B017", "B023", "B904", "BLE001", "E722", "S110", "S112",
@@ -324,6 +332,12 @@ def run_tool(argv):
     return r.returncode, r.stdout.decode("utf-8", "replace")
 
 
+def parse_failed(tool, line):
+    if tool == "ruff":
+        return bool(RUFF_PARSE_ERROR.match(line))
+    return line.endswith(tuple("[%s]" % c for c in SHELLCHECK_PARSE_STOP))
+
+
 def cmd_run(base, head):
     b, h = commit(base), commit(head)
     changed = added_lines(b, h)
@@ -365,7 +379,7 @@ def cmd_run(base, head):
         jobs = []
         if shells:
             if shutil.which("shellcheck") and tool_works(["shellcheck", "--version"]):
-                jobs += [("shellcheck", path, ["shellcheck", "--norc", "-f", "gcc", "--include=" + SHELLCHECK_RULES,
+                jobs += [("shellcheck", path, ["shellcheck", "--norc", "-f", "gcc", "--include=" + ",".join((SHELLCHECK_RULES,) + SHELLCHECK_PARSE_STOP),
                                                local]) for path, local in shells]
             else:
                 print("tool-missing shellcheck")
@@ -387,14 +401,20 @@ def cmd_run(base, head):
                 continue
             rx = (r"^.*?:(\d+):\d+: \w+: (.*) \[(SC\d+)\]$" if tool == "shellcheck"
                   else r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$")
-            found = []
+            found, unparsed = [], False
             for line in text.splitlines():
+                # a parse failure, on any line, means part of the file was never checked
+                if parse_failed(tool, line):
+                    unparsed = True
+                    continue
                 m = re.match(rx, line)
                 if m and int(m.group(1)) in changed[path]:
                     rule, msg = (m.group(3), m.group(2)) if tool == "shellcheck" else (m.group(2), m.group(3))
                     found.append((int(m.group(1)), rule, msg))
             for ln, rule, msg in sorted(found):
                 print("%s:%d %s %s %s" % (show(path), ln, tool, rule, msg))
+            if unparsed:
+                print("tool-error %s %s" % (tool, show(path)))
             sys.stdout.flush()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

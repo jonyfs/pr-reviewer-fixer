@@ -109,10 +109,13 @@ network, and reads the head's files only as data.
 - `run <base> <head>` runs `shellcheck` on changed shell files and `ruff check` on changed Python files
   with a fixed rule set and no project configuration, and prints only results on changed lines. A result
   is evidence: a finding built on it quotes the tool line and is graded by this skill's severity rules,
-  never by the tool's label. For a file the tool ran on, the agents do not report the rule classes of
-  its fixed set from their own reading.
-  `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each. For the files they
-  name, nothing is delegated: the agents review those rule classes as if the step had not run.
+  never by the tool's label. On a changed line of a file the tool ran on, the agents do not report the
+  rule classes of its fixed set from their own reading: the tool has read that line. On a line the change
+  did not touch they still do, because `run` prints nothing there and a change can make an unchanged line
+  wrong (a variable it now leaves unquoted, a loop variable a new closure captures).
+  `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each. A file the tool
+  cannot parse is a `tool-error` too, printed after any result found before the parse stopped. For the
+  files they name, nothing is delegated: the agents review those rule classes as if the step had not run.
 - Delegation never covers a security finding or a CRITICAL: a tool's rule set is a floor, not a ceiling,
   and a swallowed error that loses data or breaks an invariant is graded here whatever a tool says.
 - `suppressions <base> <head>` prints each lint suppression the change adds, with `reason yes|no`. One
