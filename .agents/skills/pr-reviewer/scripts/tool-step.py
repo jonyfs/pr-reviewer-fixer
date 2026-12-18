@@ -29,8 +29,8 @@ USAGE
       `<path>:<line> <tool> <rule> <message>`. A tool that is not installed or does not run prints one
       line, `tool-missing <tool>`, and the step goes on. A tool that fails or runs past its time on a file
       prints `tool-error <tool> <path>` for that file; so does a file the tool cannot parse (ruff's
-      `invalid-syntax`, shellcheck's parse stop or unsupported shell), after any result it found. A file git
-      cannot read prints `tool-error git <path>`.
+      `invalid-syntax` or a file it skipped, shellcheck's parse stop or unsupported shell), after any
+      result it found. A file git cannot read prints `tool-error git <path>`.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
 A path that holds a control character, a quote, a backslash or bytes that are not UTF-8 is printed
@@ -325,13 +325,18 @@ FILE_TIMEOUT = int(os.environ.get("TOOL_STEP_FILE_TIMEOUT") or 60)
 STEP_BUDGET = int(os.environ.get("TOOL_STEP_BUDGET") or 300)
 
 
+# ruff's stderr line for a file it skipped (one that is not UTF-8): it still prints
+# "All checks passed!" and exits 0.
+RUFF_SKIPPED = re.compile(r"^(?:warning|error): Failed to (?:lint|parse|read)\b", re.M)
+
+
 def run_tool(argv):
-    """(returncode, stdout text), or (None, "") when the tool timed out or could not start."""
+    """(returncode, stdout text, stderr text), or (None, "", "") when the tool timed out or could not start."""
     try:
-        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=FILE_TIMEOUT)
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=FILE_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
-        return None, ""
-    return r.returncode, r.stdout.decode("utf-8", "replace")
+        return None, "", ""
+    return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
 
 def parse_failed(tool, line):
@@ -397,13 +402,13 @@ def cmd_run(base, head):
             if time.monotonic() > deadline:
                 print("tool-error %s %s" % (tool, show(path)))
                 continue
-            rc, text = run_tool(argv)
+            rc, text, err = run_tool(argv)
             if rc not in (0, 1):
                 print("tool-error %s %s" % (tool, show(path)))
                 continue
             rx = (r"^.*?:(\d+):\d+: \w+: (.*) \[(SC\d+)\]$" if tool == "shellcheck"
                   else r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$")
-            found, unparsed = [], False
+            found, unparsed = [], tool == "ruff" and bool(RUFF_SKIPPED.search(err))
             for line in text.splitlines():
                 # a parse failure, on any line, means part of the file was never checked
                 if parse_failed(tool, line):

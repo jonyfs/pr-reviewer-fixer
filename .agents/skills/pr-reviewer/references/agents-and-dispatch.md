@@ -114,8 +114,9 @@ network, and reads the head's files only as data.
   did not touch they still do, because `run` prints nothing there and a change can make an unchanged line
   wrong (a variable it now leaves unquoted, a loop variable a new closure captures).
   `tool-missing <tool>` and `tool-error <tool> <path>` become one coverage line each. A file the tool
-  cannot parse is a `tool-error` too, printed after any result found before the parse stopped. For the
-  files they name, nothing is delegated: the agents review those rule classes as if the step had not run.
+  cannot parse or skips (a `.py` file that is not UTF-8, a shell shellcheck does not support) is a
+  `tool-error` too, printed after any result the tool found. For the files they name, nothing is
+  delegated: the agents review those rule classes as if the step had not run.
 - Delegation never covers a security finding or a CRITICAL: a tool's rule set is a floor, not a ceiling,
   and a swallowed error that loses data or breaks an invariant is graded here whatever a tool says.
 - `suppressions <base> <head>` prints each lint suppression the change adds, with `reason yes|no`. One

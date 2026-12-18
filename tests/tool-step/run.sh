@@ -162,6 +162,18 @@ hasnt "shellcheck: a file that parses has none" "$out" "tool-error shellcheck wi
 sed -i.bak 's/error\[invalid-syntax\] /SyntaxError: /' "$W/bin3/ruff"; rm -f "$W/bin3/ruff.bak"; warm "$W/bin3/ruff"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 has   "ruff: an older SyntaxError line too"     "$out" "tool-error ruff a.py"
+# ruff that skips a file it cannot read (not UTF-8): a stderr warning, "All checks passed!", exit 0
+cat > "$W/bin3/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "warning: Failed to lint $f: stream did not contain valid UTF-8" >&2
+echo "All checks passed!"
+exit 0
+EOF2
+warm "$W/bin3/ruff"
+out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+has   "ruff: a file it failed to lint is a tool-error" "$out" "tool-error ruff a.py"
 
 # no changed shell or Python: nothing at all
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
@@ -304,6 +316,7 @@ printf '#!/bin/bash\nif [ x ; then\n  echo $a\n' > "$R3/broken.sh"
 printf '#!/bin/bash\necho $a )\n' > "$R3/stopped.sh"
 printf 'def f(:\n    x = [\n' > "$R3/broken.py"
 printf '#!/usr/bin/env zsh\ncd "$dir"\nrm -rf ./*\n' > "$R3/zsh.sh"
+printf '# -*- coding: latin-1 -*-\n# caf\351\ndef f(a=[]):\n    pass\n' > "$R3/latin1.py"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
 if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
@@ -315,6 +328,7 @@ fi
 if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
   has "real ruff: invalid syntax is a tool-error"         "$out" "tool-error ruff broken.py"
+  has "real ruff: a file that is not UTF-8 is a tool-error" "$out" "tool-error ruff latin1.py"
 fi
 
 out=$(cd "$R3" && "$PY" "$T" suppressions "$B3" "$H5")
