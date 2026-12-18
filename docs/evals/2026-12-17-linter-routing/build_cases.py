@@ -708,7 +708,10 @@ def load(environ: Mapping[str, str] | None = None) -> dict[str, str]:
 # ---------------------------------------------------------------- writer
 
 # The caller's git configuration must not shape the diff (prefixes, hooks, signing).
-GIT_ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+# GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE and the like are dropped, so a caller such as a git hook cannot
+# point git at another repository or index.
+GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+GIT_ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
 
 def git(cwd, *args):
