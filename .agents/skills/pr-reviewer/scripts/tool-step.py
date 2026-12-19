@@ -113,9 +113,10 @@ SHELLCHECK_RULES = ("SC2086", "SC2155", "SC2164", "SC2015")
 # `tool-error` (SC1071, a shell it does not support such as a zsh or fish shebang, is `unsupported`; the
 # rest are `syntax`). This fails closed: a stop code a later shellcheck adds is a `tool-error` too.
 # The exceptions are the SC1xxx errors after which shellcheck 0.11 was measured to check the rest of
-# the file (a carriage return, a non-breaking space, `&;`, `$(( ))` spacing, a `shell=` directive).
+# the file (a carriage return, a non-breaking space, `&;`, `$(( ))` spacing, a `shell=` directive, a UTF-8
+# BOM, a shebang not on line 1). A code missing here only over-reports: the agents read that file.
 SHELLCHECK_UNSUPPORTED = "SC1071"
-SHELLCHECK_CHECKS_ON = ("SC1017", "SC1018", "SC1045", "SC1102", "SC1103")
+SHELLCHECK_CHECKS_ON = ("SC1017", "SC1018", "SC1045", "SC1082", "SC1102", "SC1103", "SC1128")
 SHELLCHECK_LINE = re.compile(r"^.*?:(\d+):\d+: (\w+): (.*) \[(SC\d+)\]$")
 # ruff's line for a syntax error: `error[invalid-syntax]` in recent releases, `SyntaxError:` or `E999`
 # in older ones. It marks a file ruff could not parse and also an error found after a full parse (a
@@ -346,7 +347,11 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 
 
 def tool_env():
-    env = {k: v for k, v in os.environ.items() if k not in ("FORCE_COLOR", "CLICOLOR_FORCE")}
+    """The environment minus what would change the tools' output: forced colour, SHELLCHECK_OPTS (read even
+    with --norc: `--include`, `-e` or `-f json` there would hide a syntax error or every result) and any
+    RUFF_* setting."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("FORCE_COLOR", "CLICOLOR_FORCE", "SHELLCHECK_OPTS") and not k.startswith("RUFF_")}
     env["NO_COLOR"] = "1"
     return env
 

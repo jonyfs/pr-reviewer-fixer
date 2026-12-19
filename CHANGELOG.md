@@ -16,9 +16,11 @@ Closes the four notes the PR 187 review declared as debt.
   tells them apart. Both are reason `syntax`; neither is valid Python, so the agents read the file either way.
 - **An unknown shellcheck stop code fails closed** (PR 187 N2). `run` no longer passes `--include`: shellcheck
   runs every check, only the fixed rule set becomes results, and any SC1xxx at `error` severity is a
-  `tool-error` (`unsupported` for SC1071, `syntax` otherwise). The exceptions are the five codes after which
-  shellcheck 0.11 was measured, on 59 broken scripts, to check the rest of the file (SC1017, SC1018, SC1045,
-  SC1102, SC1103). A stop code a later release adds is a `tool-error`, not silence.
+  `tool-error` (`unsupported` for SC1071, `syntax` otherwise). The exceptions are the codes after which
+  shellcheck 0.11 was measured to check the rest of the file (SC1017, SC1018, SC1045, SC1082, SC1102, SC1103,
+  SC1128); a code missing from that list only over-reports. A stop code a later release adds is a
+  `tool-error`, not silence. `SHELLCHECK_OPTS`, which shellcheck reads even with `--norc` and which could hide
+  a syntax error or every result, and any `RUFF_*` setting no longer reach the tools.
 - **Forced colour no longer hides every result** (PR 187 N5). With `FORCE_COLOR` or `CLICOLOR_FORCE` set, ruff
   coloured its output even into a pipe (`NO_COLOR` does not override them), and `run` printed nothing for any
   Python file. The tools now run without those variables and with `NO_COLOR=1`, and any colour or hyperlink

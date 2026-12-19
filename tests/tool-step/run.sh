@@ -151,6 +151,7 @@ cat > "$W/bin3/shellcheck" <<'EOF'
 [ "$1" = "--version" ] && exit 0
 f=""; inc=""; for a in "$@"; do f="$a"; case "$a" in --include=*) inc="$a" ;; esac; done
 case "$inc" in ?*) echo "--include hides syntax errors" >&2; exit 3 ;; esac
+[ -n "${SHELLCHECK_OPTS-}" ] && { echo "SHELLCHECK_OPTS reached the tool" >&2; exit 3; }
 if grep -q "new line" "$f"; then   # keep.sh: a stop code no list names
   echo "$f:9:8: error: A stop code from a later release. [SC1999]"
 else                               # with space.sh: an error shellcheck checks on after, and a warning
@@ -168,6 +169,8 @@ hasnt "ruff: the parse error is not a result"   "$out" "invalid-syntax"
 line  "shellcheck: an unknown SC1 error fails closed" "$out" "tool-error shellcheck syntax keep.sh"
 noline "shellcheck: a syntax error is not a result" "$out" "SC1(999|017|107)"
 noline "shellcheck: SC1017 and SC1107 make no tool-error" "$out" "^tool-error shellcheck .*with space.sh$"
+out=$(SHELLCHECK_OPTS='--include=SC2086 -f json' PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+line  "shellcheck: SHELLCHECK_OPTS does not reach the tool" "$out" "tool-error shellcheck syntax keep.sh"
 sed -i.bak 's/error\[invalid-syntax\] /SyntaxError: /' "$W/bin3/ruff"; rm -f "$W/bin3/ruff.bak"; warm "$W/bin3/ruff"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 line  "ruff: an older SyntaxError line too"     "$out" "tool-error ruff syntax a.py"
@@ -349,6 +352,7 @@ printf '#!/usr/bin/env zsh\ncd "$dir"\nrm -rf ./*\n' > "$R3/zsh.sh"
 printf '# -*- coding: latin-1 -*-\n# caf\351\ndef f(a=[]):\n    pass\n' > "$R3/latin1.py"
 printf 'def g(a, a=[]):\n    pass\n' > "$R3/dup.py"
 printf '#!/bin/bash\r\necho ok\r\necho $a\n' > "$R3/crlf.sh"
+printf '\357\273\277#!/bin/bash\necho $a\n' > "$R3/bom.sh"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
 if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
@@ -358,8 +362,14 @@ if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1
   line "real shellcheck: a shell it does not read (SC1071)" "$out" "tool-error shellcheck unsupported zsh.sh"
   noline "real shellcheck: a CRLF file is checked on"      "$out" "^tool-error shellcheck .*crlf.sh$"
   has  "real shellcheck: and its results print"            "$out" "crlf.sh:3 shellcheck SC2086"
+  noline "real shellcheck: a UTF-8 BOM is checked on"     "$out" "^tool-error shellcheck .*bom.sh$"
+  has  "real shellcheck: and its results print"            "$out" "bom.sh:2 shellcheck SC2086"
   out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
   has  "real shellcheck: forced colour changes nothing"    "$out" "stopped.sh:2 shellcheck SC2086"
+  for opts in '--include=SC2086' '-e SC1072,SC1073,SC1089' '-f json'; do
+    out=$(cd "$R3" && SHELLCHECK_OPTS="$opts" "$PY" "$T" run "$H5" "$H6")
+    line "real shellcheck: SHELLCHECK_OPTS=$opts changes nothing" "$out" "tool-error shellcheck syntax broken.sh"
+  done
 fi
 if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
