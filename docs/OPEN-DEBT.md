@@ -89,6 +89,11 @@ Checked against `main` after release 0.31.1.
   lines are coverage data only, and a defect a CI linter would also flag is reported; a style rule a linter
   enforces is still not a finding.
 
+## Notes from pull request 187 (2026-12-19)
+
+- Closed in 0.38.2: PR 187 N1 (a ruff syntax error is reason `syntax`, worded as such), N2 (shellcheck SC1xxx
+  errors fail closed), N4 (`tool-error` names its reason) and N5 (tools run with colour off).
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
