@@ -115,8 +115,10 @@ network, and reads the head's files only as data.
   wrong (a variable it now leaves unquoted, a loop variable a new closure captures).
   `tool-missing <tool>` and `tool-error <tool> <reason> <path>` become one coverage line each, naming
   the reason: `failed`, `timeout`, `budget`, `syntax` (the tool reported a syntax error: say so, it is
-  itself a defect to check), `skipped` (ruff skipped a `.py` file that is not UTF-8) or `unsupported`
-  (a shell shellcheck does not support). A `tool-error` prints after any result the tool found. For the
+  itself a defect to check), `skipped` (ruff skipped a `.py` file that is not UTF-8), `unsupported`
+  (a shell shellcheck does not support) or `incomplete` (the tool stopped before the end of the file and
+  said nothing). The step proves a file was checked in full by a sentinel line it appends, which the fixed
+  rule set must flag; no list of tool messages decides it. A `tool-error` prints after any result the tool found. For the
   files they name, nothing is delegated: the agents review those rule classes as if the step had not run.
 - Delegation never covers a security finding or a CRITICAL: a tool's rule set is a floor, not a ceiling,
   and a swallowed error that loses data or breaks an invariant is graded here whatever a tool says.
