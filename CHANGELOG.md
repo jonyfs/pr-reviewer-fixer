@@ -4,6 +4,26 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.38.2
+
+Closes the four notes the PR 187 review declared as debt.
+
+- **A `tool-error` line names its reason** (PR 187 N4). It is now `tool-error <tool> <reason> <path>`, with
+  `failed`, `timeout`, `budget`, `syntax`, `skipped` or `unsupported`, and `tool-error git unreadable <path>`.
+  The reason comes before the path, which can hold spaces. The agents' coverage line says which.
+- **A ruff syntax error is called one** (PR 187 N1). ruff prints `invalid-syntax` both for a file it could not
+  parse and for an error it found after a full parse (a duplicate parameter), and no field of its output
+  tells them apart. Both are reason `syntax`; neither is valid Python, so the agents read the file either way.
+- **An unknown shellcheck stop code fails closed** (PR 187 N2). `run` no longer passes `--include`: shellcheck
+  runs every check, only the fixed rule set becomes results, and any SC1xxx at `error` severity is a
+  `tool-error` (`unsupported` for SC1071, `syntax` otherwise). The exceptions are the five codes after which
+  shellcheck 0.11 was measured, on 59 broken scripts, to check the rest of the file (SC1017, SC1018, SC1045,
+  SC1102, SC1103). A stop code a later release adds is a `tool-error`, not silence.
+- **Forced colour no longer hides every result** (PR 187 N5). With `FORCE_COLOR` or `CLICOLOR_FORCE` set, ruff
+  coloured its output even into a pipe (`NO_COLOR` does not override them), and `run` printed nothing for any
+  Python file. The tools now run without those variables and with `NO_COLOR=1`, and any colour or hyperlink
+  sequence left in their output is stripped.
+
 ## 0.38.1
 
 - **A file shellcheck or ruff cannot parse or skips is no longer silent.** `tool-step.py run` passed such a
