@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.38.2"
+  version: "0.39.0"
 ---
 
 # PR Fixer
@@ -80,7 +80,8 @@ Agent(
 1. **Wait for review closure**: a published marker at the current head, written by a login in
    `REVIEW_MARKER_AUTHORS`, or a finalised human review. Never act on an unfinalised review.
 2. **Never push to a protected base branch**, never bypass or skip a required check (`--no-verify`,
-   disabled gates), never force-push over commits you did not author.
+   disabled gates), never silence a linter instead of fixing the code (a suppression directive or a
+   lint configuration change), never force-push over commits you did not author.
 3. **Conservative by default**: PRs start as drafts, the reviewer's PASSED verdict is what marks one ready for review, and the fixer hands off unless the user opts in to arming automerge.
 4. **Minimal, scoped changes**: only code introduced by this PR, one focused commit per concern, no
    unrelated cleanup.
@@ -226,7 +227,10 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    the whole push when either tree holds a symlink or gitlink at one of them or at a parent such as
    `.claude` or `.agents`, or a symlink whose target points at, into or above one, holds a
    non-ASCII byte, leaves the repository or steps back with `..` out of another link. Escalate that finding to a person instead, unless the person set
-   `PUSH_GUARD_ALLOW_SENSITIVE` for its class. Never set that variable yourself. If the head is not writable, deliver a patch and
+   `PUSH_GUARD_ALLOW_SENSITIVE` for its class. Never set that variable yourself. It refuses a commit
+   that adds a lint suppression (`# noqa`, `# type: ignore`, `eslint-disable`, `# shellcheck disable=`
+   and the others) or changes a linter's configuration (reason `suppression`): close the finding in the
+   code, or escalate it when the tool is wrong. If the head is not writable, deliver a patch and
    replies instead of pushing.
 8. **Close the loop.** Pushing moves the head, and `scripts/review-cycle.sh stale` (run it right
    after the push) retires the label to `review:pending`; the fixer never sets a

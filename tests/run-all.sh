@@ -702,6 +702,12 @@ for f in "$ROOT"/.agents/skills/pr-reviewer/scripts/*; do
   cmp -s "$f" "$g" || { echo "== scripts/$b DIFFERS between the skills"; fail=1; }
 done
 [ "$n_shared" -ge 6 ] && echo "== $n_shared shared scripts checked" || { echo "== only $n_shared shared scripts found; expected at least 6"; fail=1; }
+# push-guard.sh check 7 refuses the suppression kinds the reviewer's tool-step.py lists: the two lists must name the
+# same kinds, in the same order (PR 186 N3).
+k_rev="$(sed -n '/^SUPPRESSIONS = \[/,/^]/p' "$ROOT/.agents/skills/pr-reviewer/scripts/tool-step.py" | sed -n 's/^ *("\([A-Za-z-]*\)", re\.compile.*/\1/p')"
+k_fix="$(sed -n '/^const KINDS = \[/,/^];/p' "$ROOT/.agents/skills/pr-fixer/scripts/push-guard.sh" | sed -n 's/^ *\["\([A-Za-z-]*\)", \/.*/\1/p')"
+if [ -n "$k_rev" ] && [ "$k_rev" = "$k_fix" ]; then echo "== suppression kinds agree ($(printf '%s\n' "$k_rev" | wc -l | tr -d ' '))"
+else echo "== suppression kinds DIFFER: tool-step.py [$(printf '%s' "$k_rev" | tr '\n' ' ')] push-guard.sh [$(printf '%s' "$k_fix" | tr '\n' ' ')]"; fail=1; fi
 # Shared reference files and the gate template ship in both skills and must stay identical.
 for f in references/pr-protocol.md references/harness-matrix.md references/harness-loop.md templates/review-gate.yml; do
   cmp -s "$ROOT/.agents/skills/pr-reviewer/$f" "$ROOT/.agents/skills/pr-fixer/$f" \

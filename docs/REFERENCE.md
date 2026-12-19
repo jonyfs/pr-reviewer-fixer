@@ -233,7 +233,8 @@ sequenceDiagram
   what a rerun can fix. See `.agents/skills/pr-fixer/references/ci-failures.md`.
 - Runs `bash -p scripts/push-guard.sh` before every push, and pushes only on exit 0 together with
   the `push-guard: ok.` line. It refuses a wrong branch, a fork, a push that is
-  not a fast-forward and a commit that touches a file no finding names. A merge commit counts the
+  not a fast-forward, a commit that touches a file no finding names, and a commit that adds a lint
+  suppression or changes a linter's configuration (reason `suppression`). A merge commit counts the
   files it changes beyond git's automatic merge of its parents (a conflict resolution, or an edit
   slipped into the merge), which needs git 2.38 or later; commits the base already holds are not
   checked. "The base" is both the pull request's `baseRefOid` and the base branch's tip as GitHub

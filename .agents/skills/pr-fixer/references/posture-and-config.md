@@ -12,7 +12,12 @@ Tags: [#pr #github #safety #reference]
    For a human review, wait until it is submitted, not pending.
 2. **No direct push to a protected base branch.** Only an explicitly configured bypass team may
    bypass required checks, and never from a fixer session. Never use `--no-verify` or disable a
-   required check to force a merge.
+   required check to force a merge. Never silence a linter to close a finding: no added suppression
+   directive (`# noqa`, `# type: ignore`, `eslint-disable`, `# shellcheck disable=`, `NOSONAR`,
+   `nosec`, `//nolint` and the others) and no change to a linter's or formatter's configuration.
+   `push-guard.sh` refuses such a push with reason `suppression` (check 7). Keeping a suppression the
+   line already had, adding a reason to it or narrowing its rule ids is allowed. When the tool is
+   wrong, say so in the closure comment and let a person add the suppression.
 3. **Conservative default posture.** Create PRs as drafts (`gh pr create --draft`). The reviewer's
    PASSED verdict marks the PR ready for review; the fixer never does. Hand off rather than merge,
    unless the user explicitly asked to arm automerge.

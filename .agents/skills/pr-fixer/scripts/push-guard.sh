@@ -85,6 +85,15 @@
 #      `publish` uses. The patch is made with --text --no-textconv, so a file git treats as binary
 #      (a NUL byte, a binary or -diff attribute) is read as the bytes it commits. A hit refuses with reason `secret`, naming the path, the line and the kind,
 #      never the value. A value that was already on the base is not counted.
+#   7. no commit silences a linter instead of fixing the code: a lint suppression directive a commit
+#      adds (the kinds of the reviewer's `tool-step.py suppressions`: noqa, type: ignore, eslint-disable,
+#      shellcheck disable, NOSONAR, nosec, nolint and the others), or a change to a linter's or
+#      formatter's configuration (ruff.toml, .shellcheckrc, .eslintrc*, .pre-commit-config.yaml and the
+#      others by name, and the lint sections of pyproject.toml, setup.cfg and tox.ini or the
+#      eslintConfig, prettier and stylelint keys of package.json, judged as the commit leaves the file).
+#      A directive the replaced line already had, with the same rule ids or fewer, is kept, not added.
+#      Prose files and a directive inside a quoted string on its line (a fixture) are skipped. A hit
+#      refuses with reason `suppression`, naming the path and line and the kind, and goes to a person.
 #
 # EXIT CODES. 0 = safe to push. 1 = refused, with every reason printed. 2 = could not check: gh
 # or git missing, not inside a work tree, the pull request unreadable, its head commit not
@@ -327,6 +336,129 @@ for (const [mode, sha, p] of links.values()) {
 }
 fs.writeFileSync(outL, nul(res));
 '
+# 7. Lint suppressions and lint configuration. SUPPR_JS reads the pushed commits' own changes, each
+# introduced by a `commit <sha>` line (unified diff, no context), and prints one line per problem:
+# `<path>:<line> <kind>` for a suppression directive a commit adds, `<path> lint-config` for a commit that
+# touches a linter's configuration. A finding is closed by fixing the code, never by silencing the tool that
+# found it (posture rule 2). A directive the same change block already had on the line it replaces, with the
+# same rule ids or fewer, is kept, not added: adding a reason to a `noqa` passes; dropping its rule ids, or
+# moving it to another line, does not. Prose files are skipped, and so is a directive inside a quoted string
+# on its line (a test fixture). The kinds are those of the reviewer's `tool-step.py suppressions`; the suite
+# checks that both name the same kinds.
+SUPPR_JS='
+const fs = require("fs"), { execFileSync } = require("child_process");
+const [patchF, touchedF] = process.argv.slice(1);
+const KINDS = [
+  ["file-noqa", /#\s*(?:ruff|flake8)\s*:\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?/i],
+  ["ruff-disable", /#\s*ruff\s*:\s*disable\[[^\]]*\]/i],
+  ["noqa", /#\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?/i],
+  ["type-ignore", /#\s*type:\s*ignore(?:\[[^\]]*\])?/],
+  ["eslint-disable", /eslint-disable(?:-next-line|-line)?(?:\s+[@\w/-]+(?:\s*,\s*[@\w/-]+)*)?/],
+  ["SuppressWarnings", /@SuppressWarnings\([^)]*\)/],
+  ["pragma-warning", /#pragma\s+warning\s+disable(?:\s+[\w,\s]+)?/],
+  ["shellcheck-disable", /#\s*shellcheck\s(?:[^\n]*?\s)?disable=[\w,-]+/],
+  ["NOSONAR", /NOSONAR\b/],
+  ["nosec", /#\s*nosec\b(?:\s+[A-Z][0-9]+(?:\s*,\s*[A-Z][0-9]+)*)?/],
+  ["rubocop-disable", /rubocop:disable(?:\s+[\w/]+(?:\s*,\s*[\w/]+)*)?/],
+  ["nolint", /\/\/\s*nolint(?::[\w,]+)?/],
+];
+const DOC = /\.(md|markdown|rst|txt|adoc)$/i;
+const WORDS = new Set(["noqa", "ruff", "flake8", "disable", "type", "ignore", "eslint-disable", "eslint-disable-next-line",
+  "eslint-disable-line", "suppresswarnings", "pragma", "warning", "shellcheck", "nosonar", "nosec", "rubocop", "nolint"]);
+// Inside a quoted string when an odd number of unescaped quotes of one kind stands before the match.
+const quoted = (s, i) => ["\"", "\x27"].some((c) => (s.slice(0, i).replace(/\\./g, "").split(c).length - 1) % 2 === 1);
+const found = (s) => {
+  const out = [];
+  for (const [kind, rx] of KINDS) {
+    const m = rx.exec(s);
+    if (!m || quoted(s, m.index)) continue;
+    const toks = m[0].toLowerCase().split(/[\s,:=\[\]()#\/@]+/).filter(Boolean);
+    out.push({ kind, rules: new Set(toks.filter((t) => !WORDS.has(t))) });
+    break;
+  }
+  return out;
+};
+// An added directive is kept when the line it replaces had the same kind with these rule ids or more
+// (none on both sides is the same blanket directive).
+const kept = (a, olds) => olds.some((o) => o.kind === a.kind &&
+  (o.rules.size === 0 ? a.rules.size === 0 : a.rules.size > 0 && [...a.rules].every((r) => o.rules.has(r))));
+// Files that only configure a linter or formatter, by name at any depth, and the sections or keys of
+// shared files that do.
+const CONFIG = new Set(["ruff.toml", ".ruff.toml", ".shellcheckrc", ".flake8", ".pylintrc", "pylintrc", "mypy.ini",
+  ".mypy.ini", "pyrightconfig.json", ".bandit", ".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json",
+  ".rubocop.yml", "phpstan.neon", "phpstan.neon.dist", "phpstan.dist.neon", "detekt.yml", "sonar-project.properties",
+  ".hadolint.yaml", ".hadolint.yml", ".tflint.hcl", ".checkov.yaml", ".checkov.yml", "actionlint.yaml", "actionlint.yml",
+  ".semgrep.yml", ".semgrep.yaml", ".semgrepignore", ".squawk.toml", "buf.yaml", ".markdownlint.json",
+  ".markdownlint.jsonc", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint-cli2.jsonc",
+  ".markdownlint-cli2.yaml", ".markdownlintignore", ".vale.ini", ".yamllint", ".yamllint.yml", ".yamllint.yaml",
+  ".eslintignore", ".stylelintrc", ".stylelintrc.json", ".stylelintrc.yml", ".stylelintrc.yaml", ".stylelintrc.js",
+  ".prettierrc", ".prettierrc.json", ".prettierrc.yml", ".prettierrc.yaml", ".prettierrc.js", ".prettierignore",
+  "biome.json", "biome.jsonc", ".pre-commit-config.yaml"]);
+const isConfig = (p) => { const b = p.split("/").pop();
+  return CONFIG.has(b) || /^\.eslintrc(\.(js|cjs|json|yml|yaml))?$/.test(b) || /^eslint\.config\.(js|mjs|cjs|ts)$/.test(b) ||
+    /^(.*\/)?\.semgrep\//.test(p) || /^(prettier|stylelint)\.config\.(js|mjs|cjs|ts)$/.test(b); };
+const INI = /^\s*\[\s*(tool\.(ruff|flake8|pylint|mypy|pyright|bandit|black|isort|pycodestyle|pydocstyle)|flake8|pylint|mypy|pycodestyle|pydocstyle|isort)\b/i;
+const JSONKEYS = /^\s*"(eslintConfig|prettier|stylelint)"\s*:/;
+// The lint section or key a line of a shared file sits in, judged on the file as the commit leaves it.
+const shared = (p) => /(^|\/)(pyproject\.toml|setup\.cfg|tox\.ini|package\.json)$/.test(p);
+const lintLines = (sha, p) => {
+  let text;
+  try { text = execFileSync("git", ["show", sha + ":" + p], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8"); }
+  catch (e) { return null; }
+  const lines = text.split("\n"), lint = new Set();
+  if (p.endsWith("package.json")) {
+    for (let i = 0; i < lines.length; i++) {
+      if (!JSONKEYS.test(lines[i])) continue;
+      let depth = 0, j = i, started = false;
+      for (; j < lines.length; j++) {
+        const s = lines[j].replace(/"(?:[^"\\]|\\.)*"/g, "\"\"");
+        for (const ch of s) { if (ch === "{" || ch === "[") { depth++; started = true; } else if (ch === "}" || ch === "]") depth--; }
+        lint.add(j + 1);
+        if (!started && j === i && /,\s*$/.test(s)) break;
+        if (started && depth <= 0) break;
+      }
+      i = j;
+    }
+  } else {
+    let on = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*\[/.test(lines[i])) on = INI.test(lines[i]);
+      if (on) lint.add(i + 1);
+    }
+  }
+  return lint;
+};
+const out = new Set();
+for (const p of fs.readFileSync(touchedF, "latin1").split("\0")) if (p && isConfig(Buffer.from(p, "latin1").toString("utf8")))
+  out.add(Buffer.from(p, "latin1").toString("utf8") + " lint-config");
+let sha = "", path = "", oldPath = "", rem = [], add = [], newStart = 0;
+const flush = () => {
+  if (!path || DOC.test(path) || (!rem.length && !add.length)) { rem = []; add = []; return; }
+  if (shared(path)) {
+    const lint = lintLines(sha, path);
+    if (lint === null) { if (!path.startsWith("/dev/null")) out.add(path + " lint-config"); }
+    else {
+      const at = add.length ? add.map((_, i) => newStart + i) : [Math.max(newStart, 1)];
+      if (at.some((n) => lint.has(n))) out.add(path + " lint-config");
+    }
+  }
+  add.forEach((s, i) => { for (const a of found(s)) if (!kept(a, rem[i] === undefined ? [] : found(rem[i])))
+    out.add(path + ":" + (newStart + i) + " " + a.kind); });
+  rem = []; add = [];
+};
+for (const line of fs.readFileSync(patchF, "utf8").split("\n")) {
+  if (line.startsWith("commit ")) { flush(); sha = line.slice(7); path = ""; continue; }
+  if (line.startsWith("diff --git ")) { flush(); path = ""; oldPath = ""; continue; }
+  if (line.startsWith("--- ")) { oldPath = line.slice(4).replace(/^a\//, ""); continue; }
+  if (line.startsWith("+++ ")) { const n = line.slice(4); path = n === "/dev/null" ? "" : n.replace(/^b\//, ""); continue; }
+  const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+  if (h) { flush(); newStart = +h[1]; continue; }
+  if (line.startsWith("-")) rem.push(line.slice(1));
+  else if (line.startsWith("+")) add.push(line.slice(1));
+}
+flush();
+process.stdout.write([...out].sort().join("\n") + (out.size ? "\n" : ""));
+'
 SENS_OK=","
 # Only class names, commas, spaces and tabs. `read` below takes the first line alone, so a class after a
 # newline would otherwise never be looked at, and an unknown one never refused.
@@ -475,8 +607,8 @@ commit_paths() {
   git -c core.quotePath=false diff-tree -r --no-renames "${fmt[@]}" "$tree" "$c^{tree}" 2>/dev/null \
     || { echo "merge commit ${c:0:12} could not be compared with its recomputed merge"; return 1; }
 }
-PATCH="$(mktemp)" TOUCHED="$(mktemp)" XRAW="$(mktemp)" C5P="$(mktemp)" C5L="$(mktemp)"
-trap 'rm -f "$SCOPE" "$PATCH" "$TOUCHED" "$XRAW" "$C5P" "$C5L"' EXIT
+PATCH="$(mktemp)" TOUCHED="$(mktemp)" XRAW="$(mktemp)" C5P="$(mktemp)" C5L="$(mktemp)" SUPP="$(mktemp)"
+trap 'rm -f "$SCOPE" "$PATCH" "$TOUCHED" "$XRAW" "$C5P" "$C5L" "$SUPP"' EXIT
 if git merge-base --is-ancestor "$HEAD_OID" HEAD 2>/dev/null; then
   while IFS= read -r c; do
     [ -n "$c" ] || continue
@@ -490,6 +622,8 @@ if git merge-base --is-ancestor "$HEAD_OID" HEAD 2>/dev/null; then
       rm -f "$PATHS" "$ONE"; echo "push-guard: the changes of commit ${c:0:12} could not be read for the secret screen, INCONCLUSIVE" >&2; exit 2
     fi
     cat "$ONE" >>"$PATCH"
+    # check 7 reads each commit's changes after its own `commit <sha>` line, to judge a shared file as that commit left it
+    printf 'commit %s\n' "$c" >>"$SUPP"; cat "$ONE" >>"$SUPP"
     # The symlinks and gitlinks this commit adds or changes, for check 5 (a link added and removed
     # again before the head is in no tree).
     if ! commit_paths "$c" raw >"$ONE"; then
@@ -542,6 +676,20 @@ if [ -s "$PATCH" ]; then
        REASONS+=("secret: the commits add what looks like a credential (value not shown): $_hl") ;;
     *) echo "push-guard: the secret screen could not read the commits, INCONCLUSIVE" >&2; exit 2 ;;
   esac
+fi
+# 7. A lint suppression or a linter's configuration that the commits add or change (see SUPPR_JS).
+if [ -s "$SUPP" ] || [ -s "$TOUCHED" ]; then
+  SUPHITS="$(node -e "$SUPPR_JS" "$SUPP" "$TOUCHED" 2>/dev/null)" \
+    || { echo "push-guard: the suppression check could not read the commits, INCONCLUSIVE" >&2; exit 2; }
+  if [ -n "$SUPHITS" ]; then
+    _sl=""
+    while IFS= read -r _h; do
+      [ -n "$_h" ] || continue
+      if [[ "$_h" =~ ^(.*)(:[0-9]+\ [A-Za-z-]+)$ ]] || [[ "$_h" =~ ^(.*)(\ lint-config)$ ]]; then _h="$(shown "${BASH_REMATCH[1]}")${BASH_REMATCH[2]}"; else _h="$(shown "$_h")"; fi
+      _sl="${_sl:+$_sl; }$_h"
+    done <<<"$SUPHITS"
+    REASONS+=("suppression: the commits silence a linter instead of fixing the code: $_sl. A finding is closed in the code; a suppression or a linter configuration change goes to a person")
+  fi
 fi
 if [ "${#SENS[@]}" -gt 0 ]; then
   # The lists are sorted and joined under the C locale: a name that is not valid UTF-8 makes sort fail on macOS under a

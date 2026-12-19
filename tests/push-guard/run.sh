@@ -862,6 +862,44 @@ r=$(bnd "$WD" env PUSH_GUARD_RESTARTED=1 "BASH_FUNC_probe%%=() { :; }" bash -p "
 check "restart mark inherited with an exported function -> 2 INCONCLUSIVE (N10 of #75)" eval '[ $r = 2 ] && grep -q "INCONCLUSIVE" "$W/out"'
 g checkout -q -f feat/x
 
+part
+# PR 186 N3: a finding is closed in the code, never by silencing the linter that found it (check 7).
+# The pull request's own head already holds a suppression; the fixer's commits come on top of it.
+g checkout -q -f -B feat/sq "$HEAD_OID"; mkdir -p "$W/repo/tests"
+printf 'x = 1  # noqa: E501,F401\ny = 2\nz = 3\n' >"$W/repo/src/a.ts"; g add -- src/a.ts; g commit -q -m "pr head with a noqa"
+SQ_HEAD="$(g rev-parse HEAD)"; prjson OPEN feat/sq "$SQ_HEAD" false
+sq() { g checkout -q -f -B feat/sq "$SQ_HEAD"; mkdir -p "$W/repo/tests"; printf "$1" >"$W/repo/${2:-src/a.ts}"; g add -- "${2:-src/a.ts}"; g commit -q -m sq; run --findings "$W/rep.md" ${3:+--allow "$3"}; }
+r=$(sq 'x = 1  # noqa: E501,F401\ny = foo()  # noqa: E722\nz = 3\n'); check "a fix adds a noqa -> refused, suppression, path:line and kind (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "suppression:" "$W/out" && grep -q "src/a.ts:2 noqa" "$W/out"'
+r=$(sq 'x = 1  # noqa: E501,F401 the id is generated\ny = 2\nz = 3\n'); check "a fix adds a reason to the noqa already there -> ok (N3 of #186)" eq "$r" 0
+r=$(sq 'x = 1  # noqa: E501\ny = 2\nz = 3\n'); check "a fix narrows the noqa to fewer rule ids -> ok (N3 of #186)" eq "$r" 0
+r=$(sq 'x = 1  # noqa\ny = 2\nz = 3\n'); check "a fix turns the noqa into a blanket one -> refused (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "src/a.ts:1 noqa" "$W/out"'
+r=$(sq 'x = 1\ny = 2\nz = 3  # noqa: E501,F401\n'); check "a fix moves the noqa to another line -> refused (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "src/a.ts:3 noqa" "$W/out"'
+r=$(sq 'x = 1  # noqa: E501,F401\ny = 2  # type: ignore[assignment]\nz = 3\n'); check "a fix adds a type: ignore -> refused (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "src/a.ts:2 type-ignore" "$W/out"'
+r=$(sq '#!/bin/sh\n# shellcheck disable=SC2086\necho $1\n' tests/run.sh); check "a test adds a shellcheck disable -> refused, test files too (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "tests/run.sh:2 shellcheck-disable" "$W/out"'
+g checkout -q -f -B feat/sq "$SQ_HEAD"; mkdir -p "$W/repo/tests"; cat >"$W/repo/tests/fixture.sh" <<'FIX'
+printf 'x = 1  # noqa\n' >f.py
+echo "// eslint-disable-next-line no-eval"
+FIX
+g add -- tests/fixture.sh; g commit -q -m sq; r=$(run --findings "$W/rep.md"); check "a directive inside a quoted string (a fixture) -> ok (N3 of #186)" eq "$r" 0
+r=$(sq 'Write `# noqa: E501` only with a reason.\n' tests/notes.md); check "a directive in a prose file -> ok (N3 of #186)" eq "$r" 0
+r=$(sq 'line-length = 200\n' ruff.toml ruff.toml); check "a fix touches ruff.toml (allowed in scope) -> refused, lint-config (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "ruff.toml lint-config" "$W/out"'
+r=$(sq '[project]\nname = "x"\n\n[tool.ruff]\nextend-ignore = ["E722"]\n' pyproject.toml pyproject.toml); check "a fix changes [tool.ruff] in pyproject.toml -> refused, lint-config (N3 of #186)" \
+  eval '[ $r = 1 ] && grep -q "pyproject.toml lint-config" "$W/out"'
+g checkout -q -f -B feat/sq "$SQ_HEAD"; printf '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n' >"$W/repo/pyproject.toml"
+printf '{\n  "name": "x",\n  "version": "1.0.0",\n  "eslintConfig": {\n    "rules": {}\n  }\n}\n' >"$W/repo/package.json"
+g add -- pyproject.toml package.json; g commit -q -m "pr: configs"; SQ_HEAD="$(g rev-parse HEAD)"; prjson OPEN feat/sq "$SQ_HEAD" false
+r=$(sq '[project]\nname = "y"\n\n[tool.ruff]\nline-length = 100\n' pyproject.toml pyproject.toml); check "a fix changes [project] in pyproject.toml -> ok (N3 of #186)" eq "$r" 0
+r=$(sq '{\n  "name": "x",\n  "version": "1.0.1",\n  "eslintConfig": {\n    "rules": {}\n  }\n}\n' package.json package.json); check "a fix changes the version in package.json -> ok (N3 of #186)" eq "$r" 0
+r=$(sq '{\n  "name": "x",\n  "version": "1.0.0",\n  "eslintConfig": {\n    "rules": {"no-unused-vars": "off"}\n  }\n}\n' package.json package.json)
+check "a fix changes eslintConfig in package.json -> refused, lint-config (N3 of #186)" eval '[ $r = 1 ] && grep -q "package.json lint-config" "$W/out"'
+g checkout -q -f feat/x
+
 for opt in --findings --allow; do
   (cd "$W/repo" && perl -e 'alarm shift; exec @ARGV' 5 "$PG" 7 "$opt") >"$W/out" 2>&1; r=$?
   check "$opt with no value -> refused at once (rc 2), naming it" eval '[ $r = 2 ] && grep -q -- "$opt needs a value" "$W/out"'
