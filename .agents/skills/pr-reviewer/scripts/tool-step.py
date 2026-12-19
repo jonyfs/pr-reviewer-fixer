@@ -321,7 +321,8 @@ def cmd_suppressions(base, head):
 
 def tool_works(argv):
     try:
-        return subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+        return subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                              env=tool_env()).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 

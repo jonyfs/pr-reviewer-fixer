@@ -148,10 +148,10 @@ exit 1
 EOF
 cat > "$W/bin3/shellcheck" <<'EOF'
 #!/bin/sh
+[ -n "${SHELLCHECK_OPTS-}" ] && { echo "SHELLCHECK_OPTS reached the tool" >&2; exit 3; }   # --version too
 [ "$1" = "--version" ] && exit 0
 f=""; inc=""; for a in "$@"; do f="$a"; case "$a" in --include=*) inc="$a" ;; esac; done
 case "$inc" in ?*) echo "--include hides syntax errors" >&2; exit 3 ;; esac
-[ -n "${SHELLCHECK_OPTS-}" ] && { echo "SHELLCHECK_OPTS reached the tool" >&2; exit 3; }
 if grep -q "new line" "$f"; then   # keep.sh: a stop code no list names
   echo "$f:9:8: error: A stop code from a later release. [SC1999]"
 else                               # with space.sh: an error shellcheck checks on after, and a warning
@@ -171,6 +171,7 @@ noline "shellcheck: a syntax error is not a result" "$out" "SC1(999|017|107)"
 noline "shellcheck: SC1017 and SC1107 make no tool-error" "$out" "^tool-error shellcheck .*with space.sh$"
 out=$(SHELLCHECK_OPTS='--include=SC2086 -f json' PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 line  "shellcheck: SHELLCHECK_OPTS does not reach the tool" "$out" "tool-error shellcheck syntax keep.sh"
+noline "shellcheck: nor its --version probe"   "$out" "^tool-missing shellcheck$"
 sed -i.bak 's/error\[invalid-syntax\] /SyntaxError: /' "$W/bin3/ruff"; rm -f "$W/bin3/ruff.bak"; warm "$W/bin3/ruff"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 line  "ruff: an older SyntaxError line too"     "$out" "tool-error ruff syntax a.py"
