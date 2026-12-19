@@ -129,6 +129,52 @@ out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 has   "ruff error reported"             "$out" "tool-error ruff a.py"
 hasnt "no ruff result on error"         "$out" "a.py:1 ruff"
 
+# a file the tool cannot parse: one tool-error line for it, and what the tool did report still prints.
+# Like ruff 0.15 (`error[invalid-syntax]`, which it also prints next to rule results for an error found
+# after a full parse, such as a duplicate parameter) and older ruff (`SyntaxError:`); like shellcheck 0.11,
+# which prints a parse stop (SC1072, SC1089...) only when --include names it.
+mkdir -p "$W/bin3"
+cat > "$W/bin3/ruff" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:3:1: error[B006] found next to the syntax error"
+echo "$f:9:7: error[invalid-syntax] Duplicate parameter \"a\""
+exit 1
+EOF
+cat > "$W/bin3/shellcheck" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; inc=""; for a in "$@"; do f="$a"; case "$a" in --include=*) inc="$a" ;; esac; done
+grep -q "new line" "$f" || exit 0   # keep.sh only
+case "$inc" in *SC1072*) echo "$f:9:8: error: Expected test to end here. Fix any mentioned problems and try again. [SC1072]" ;; esac
+exit 1
+EOF
+chmod +x "$W/bin3/ruff" "$W/bin3/shellcheck"; warm "$W/bin3/ruff" "$W/bin3/shellcheck"
+out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
+[ $rc -eq 0 ] && ok || bad "a parse failure exits 0, got $rc"
+has   "ruff: invalid syntax is a tool-error"    "$out" "tool-error ruff a.py"
+has   "ruff: results next to the error still print" "$out" "a.py:3 ruff B006 found next to the syntax error"
+hasnt "ruff: the parse error is not a result"   "$out" "invalid-syntax"
+has   "shellcheck: a parse stop is a tool-error" "$out" "tool-error shellcheck keep.sh"
+hasnt "shellcheck: the parse stop is not a result" "$out" "SC1072"
+hasnt "shellcheck: a file that parses has none" "$out" "tool-error shellcheck with space.sh"
+sed -i.bak 's/error\[invalid-syntax\] /SyntaxError: /' "$W/bin3/ruff"; rm -f "$W/bin3/ruff.bak"; warm "$W/bin3/ruff"
+out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+has   "ruff: an older SyntaxError line too"     "$out" "tool-error ruff a.py"
+# ruff that skips a file it cannot read (not UTF-8): a stderr warning, "All checks passed!", exit 0
+cat > "$W/bin3/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "warning: Failed to lint $f: stream did not contain valid UTF-8" >&2
+echo "All checks passed!"
+exit 0
+EOF2
+warm "$W/bin3/ruff"
+out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+has   "ruff: a file it failed to lint is a tool-error" "$out" "tool-error ruff a.py"
+
 # no changed shell or Python: nothing at all
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
 [ -z "$out" ] && ok || bad "empty change prints nothing: [$out]"
@@ -265,6 +311,26 @@ if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1
   has "real shellcheck: disable=all hides nothing"       "$out" "off.sh:3 shellcheck SC2086"
   has "real shellcheck: disable after source= too"       "$out" "off2.sh:3 shellcheck SC2086"
 fi
+# the installed tools, on a file each cannot parse: one tool-error line, never silence
+printf '#!/bin/bash\nif [ x ; then\n  echo $a\n' > "$R3/broken.sh"
+printf '#!/bin/bash\necho $a )\n' > "$R3/stopped.sh"
+printf 'def f(:\n    x = [\n' > "$R3/broken.py"
+printf '#!/usr/bin/env zsh\ncd "$dir"\nrm -rf ./*\n' > "$R3/zsh.sh"
+printf '# -*- coding: latin-1 -*-\n# caf\351\ndef f(a=[]):\n    pass\n' > "$R3/latin1.py"
+g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
+if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
+  out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
+  has "real shellcheck: a parse failure is a tool-error"  "$out" "tool-error shellcheck broken.sh"
+  has "real shellcheck: a parse stop (SC1089) too"        "$out" "tool-error shellcheck stopped.sh"
+  has "real shellcheck: results before the stop print"    "$out" "stopped.sh:2 shellcheck SC2086"
+  has "real shellcheck: a shell it does not read (SC1071)" "$out" "tool-error shellcheck zsh.sh"
+fi
+if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
+  out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
+  has "real ruff: invalid syntax is a tool-error"         "$out" "tool-error ruff broken.py"
+  has "real ruff: a file that is not UTF-8 is a tool-error" "$out" "tool-error ruff latin1.py"
+fi
+
 out=$(cd "$R3" && "$PY" "$T" suppressions "$B3" "$H5")
 has   "a ruff range comment is a suppression" "$out" "r.py:1 suppression ruff-disable reason no"
 has   "a disable after source= is a suppression" "$out" "off2.sh:2 suppression shellcheck-disable reason no"

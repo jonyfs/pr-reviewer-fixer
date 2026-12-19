@@ -28,7 +28,9 @@ USAGE
       and prints only results on lines the change added or modified:
       `<path>:<line> <tool> <rule> <message>`. A tool that is not installed or does not run prints one
       line, `tool-missing <tool>`, and the step goes on. A tool that fails or runs past its time on a file
-      prints `tool-error <tool> <path>` for that file; a file git cannot read prints `tool-error git <path>`.
+      prints `tool-error <tool> <path>` for that file; so does a file the tool cannot parse (ruff's
+      `invalid-syntax` or a file it skipped, shellcheck's parse stop or unsupported shell), after any
+      result it found. A file git cannot read prints `tool-error git <path>`.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
 A path that holds a control character, a quote, a backslash or bytes that are not UTF-8 is printed
@@ -100,6 +102,14 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = "SC2086,SC2155,SC2164,SC2015"
+# The codes shellcheck prints when it checks only part of a file or none of it: a parse stop (SC1070,
+# SC1072, SC1088, SC1089) or a shell it does not support, such as a zsh or fish shebang (SC1071).
+# --include names them too (outside it they print nothing), and they become `tool-error`, never a result.
+SHELLCHECK_PARSE_STOP = ("SC1070", "SC1071", "SC1072", "SC1088", "SC1089")
+# ruff's line for a file it cannot parse: `error[invalid-syntax]` in recent releases, `SyntaxError:`
+# or `E999` in older ones. ruff also prints `invalid-syntax` for an error it finds after a full parse
+# (a duplicate parameter): that file gets a `tool-error` too, which only makes the agents read it.
+RUFF_PARSE_ERROR = re.compile(r"^.*?:\d+:\d+: (?:error\[invalid-syntax\]|SyntaxError:|E999 )")
 # A shellcheck directive comment, to the end of its line.
 SC_DIRECTIVE = re.compile(rb"#[ \t]*shellcheck[ \t][^\n]*")
 RUFF_RULES = ["B006", "B008", "B012", "B017", "B023", "B904", "BLE001", "E722", "S110", "S112",
@@ -315,13 +325,24 @@ FILE_TIMEOUT = int(os.environ.get("TOOL_STEP_FILE_TIMEOUT") or 60)
 STEP_BUDGET = int(os.environ.get("TOOL_STEP_BUDGET") or 300)
 
 
+# ruff's stderr line for a file it skipped (one that is not UTF-8): it still prints
+# "All checks passed!" and exits 0.
+RUFF_SKIPPED = re.compile(r"^(?:warning|error): Failed to (?:lint|parse|read)\b", re.M)
+
+
 def run_tool(argv):
-    """(returncode, stdout text), or (None, "") when the tool timed out or could not start."""
+    """(returncode, stdout text, stderr text), or (None, "", "") when the tool timed out or could not start."""
     try:
-        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=FILE_TIMEOUT)
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=FILE_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
-        return None, ""
-    return r.returncode, r.stdout.decode("utf-8", "replace")
+        return None, "", ""
+    return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+
+def parse_failed(tool, line):
+    if tool == "ruff":
+        return bool(RUFF_PARSE_ERROR.match(line))
+    return line.endswith(tuple("[%s]" % c for c in SHELLCHECK_PARSE_STOP))
 
 
 def cmd_run(base, head):
@@ -365,7 +386,7 @@ def cmd_run(base, head):
         jobs = []
         if shells:
             if shutil.which("shellcheck") and tool_works(["shellcheck", "--version"]):
-                jobs += [("shellcheck", path, ["shellcheck", "--norc", "-f", "gcc", "--include=" + SHELLCHECK_RULES,
+                jobs += [("shellcheck", path, ["shellcheck", "--norc", "-f", "gcc", "--include=" + ",".join((SHELLCHECK_RULES,) + SHELLCHECK_PARSE_STOP),
                                                local]) for path, local in shells]
             else:
                 print("tool-missing shellcheck")
@@ -381,20 +402,26 @@ def cmd_run(base, head):
             if time.monotonic() > deadline:
                 print("tool-error %s %s" % (tool, show(path)))
                 continue
-            rc, text = run_tool(argv)
+            rc, text, err = run_tool(argv)
             if rc not in (0, 1):
                 print("tool-error %s %s" % (tool, show(path)))
                 continue
             rx = (r"^.*?:(\d+):\d+: \w+: (.*) \[(SC\d+)\]$" if tool == "shellcheck"
                   else r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$")
-            found = []
+            found, unparsed = [], tool == "ruff" and bool(RUFF_SKIPPED.search(err))
             for line in text.splitlines():
+                # a parse failure, on any line, means part of the file was never checked
+                if parse_failed(tool, line):
+                    unparsed = True
+                    continue
                 m = re.match(rx, line)
                 if m and int(m.group(1)) in changed[path]:
                     rule, msg = (m.group(3), m.group(2)) if tool == "shellcheck" else (m.group(2), m.group(3))
                     found.append((int(m.group(1)), rule, msg))
             for ln, rule, msg in sorted(found):
                 print("%s:%d %s %s %s" % (show(path), ln, tool, rule, msg))
+            if unparsed:
+                print("tool-error %s %s" % (tool, show(path)))
             sys.stdout.flush()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
