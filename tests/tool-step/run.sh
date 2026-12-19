@@ -11,6 +11,9 @@ ok()  { pass=$((pass+1)); }
 bad() { fail=$((fail+1)); printf 'FAIL %s\n' "$1"; }
 has()  { case "$2" in *"$3"*) ok ;; *) bad "$1: expected [$3] in [$2]" ;; esac; }
 hasnt(){ case "$2" in *"$3"*) bad "$1: unexpected [$3] in [$2]" ;; *) ok ;; esac; }
+# line/noline: a whole output line, not a substring (a `tool-error` row must name its reason)
+line()  { printf '%s\n' "$2" | grep -qxF -- "$3" && ok || bad "$1: expected line [$3] in [$2]"; }
+noline(){ printf '%s\n' "$2" | grep -qE -- "$3" && bad "$1: unexpected line /$3/ in [$2]" || ok; }
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/tool-step-test.XXXXXX")"
 trap 'rm -rf "$W"' EXIT
@@ -126,13 +129,14 @@ exit 2
 EOF
 warm "$W/bin/ruff"
 out=$(PATH="$W/bin:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
-has   "ruff error reported"             "$out" "tool-error ruff a.py"
+line  "ruff error reported"             "$out" "tool-error ruff failed a.py"
 hasnt "no ruff result on error"         "$out" "a.py:1 ruff"
 
 # a file the tool cannot parse: one tool-error line for it, and what the tool did report still prints.
 # Like ruff 0.15 (`error[invalid-syntax]`, which it also prints next to rule results for an error found
 # after a full parse, such as a duplicate parameter) and older ruff (`SyntaxError:`); like shellcheck 0.11,
-# which prints a parse stop (SC1072, SC1089...) only when --include names it.
+# which prints SC1xxx errors for a syntax error, a warning (SC1107) for an unknown directive key, and checks
+# on after a few SC1xxx errors (SC1017, a carriage return).
 mkdir -p "$W/bin3"
 cat > "$W/bin3/ruff" <<'EOF'
 #!/bin/sh
@@ -144,24 +148,33 @@ exit 1
 EOF
 cat > "$W/bin3/shellcheck" <<'EOF'
 #!/bin/sh
+[ -n "${SHELLCHECK_OPTS-}" ] && { echo "SHELLCHECK_OPTS reached the tool" >&2; exit 3; }   # --version too
 [ "$1" = "--version" ] && exit 0
 f=""; inc=""; for a in "$@"; do f="$a"; case "$a" in --include=*) inc="$a" ;; esac; done
-grep -q "new line" "$f" || exit 0   # keep.sh only
-case "$inc" in *SC1072*) echo "$f:9:8: error: Expected test to end here. Fix any mentioned problems and try again. [SC1072]" ;; esac
+case "$inc" in ?*) echo "--include hides syntax errors" >&2; exit 3 ;; esac
+if grep -q "new line" "$f"; then   # keep.sh: a stop code no list names
+  echo "$f:9:8: error: A stop code from a later release. [SC1999]"
+else                               # with space.sh: an error shellcheck checks on after, and a warning
+  echo "$f:1:10: error: Literal carriage return. [SC1017]"
+  echo "$f:2:3: warning: This directive is unknown. It will be ignored. [SC1107]"
+fi
 exit 1
 EOF
 chmod +x "$W/bin3/ruff" "$W/bin3/shellcheck"; warm "$W/bin3/ruff" "$W/bin3/shellcheck"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD"); rc=$?
 [ $rc -eq 0 ] && ok || bad "a parse failure exits 0, got $rc"
-has   "ruff: invalid syntax is a tool-error"    "$out" "tool-error ruff a.py"
+line  "ruff: invalid syntax is a tool-error"    "$out" "tool-error ruff syntax a.py"
 has   "ruff: results next to the error still print" "$out" "a.py:3 ruff B006 found next to the syntax error"
 hasnt "ruff: the parse error is not a result"   "$out" "invalid-syntax"
-has   "shellcheck: a parse stop is a tool-error" "$out" "tool-error shellcheck keep.sh"
-hasnt "shellcheck: the parse stop is not a result" "$out" "SC1072"
-hasnt "shellcheck: a file that parses has none" "$out" "tool-error shellcheck with space.sh"
+line  "shellcheck: an unknown SC1 error fails closed" "$out" "tool-error shellcheck syntax keep.sh"
+noline "shellcheck: a syntax error is not a result" "$out" "SC1(999|017|107)"
+noline "shellcheck: SC1017 and SC1107 make no tool-error" "$out" "^tool-error shellcheck .*with space.sh$"
+out=$(SHELLCHECK_OPTS='--include=SC2086 -f json' PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+line  "shellcheck: SHELLCHECK_OPTS does not reach the tool" "$out" "tool-error shellcheck syntax keep.sh"
+noline "shellcheck: nor its --version probe"   "$out" "^tool-missing shellcheck$"
 sed -i.bak 's/error\[invalid-syntax\] /SyntaxError: /' "$W/bin3/ruff"; rm -f "$W/bin3/ruff.bak"; warm "$W/bin3/ruff"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
-has   "ruff: an older SyntaxError line too"     "$out" "tool-error ruff a.py"
+line  "ruff: an older SyntaxError line too"     "$out" "tool-error ruff syntax a.py"
 # ruff that skips a file it cannot read (not UTF-8): a stderr warning, "All checks passed!", exit 0
 cat > "$W/bin3/ruff" <<'EOF2'
 #!/bin/sh
@@ -173,7 +186,28 @@ exit 0
 EOF2
 warm "$W/bin3/ruff"
 out=$(PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
-has   "ruff: a file it failed to lint is a tool-error" "$out" "tool-error ruff a.py"
+line  "ruff: a file it failed to lint is a tool-error" "$out" "tool-error ruff skipped a.py"
+# whatever colour a tool prints is stripped, and the tools run with colour off
+cat > "$W/bin3/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+[ -n "${FORCE_COLOR-}${CLICOLOR_FORCE-}" ] && { echo "colour forced" >&2; exit 3; }
+[ "${NO_COLOR-}" = 1 ] || { echo "NO_COLOR unset" >&2; exit 3; }
+esc=$(printf '\033')
+printf '%s[1m%s%s[0m%s[36m:%s[0m3:1: %s[91merror%s[0m[%s]8;;https://x%s\\B006%s]8;;%s\\] coloured\n' \
+  "$esc" "$f" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc"
+printf '%s[1;33mwarning%s[0m: Failed to lint %s: stream did not contain valid UTF-8\n' "$esc" "$esc" "$f" >&2
+exit 1
+EOF2
+warm "$W/bin3/ruff"
+out=$(FORCE_COLOR=1 CLICOLOR_FORCE=1 PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+line  "colour: a coloured result is read"       "$out" "a.py:3 ruff B006 coloured"
+line  "colour: a coloured stderr skip is read"  "$out" "tool-error ruff skipped a.py"
+noline "colour: no tool fails on forced colour"  "$out" "^tool-error ruff failed"
+# the whole-step budget: a file past it is one tool-error with its own reason
+out=$(TOOL_STEP_BUDGET=-1 PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+line  "budget: a file past the budget"          "$out" "tool-error ruff budget a.py"
 
 # no changed shell or Python: nothing at all
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
@@ -245,8 +279,8 @@ printf 'SLOW\n' >> "$R2/mod.py"; printf 'echo SLOW $2\n' > "$R2/slow.sh"
 g2 add -A; g2 commit -qm slow; H3=$(g2 rev-parse HEAD)
 out=$(cd "$R2" && TOOL_STEP_FILE_TIMEOUT=1 PATH="$W/bin2:$PATH" "$PY" "$T" run "$H2" "$H3" 2>&1); rc=$?
 [ $rc -eq 0 ] && ok || bad "a timeout exits 0, got $rc: [$out]"
-has   "a timed-out file is one tool-error"    "$out" "tool-error ruff mod.py"
-has   "a timed-out shell file too"            "$out" "tool-error shellcheck slow.sh"
+line  "a timed-out file is one tool-error"    "$out" "tool-error ruff timeout mod.py"
+line  "a timed-out shell file too"            "$out" "tool-error shellcheck timeout slow.sh"
 hasnt "no traceback on a timeout"             "$out" "Traceback"
 
 # a submodule is skipped; a name that is not UTF-8 is read and printed quoted
@@ -263,7 +297,7 @@ hasnt "no silent git failure"                 "$out" "tool-error git"
 
 # ---- review of 0.33.0 pass 2 notes
 R3="$W/repo3"; mkdir -p "$R3/.github/workflows"
-g3() { git -C "$R3" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+g3() { git -C "$R3" -c user.email=t@t -c user.name=t -c commit.gpgsign=false -c core.autocrlf=false "$@"; }
 g3 init -q
 cat > "$R3/.github/workflows/ci.yml" <<'EOF'
 jobs:
@@ -294,8 +328,8 @@ cat > "$W/bin2/shellcheck" <<'EOF'
 [ "$1" = "--version" ] && exit 0
 f=""; for a in "$@"; do f="$a"; done
 # Like shellcheck 0.11: a comment whose first word starts with "shellcheck" and goes on (shellcheck-off)
-# stops the parse, and the parse error is outside --include, so nothing prints.
-grep -Eq '#[[:space:]]*shellcheck[^[:space:]]' "$f" && exit 1
+# stops the parse, with a syntax error and no result.
+grep -Eq '#[[:space:]]*shellcheck[^[:space:]]' "$f" && { echo "$f:2:1: error: Couldn't parse this. [SC1073]"; exit 1; }
 # A `disable=` key anywhere in a directive hides the results.
 grep -Eq '#[[:space:]]*shellcheck[[:space:]](.*[[:space:]])?disable=' "$f" && exit 0
 echo "$f:3:6: warning: unquoted [SC2086]"
@@ -317,18 +351,37 @@ printf '#!/bin/bash\necho $a )\n' > "$R3/stopped.sh"
 printf 'def f(:\n    x = [\n' > "$R3/broken.py"
 printf '#!/usr/bin/env zsh\ncd "$dir"\nrm -rf ./*\n' > "$R3/zsh.sh"
 printf '# -*- coding: latin-1 -*-\n# caf\351\ndef f(a=[]):\n    pass\n' > "$R3/latin1.py"
+printf 'def g(a, a=[]):\n    pass\n' > "$R3/dup.py"
+printf '#!/bin/bash\r\necho ok\r\necho $a\n' > "$R3/crlf.sh"
+printf '\357\273\277#!/bin/bash\necho $a\n' > "$R3/bom.sh"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
 if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
-  has "real shellcheck: a parse failure is a tool-error"  "$out" "tool-error shellcheck broken.sh"
-  has "real shellcheck: a parse stop (SC1089) too"        "$out" "tool-error shellcheck stopped.sh"
-  has "real shellcheck: results before the stop print"    "$out" "stopped.sh:2 shellcheck SC2086"
-  has "real shellcheck: a shell it does not read (SC1071)" "$out" "tool-error shellcheck zsh.sh"
+  line "real shellcheck: a parse failure is a tool-error"  "$out" "tool-error shellcheck syntax broken.sh"
+  line "real shellcheck: a parse stop (SC1089) too"        "$out" "tool-error shellcheck syntax stopped.sh"
+  has  "real shellcheck: results before the stop print"    "$out" "stopped.sh:2 shellcheck SC2086"
+  line "real shellcheck: a shell it does not read (SC1071)" "$out" "tool-error shellcheck unsupported zsh.sh"
+  noline "real shellcheck: a CRLF file is checked on"      "$out" "^tool-error shellcheck .*crlf.sh$"
+  has  "real shellcheck: and its results print"            "$out" "crlf.sh:3 shellcheck SC2086"
+  noline "real shellcheck: a UTF-8 BOM is checked on"     "$out" "^tool-error shellcheck .*bom.sh$"
+  has  "real shellcheck: and its results print"            "$out" "bom.sh:2 shellcheck SC2086"
+  out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
+  has  "real shellcheck: forced colour changes nothing"    "$out" "stopped.sh:2 shellcheck SC2086"
+  for opts in '--include=SC2086' '-e SC1072,SC1073,SC1089' '-f json'; do
+    out=$(cd "$R3" && SHELLCHECK_OPTS="$opts" "$PY" "$T" run "$H5" "$H6")
+    line "real shellcheck: SHELLCHECK_OPTS=$opts changes nothing" "$out" "tool-error shellcheck syntax broken.sh"
+  done
 fi
 if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
-  has "real ruff: invalid syntax is a tool-error"         "$out" "tool-error ruff broken.py"
-  has "real ruff: a file that is not UTF-8 is a tool-error" "$out" "tool-error ruff latin1.py"
+  line "real ruff: invalid syntax is a tool-error"         "$out" "tool-error ruff syntax broken.py"
+  line "real ruff: a file that is not UTF-8 is a tool-error" "$out" "tool-error ruff skipped latin1.py"
+  line "real ruff: a duplicate parameter is syntax too"    "$out" "tool-error ruff syntax dup.py"
+  has  "real ruff: and its results print"                  "$out" "dup.py:1 ruff B006"
+  out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
+  line "real ruff: forced colour, syntax still read"       "$out" "tool-error ruff syntax broken.py"
+  line "real ruff: forced colour, skip still read"         "$out" "tool-error ruff skipped latin1.py"
+  has  "real ruff: forced colour, results still read"      "$out" "dup.py:1 ruff B006"
 fi
 
 out=$(cd "$R3" && "$PY" "$T" suppressions "$B3" "$H5")
