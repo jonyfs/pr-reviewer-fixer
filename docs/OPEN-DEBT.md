@@ -99,6 +99,12 @@ Checked against `main` after release 0.31.1.
 - Closed in 0.39.0: PR 186 N3 (the fixer could add a lint suppression instead of fixing the code; `push-guard.sh`
   check 7 now refuses it, and a linter configuration change, with reason `suppression`).
 
+## Notes from pull request 189 (2026-12-21)
+
+- Open, owner jonyfs: PR 189 N1. `push-guard.sh` check 7 pairs an added line with the removed line at the same place
+  in the change block, so a kept directive is refused when the fix also inserts a line above it in that block. It
+  fails closed, to a person; pairing with any removed line would let a directive move to other code.
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.

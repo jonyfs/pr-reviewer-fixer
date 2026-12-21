@@ -15,13 +15,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
       - dedicated files, by name: `ruff.toml`, `.shellcheckrc`, `.eslintrc*`, `.pre-commit-config.yaml` and
         the others;
       - the lint sections of `pyproject.toml`, `setup.cfg` and `tox.ini`;
-      - the `eslintConfig`, `prettier` and `stylelint` keys of `package.json`.
+      - the top-level `eslintConfig`, `prettier` and `stylelint` keys of `package.json`.
+      The lint part of a shared file is compared before and after the commit, so deleting or renaming a
+      section is refused too, and a change elsewhere in the file passes.
   - **What passes:** keeping the suppression the replaced line already had, adding a reason to it, or narrowing
-    its rule ids. Moving it to another line, or widening it to a blanket directive, is refused. Prose files
-    and a directive inside a quoted string (a test fixture) are skipped.
+    its rule ids (naming ids on a blanket directive included). Every directive on a line is judged. Moving one
+    to another line, or widening it to a blanket directive, is refused. Prose files and a directive inside a
+    quoted string (a test fixture) are skipped.
   - **Docs:** posture rule 2 (`SKILL.md`, `posture-and-config.md`), catalog #69, `HOW-IT-WORKS.md`,
     `REFERENCE.md` and `AGENTS.md` say the same.
-  - **Sync check:** `tests/run-all.sh` checks that the guard and `tool-step.py` name the same directive kinds.
+  - **Sync check:** `tests/run-all.sh` checks that the guard and `tool-step.py` hold the same directive kinds and patterns.
 
 ## 0.38.2
 
