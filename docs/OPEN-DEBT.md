@@ -102,8 +102,14 @@ Checked against `main` after release 0.31.1.
 ## Notes from pull request 189 (2026-12-21)
 
 - Open, owner jonyfs: PR 189 N1. `push-guard.sh` check 7 pairs an added line with the removed line at the same place
-  in the change block, so a kept directive is refused when the fix also inserts a line above it in that block. It
-  fails closed, to a person; pairing with any removed line would let a directive move to other code.
+  in the change block, so a kept directive is refused when the fix also inserts or deletes a line above it in that
+  block, or resolves a conflict on that line by combining both sides. It fails closed, to a person; pairing with any
+  removed line would let a directive move to other code.
+- Open, owner jonyfs: PR 189 N5. A commit that only repairs the JSON syntax of `package.json` is refused as
+  `lint-config`, since the file before it cannot be parsed and compared. It fails closed.
+- Open, owner jonyfs: PR 189 N7. A directive still reads as quoted when an apostrophe stands on both sides of it and
+  the first one sits in a JavaScript regex, a `--` comment or the inner line of a block comment. The reviewer's
+  `tool-step.py suppressions` still lists the line.
 
 ## How to use this list
 

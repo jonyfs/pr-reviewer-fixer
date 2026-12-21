@@ -346,7 +346,7 @@ fs.writeFileSync(outL, nul(res));
 # files are skipped, and so is a directive inside a quoted string on its line (a test fixture). The kinds and
 # their patterns are those of the reviewer's `tool-step.py suppressions`; the suite checks that both agree.
 SUPPR_JS='
-const fs = require("fs"), { execFileSync } = require("child_process");
+const fs = require("fs"), { execFileSync, spawnSync } = require("child_process");
 const [patchF, touchedF] = process.argv.slice(1);
 const KINDS = [
   ["file-noqa", /#\s*(?:ruff|flake8)\s*:\s*noqa\b(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?/i],
@@ -398,8 +398,8 @@ const ruleIds = (kind, s, m) => {
   else if (["noqa", "file-noqa", "nosec"].includes(kind) && /[a-z][0-9]+$/i.test(text)) text += (/^(?:[\s,]*[A-Z]+[0-9]+\b)+/i.exec(rest) || [""])[0];
   const ids = (t) => t.toLowerCase().replace(/^[\s#\/@]+/, "").split(/[\s,:=\[\](){}"\x27]+/).filter((x) => x && !WORDS.has(x) && !/^-+$/.test(x));
   let r = ids(text);
-  // ids in a spelling the pattern does not take, such as `ignore [x]`, `nolint: x` or `NOSONAR(x)`
-  if (!r.length) r = ids((/^\s*(?::\s*[\w,\s-]+|\[[^\]]*\]|\([^)]*\))/.exec(rest) || [""])[0]);
+  // ids in a spelling the pattern does not take: `ignore [x]`, `nolint: x`, and `NOSONAR(x)`, the one kind that reads ( )
+  if (!r.length) r = ids(((kind === "NOSONAR" ? /^\([^)]*\)/ : /^\s*(?::\s*[\w,\s-]+|\[[^\]]*\])/).exec(rest) || [""])[0]);
   return new Set(r);
 };
 // Every directive of a line, of every kind. form tells a one-line eslint-disable from the block one.
@@ -430,14 +430,15 @@ const CONFIG = new Set(["ruff.toml", ".ruff.toml", ".shellcheckrc", "shellcheckr
   ".semgrep.yml", ".semgrep.yaml", ".semgrepignore", ".squawk.toml", "buf.yaml", ".markdownlint.json",
   ".markdownlint.jsonc", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint-cli2.jsonc",
   ".markdownlint-cli2.yaml", ".markdownlintignore", ".vale.ini", ".yamllint", ".yamllint.yml", ".yamllint.yaml",
-  ".eslintignore", ".stylelintignore", ".prettierignore", "biome.json", "biome.jsonc", ".pre-commit-config.yaml"]);
+  ".eslintignore", ".stylelintignore", ".prettierignore", "biome.json", "biome.jsonc", ".pre-commit-config.yaml",
+  ".clang-tidy", "clippy.toml", ".clippy.toml", ".oxlintrc.json", ".isort.cfg", ".swiftlint.yml", "checkstyle.xml"]);
 const isConfig = (p) => { const b = p.split("/").pop();
   return CONFIG.has(b) || /^\.(eslint|prettier|stylelint)rc(\.(js|cjs|mjs|ts|cts|mts|json|json5|yml|yaml|toml))?$/.test(b) ||
     /^(eslint|prettier|stylelint)\.config\.(js|mjs|cjs|ts|mts|cts)$/.test(b) || /^(.*\/)?\.semgrep\//.test(p); };
 // Files that hold a lint part among others. That part is taken out of the file before and after the commit and the
 // two are compared, so an edit, a deletion and a rename all show and a change elsewhere in the file does not.
 const shared = (p) => /(^|\/)(pyproject\.toml|setup\.cfg|tox\.ini|package\.json)$/.test(p);
-const LINTER = "(?:ruff|flake8|pylint|mypy|pyright|bandit|black|isort|pycodestyle|pydocstyle)";
+const LINTER = "(?:ruff|flake8|pylint|mypy|pyright|basedpyright|bandit|black|yapf|isort|pycodestyle|pydocstyle)";
 const TOML_LINT = new RegExp("^tool\\." + LINTER + "(?:\\.|$)"), INI_LINT = new RegExp("^\\s*(?:tool[.:])?" + LINTER + "(?![a-z0-9])", "i");
 // TOML statement by statement, so a nested array or a multi-line string is never read as a header, and a dotted key
 // or an inline table counts under its full name.
@@ -467,7 +468,7 @@ const tomlLint = (text) => {
     else if (c === "#") { const n = text.indexOf("\n", i); i = (n < 0 ? text.length : n) - 1; }
     else if (c === "[" || c === "{") depth++;
     else if (c === "]" || c === "}") depth--;
-    else if (c === "=" && depth <= 0 && eq < 0) eq = i;
+    else if (c === "=" && eq < 0) eq = i;
     else if (c === "\n" && depth <= 0) end(i);
   }
   end(text.length);
@@ -486,7 +487,7 @@ const iniLint = (text) => {
 const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8");
 // The lint part of path at a commit or tree: "" when there is none, null when the file cannot be parsed.
 const lintAt = (rev, p) => {
-  const m = /^\S+ blob ([0-9a-f]+)\t/.exec(rev ? git("ls-tree", "-z", "--full-tree", rev, "--", p) : "");
+  const m = /^\S+ blob ([0-9a-f]+)\t/.exec(git("ls-tree", "-z", "--full-tree", rev, "--", p));
   if (!m) return "";
   const text = git("cat-file", "blob", m[1]).replace(/^\uFEFF/, "");
   if (p.endsWith(".toml")) return tomlLint(text);
@@ -501,11 +502,11 @@ const lintKept = (sha, p) => {
   const now = lintAt(sha, p), par = git("rev-list", "--parents", "-n", "1", sha).trim().split(" ").slice(1);
   if (now === null) return false;
   if (par.length < 2) return now === lintAt(par[0], p);
-  let tree;
-  try { tree = git("merge-tree", "--write-tree", "--no-messages", ...par); } catch (e) { if (e.status !== 1) throw e; tree = e.stdout.toString(); }
-  if (now === lintAt(tree.split("\n")[0], p)) return true;
-  let base = ""; try { base = git("merge-base", ...par).trim(); } catch (e) { return false; }
-  const [a, b, o] = [...par, base].map((r) => lintAt(r, p));
+  // Exit 1 is a merge with conflicts, its tree still on the first line. With no tree the ls-tree in lintAt fails, and
+  // the check is INCONCLUSIVE. commit_paths already refused a merge git cannot recompute.
+  const tree = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", ...par]).stdout.toString().split("\n")[0];
+  if (now === lintAt(tree, p)) return true;
+  const [a, b, o] = [...par, git("merge-base", ...par).trim()].map((r) => lintAt(r, p));
   return now === (a === b || b === o ? a : a === o ? b : null);
 };
 const out = new Set();

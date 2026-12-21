@@ -901,15 +901,24 @@ check "a fix changes eslintConfig in package.json -> refused, lint-config (N3 of
 g checkout -q -f feat/x
 
 part
-# Pass 1 of PR 189. pg7 <path> <head content> <fix content> commits the head's file and then the fix's on top of it.
-# Contents are printf %b strings (\0047 is an apostrophe); an empty one deletes the file.
-S7="$BASE_OID"
-put7() { mkdir -p "$(dirname "$W/repo/$1")"; if [ -n "$2" ]; then printf '%b' "$2" >"$W/repo/$1"; g add -- "$1"; else g rm -q --ignore-unmatch -- "$1"; fi; }
-pg7() { g checkout -q -f -B feat/sq "$S7"; put7 "$1" "$2"; g commit -q --allow-empty -m head; prjson OPEN feat/sq "$(g rev-parse HEAD)" false
-  put7 "$1" "$3"; g commit -q --allow-empty -m fix; run --findings "$W/rep.md" --allow "$1"; }
-no7() { local name="$1" want="$2"; shift 2; r=$(pg7 "$@"); check "$name -> refused" eval '[ $r = 1 ] && grep -q "suppression:" "$W/out" && grep -qF -- "$want" "$W/out"'; }
-ok7() { local name="$1"; shift; r=$(pg7 "$@"); check "$name -> ok" eq "$r" 0; }
-A=src/a.py
+# PR 189. A case is a file as the head holds it and as the fix leaves it, in a folder of its own, c7/<n>/. All cases go
+# into one head commit and one fix commit, so the guard runs once for all of them and each case is still judged by its
+# own path in the refusal. no7 <name> <what the refusal names> <path> <head> <fix>; ok7 <name> <path> <head> <fix>.
+# Contents are printf %b strings (\0047 is an apostrophe); an empty one is no file.
+N7=(); W7=(); P7=(); V7=()
+put7() { rm -f -- "$W/repo/$1"; [ -z "$2" ] || { mkdir -p "$W/repo/${1%/*}"; printf '%b' "$2" >"$W/repo/$1"; }; }
+add7() { N7+=("$1"); W7+=("$2"); P7+=("c7/${#P7[@]}/$3"); shift 3; V7+=("$@"); }
+no7() { add7 "$@"; }
+ok7() { local n="$1"; shift; add7 "$n" "" "$@"; }
+side7() { local i; for i in "${!P7[@]}"; do put7 "${P7[i]}" "${V7[i * $1 + $2]}"; done; g add -A -- c7; } # <values per case> <which>
+judge7() { local i a=() l s; for i in "${!P7[@]}"; do a+=(--allow "${P7[i]}"); done
+  r=$(run --findings "$W/rep.md" "${a[@]}"); l="$(grep 'suppression: ' "$W/out")"
+  check "the $1 cases of check 7 are refused together, reason suppression" eval '[ $r = 1 ] && [ -n "$l" ]'
+  for i in "${!P7[@]}"; do
+    if [ -n "${W7[i]}" ]; then s="c7/$i/${W7[i]}"; check "${N7[i]} -> refused" eval '[[ $l == *"$s"* ]]'
+    else s="c7/$i/"; check "${N7[i]} -> ok" eval '[ -n "$l" ] && [[ $l != *"$s"* ]]'; fi
+  done; }
+A=src/a.py; P=pyproject.toml; J=package.json; LC=" lint-config"
 # W1: what counts as quoted
 no7 "a noqa after a string with an apostrophe (W1 of #189)" "$A:1 noqa" $A 'x = 1\n' 'x = "don\0047t"  # noqa: E501\n'
 no7 "a real noqa after a quoted one (W1 of #189)" "$A:1 noqa" $A 'x = 1\n' 'x = g("# noqa")  # noqa\n'
@@ -918,19 +927,17 @@ no7 "a noqa between two apostrophes of one comment (W1 of #189)" "$A:1 noqa" $A 
 no7 "a noqa after the end of a multi-line string (W1 of #189)" "$A:2 noqa" $A 's = """a\nb"""\n' 's = """a\nb"""  # noqa\n'
 no7 "an eslint-disable after a // comment with an apostrophe (W1 of #189)" "src/a.ts:1 eslint-disable" src/a.ts 'f();\n' 'f(); // don\0047t eslint-disable-line, it\0047s fine\n'
 no7 "an eslint-disable after a template with an apostrophe (W1 of #189)" "src/a.ts:1 eslint-disable" src/a.ts 'f();\n' 'f(`don\0047t`); // eslint-disable-line, it\0047s fine\n'
-no7 "a disable after a shell string that ends in a backslash (W1 of #189)" "src/a.sh:1 shellcheck-disable" src/a.sh 'a\n' 'a \0047x\\\\\0047 # shellcheck disable=SC2086 \0047b\0047\n'
+no7 "a disable after a shell string that ends in a backslash (W1 of #189)" "src/a.sh:1 shellcheck-disable" src/a.sh 'a\n' 'a \0047x\\\0047 # shellcheck disable=SC2086 \0047b\0047\n'
 ok7 "a directive in a string that holds the other quote" $A 'x = 1\n' 'x = "it\0047s # noqa"\ny = \0047say "# noqa"\0047\n'
 ok7 "a directive in a string after \${#x} in a shell line" src/a.sh 'a\n' 'a "${#x}" ${x#y} "# noqa"\n'
 ok7 "two quoted shellcheck directives on one line" src/a.sh 'a\n' 'a "# shellcheck disable=SC1" "# shellcheck disable=SC2"\n'
 no7 "a real shellcheck directive after a quoted one" "src/a.sh:1 shellcheck-disable" src/a.sh 'a\n' 'a "# shellcheck disable=SC1" # shellcheck disable=SC2\n'
-part
 # W2, W6: every directive of a line is judged, against the line it replaces
 no7 "a kept noqa with a new type: ignore beside it (W2 of #189)" "$A:1 type-ignore" $A 'x = f()  # noqa: E501\n' 'x = f()  # noqa: E501  # type: ignore\n'
 no7 "a kept noqa with a second noqa beside it (W2 of #189)" "$A:1 noqa" $A 'x = f()  # noqa: E501\n' 'x = f()  # noqa: E501  # noqa: F401\n'
 ok7 "two kept directives on one line" $A 'x = f()  # noqa: E501  # type: ignore\n' 'x = g()  # noqa: E501  # type: ignore\n'
 ok7 "a blanket noqa narrowed to one rule (W6 of #189)" $A 'x = 1  # noqa\n' 'x = 1  # noqa: E501\n'
 ok7 "a blanket type: ignore narrowed to one code (W6 of #189)" $A 'x = 1  # type: ignore\n' 'x = 1  # type: ignore[assignment]\n'
-part
 ok7 "disable=all narrowed to one code (W6 of #189)" src/a.sh '# shellcheck disable=all\n' '# shellcheck disable=SC2086\n'
 no7 "one code widened to disable=all" "src/a.sh:1 shellcheck-disable" src/a.sh '# shellcheck disable=SC2086\n' '# shellcheck disable=all\n'
 no7 "a rule id added after a space" "$A:1 noqa" $A 'x = 1  # noqa: E501\n' 'x = 1  # noqa: E501 F401\n'
@@ -942,53 +949,85 @@ ok7 "@SuppressWarnings narrowed to one of two" src/A.java '@SuppressWarnings({"u
 no7 "an added line that looks like a +++ header (N2 of #189)" "$A:2 noqa" $A 'x = 1\n' '++ b/x.md\ny = 1  # noqa\n'
 no7 "a noqa in a file whose path has a space" "src/a b.py:1 noqa" 'src/a b.py' 'x = 1\n' 'x = 1  # noqa\n'
 
-part
 # W3, W4, W7 of PR 189: the lint part of a shared file is compared before and after the commit.
-P=pyproject.toml; J=package.json; LC=" lint-config"
 no7 "the last lint section deleted (W3 of #189)" "$P$LC" $P '[project]\nname = "x"\n\n[tool.ruff.lint]\nselect = ["E", "F"]\n' '[project]\nname = "x"\n'
 no7 "a lint section renamed (W3 of #189)" "$P$LC" $P '[tool.ruff.lint]\nselect = ["E"]\n' '[tool.zzruff.lint]\nselect = ["E"]\n'
 no7 "the whole pyproject.toml deleted with its lint section (W3 of #189)" "$P$LC" $P '[tool.ruff]\nline-length = 100\n' ''
-no7 "a pyproject.toml with a lint section in a folder with a space" "$P$LC" "a b/$P" '[tool.ruff]\nline-length = 100\n' '[tool.ruff]\nline-length = 200\n'
+no7 "a pyproject.toml with a lint section in a folder with a space" "a b/$P$LC" "a b/$P" '[tool.ruff]\nline-length = 100\n' '[tool.ruff]\nline-length = 200\n'
 no7 "eslintConfig deleted (W3 of #189)" "$J$LC" $J '{\n  "name": "x",\n  "eslintConfig": {"rules": {}}\n}\n' '{\n  "name": "x"\n}\n'
 no7 "an existing mypy override edited (W4 of #189)" "$P$LC" $P '[[tool.mypy.overrides]]\nmodule = "a"\n' '[[tool.mypy.overrides]]\nmodule = "a"\nignore_errors = true\n'
-part
 no7 "a dotted key under [tool]" "$P$LC" $P '[tool]\nx.y = 1\n' '[tool]\nx.y = 1\nruff.line-length = 200\n'
 no7 "a dotted key at the root" "$P$LC" $P 'a = 1\n' 'a = 1\ntool.ruff.line-length = 200\n'
 no7 "an inline table at the root" "$P$LC" $P 'a = 1\n' 'a = 1\ntool = { ruff = { line-length = 200 } }\n'
 no7 "a quoted section name" "$P$LC" $P 'a = 1\n' 'a = 1\n[tool."ruff"]\nline-length = 200\n'
 no7 "a rule after a nested array that looks like a header" "$P$LC" $P '[tool.ruff]\nx = [\n  ["a"],\n]\n' '[tool.ruff]\nx = [\n  ["a"],\n]\nignore = ["E"]\n'
-part
 no7 "a flake8 section of setup.cfg" "setup.cfg$LC" setup.cfg '[metadata]\nname = x\n[flake8]\nignore = E1\n' '[metadata]\nname = x\n[flake8]\nignore = E1,E2\n'
 no7 "a flake8 value line that looks like a header" "tox.ini$LC" tox.ini '[flake8]\nignore =\n  [x]\n  E1\n' '[flake8]\nignore =\n  [x]\n  E1\n  E2\n'
 ok7 "a new [project.urls] section right after a lint section" $P '[tool.ruff]\nline-length = 100\n' '[tool.ruff]\nline-length = 100\n\n[project.urls]\na = "b"\n'
 ok7 "a multi-line string that holds a lint header" $P 'a = 1\n' 'a = """\n[tool.ruff]\nx = 1\n"""\n'
 ok7 "a [metadata] change in setup.cfg beside [flake8]" setup.cfg '[metadata]\nname = x\n[flake8]\nignore = E1\n' '[metadata]\nname = y\n[flake8]\nignore = E1\n'
-part
 ok7 "a version bump with prettier as the last dev dependency (W7 of #189)" $J '{\n  "devDependencies": {\n    "prettier": "^3"\n  },\n  "version": "1.0.0"\n}\n' '{\n  "devDependencies": {\n    "prettier": "^3"\n  },\n  "version": "1.0.1"\n}\n'
 ok7 "a bump of the prettier dependency (W7 of #189)" $J '{"devDependencies": {"prettier": "^3.0.0"}}\n' '{"devDependencies": {"prettier": "^3.1.0"}}\n'
 no7 "a prettier key that names a shared config" "$J$LC" $J '{"prettier": "@a/b"}\n' '{"prettier": "@a/c"}\n'
 no7 "a package.json that no longer parses" "$J$LC" $J '{"name": "x"}\n' '{"name": "x",}\n'
-part
 for c in eslint.config.mts .prettierrc.mjs .prettierrc.toml .stylelintrc.cjs .rubocop_todo.yml; do
   no7 "a change to $c (N4 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
 done
+# Pass 2 of PR 189, W8: one case for each branch a mutant showed no row was holding.
+no7 "a noqa after an escaped apostrophe in a string" "$A:1 noqa" $A 'x = 1\n' 'x = \0047it\\\0047s\0047  # noqa isn\0047t\n'
+no7 "a directive after an escaped apostrophe outside a string" "src/a.sh:1 shellcheck-disable" src/a.sh 'a\n' 'a it\\\0047s # shellcheck disable=SC2086 it\0047s\n'
+no7 "a directive inside a backtick template" "src/a.ts:1 eslint-disable" src/a.ts 'f();\n' 'f(`// eslint-disable-line`);\n'
+no7 "a file-wide noqa that gains an id after a space" "$A:1 file-noqa" $A '# ruff: noqa: E501\n' '# ruff: noqa: E501 F401\n'
+no7 "a nosec that gains an id" "$A:1 nosec" $A 'x()  # nosec B101\n' 'x()  # nosec B101 B102\n'
+no7 "a type: ignore [a] that changes its code" "$A:1 type-ignore" $A 'x = 1  # type: ignore [a]\n' 'x = 1  # type: ignore [b]\n'
+no7 "a NOSONAR(a) that changes its rule" "src/a.ts:1 NOSONAR" src/a.ts 'f(); // NOSONAR(a)\n' 'f(); // NOSONAR(b)\n'
+no7 "noqa ids moved into parentheses, which ruff reads as blanket (N6 of #189)" "$A:1 noqa" $A 'x = 1  # noqa: E501\n' 'x = 1  # noqa (E501)\n'
+ok7 "a shellcheck directive that gains shell=bash" src/a.sh '# shellcheck disable=SC2086\n' '# shellcheck shell=bash disable=SC2086\n'
+ok7 "@SuppressWarnings written with value =" src/A.java '@SuppressWarnings("a")\n' '@SuppressWarnings(value = "a")\n'
+ok7 "a blanket eslint-disable with a reason narrowed to a rule" src/a.ts 'f(); // eslint-disable-line -- why\n' 'f(); // eslint-disable-line no-eval\n'
+ok7 "a kept noqa on a removed line that starts with --" $A '-- a  # noqa: E501\n' 'x = 1  # noqa: E501\n'
+no7 "a file under .semgrep/" ".semgrep/r.yml$LC" .semgrep/r.yml 'a\n' 'b\n'
+no7 "an empty new [tool.ruff]" "$P$LC" $P 'a = 1\n' 'a = 1\n[tool.ruff]\n'
+no7 "a [tool . ruff] header" "$P$LC" $P 'a = 1\n' 'a = 1\n[tool . ruff]\nx = 1\n'
+no7 "a [tool.yapf] section (N8 of #189)" "$P$LC" $P 'a = 1\n' 'a = 1\n[tool.yapf]\nx = 1\n'
+no7 "a lint section after a comment with a bracket" "$P$LC" $P 'a = 1 # [\n' 'a = 1 # [\n[tool.ruff]\nx = 1\n'
+no7 "a lint section after a string that never closes" "$P$LC" $P 'a = "x\n' 'a = "x\n[tool.ruff]\nx = 1\n'
+no7 "a lint section after a literal string that ends in a backslash" "$P$LC" $P 'a = \0047\0047\0047\\\0047\0047\0047\n' 'a = \0047\0047\0047\\\0047\0047\0047\n[tool.ruff]\nx = 1\n'
+ok7 "a lint header after an escaped quote in a multi-line string" $P 'a = 1\n' 'a = """\\"""\n[tool.ruff]\n"""\n'
+ok7 "a comment in a lint section of pyproject.toml" $P '[tool.ruff]\nx = 1\n' '[tool.ruff]\n# why\nx = 1\n'
+ok7 "a comment in a lint section of setup.cfg" setup.cfg '[flake8]\nx = 1\n' '[flake8]\n# why\nx = 1\n'
+no7 "an indented [flake8] header" "setup.cfg$LC" setup.cfg '[a]\n' '[a]\n [flake8]\nx = 1\n'
+ok7 "a version bump in a package.json with a byte order mark" $J '\0357\0273\0277{"version": "1"}\n' '\0357\0273\0277{"version": "2"}\n'
+no7 "a package.json that parses neither before nor after" "$J$LC" $J '{"a": 1,}\n' '{"a": 2,}\n'
+no7 "a lint section under a folder with a quote in its name" "a\"b/$P$LC" "a\"b/$P" '[tool.ruff]\nx = 1\n' '[tool.ruff]\nx = 2\n'
+for c in .clang-tidy clippy.toml .oxlintrc.json .isort.cfg .swiftlint.yml checkstyle.xml; do
+  no7 "a change to $c (N8 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
+done
+g checkout -q -f -B feat/sq "$BASE_OID"; side7 2 0; g commit -q -m head; prjson OPEN feat/sq "$(g rev-parse HEAD)" false
+side7 2 1; g commit -q -m fix; judge7 single-commit
 
 part
-# A merge is judged against git's own merge of its parents, or against the side that changed the lint part.
-m7() { # base ours theirs result
-  g checkout -q -f -B b7 "$BASE_OID"; put7 $J "$1"; g commit -q -m b; g checkout -q -f -B feat/sq; put7 $J "$2"; g commit -q --allow-empty -m o
-  prjson OPEN feat/sq "$(g rev-parse HEAD)" false "$(g rev-parse b7)"
-  g checkout -q -f b7; put7 $J "$3"; g commit -q --allow-empty -m t; tip "$(g rev-parse HEAD)"
-  g checkout -q -f feat/sq; g merge -q --no-commit b7 >/dev/null 2>&1; put7 $J "$4"; g commit -q -m m; run --findings "$W/rep.md" --allow $J; }
-E0='"eslintConfig": {"rules": {}}'; E1='"eslintConfig": {"rules": {"a": 2}}'
-jv() { printf '{\\n  "version": "%s",\\n  "name": "x",\\n  "main": "m",\\n  "type": "t",\\n  %s\\n}\\n' "$1" "$2"; }
-r=$(m7 "$(jv 1 "$E0")" "$(jv 2 "$E0")" "$(jv 3 "$E1")" "$(jv 3 "$E1")"); check "a merge that resolves a version conflict and takes the base's lint change -> ok" eq "$r" 0
-r=$(m7 "$(jv 1 "$E0")" "$(jv 2 "$E0")" "$(jv 3 "$E1")" "$(jv 3 "$E0")"); check "a merge that drops the base's lint change -> refused" \
-  eval '[ $r = 1 ] && grep -q "package.json lint-config" "$W/out"'
-r=$(m7 "$(jv 1 "$E0")" "$(jv 1 "$E0")" "$(jv 3 "$E0")" "$(jv 3 "$E1")"); check "a clean merge with a lint change slipped in -> refused" \
-  eval '[ $r = 1 ] && grep -q "package.json lint-config" "$W/out"'
-tip "$BASE_OID"
-g checkout -q -f feat/x
+# A path that is not valid UTF-8 cannot be read back, so a shared file there is refused. No file system call: macOS has no such name.
+g checkout -q -f -B feat/sq "$BASE_OID"; iadd 100644 "x$(printf '\377')/pyproject.toml" '[tool.ruff]'; g commit -q -m head
+prjson OPEN feat/sq "$(g rev-parse HEAD)" false; iadd 100644 "x$(printf '\377')/pyproject.toml" '[tool.black]'; g commit -q -m fix
+r=$(run --findings "$W/rep.md"); check "a lint section in a file whose path is not valid UTF-8 -> refused" eval '[ $r = 1 ] && grep "suppression:" "$W/out" | grep -aq lint-config'
+
+part
+# Merges: git's own merge of the parents, or the lint part of the only side that changed it. Values: base, ours, theirs, result.
+N7=(); W7=(); P7=(); V7=()
+jv() { printf '{\\n  "version": "%s",\\n  "name": "x",\\n  "main": "m",\\n  "type": "t",\\n  "eslintConfig": {\\n    "a": %s,\\n    "k": 0,\\n    "l": 0,\\n    "m": 0,\\n    "b": %s\\n  }\\n}\\n' "$@"; }
+ok7 "a merge with a version conflict that takes the base's lint change" $J "$(jv 1 0 0)" "$(jv 2 0 0)" "$(jv 3 1 0)" "$(jv 3 1 0)"
+ok7 "a merge with a version conflict that keeps the head's lint change" $J "$(jv 1 0 0)" "$(jv 2 1 0)" "$(jv 3 0 0)" "$(jv 3 1 0)"
+ok7 "a merge with a version conflict where both sides made one lint change" $J "$(jv 1 0 0)" "$(jv 2 1 0)" "$(jv 3 1 0)" "$(jv 3 1 0)"
+ok7 "a merge that keeps git's own merge of two lint changes and edits the version" $J "$(jv 1 0 0)" "$(jv 1 1 0)" "$(jv 1 0 1)" "$(jv 2 1 1)"
+no7 "a merge that drops the base's lint change" "$J$LC" $J "$(jv 1 0 0)" "$(jv 2 0 0)" "$(jv 3 1 0)" "$(jv 3 0 0)"
+no7 "a clean merge with a lint change slipped in" "$J$LC" $J "$(jv 1 0 0)" "$(jv 1 0 0)" "$(jv 3 0 0)" "$(jv 3 1 0)"
+no7 "a merge with conflicts that takes one of two lint changes" "$J$LC" $J "$(jv 1 0 0)" "$(jv 2 1 0)" "$(jv 3 2 0)" "$(jv 3 2 0)"
+g checkout -q -f -B b7 "$BASE_OID"; side7 4 0; g commit -q -m base; B7="$(g rev-parse HEAD)"
+g checkout -q -f -B feat/sq; side7 4 1; g commit -q -m ours; prjson OPEN feat/sq "$(g rev-parse HEAD)" false "$B7"
+g checkout -q -f b7; side7 4 2; g commit -q -m theirs; tip "$(g rev-parse HEAD)"
+g checkout -q -f feat/sq; g merge -q --no-commit b7 >/dev/null 2>&1; side7 4 3; g commit -q -m merge; judge7 merge
+notip; g checkout -q -f feat/x
 
 for opt in --findings --allow; do
   (cd "$W/repo" && perl -e 'alarm shift; exec @ARGV' 5 "$PG" 7 "$opt") >"$W/out" 2>&1; r=$?
