@@ -419,17 +419,24 @@ printf '#!/bin/bash\necho "caf\303\251 \342\234\223" $a\n' > "$R3/utf8.sh"
 printf '#!/bin/bash\necho $a\ncat <<EOF\nno end\n' > "$R3/heredoc.sh"
 printf '#!/bin/bash\necho $a\nexit 0\n' > "$R3/exit.sh"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
-# files that end without a newline or in the middle of something (PR 190 W1, W2, W4). The fakes flag the sentinel
-# of every file, as the real tools do for these; what they print besides depends on a word in the file.
+# files that end without a newline or in the middle of something (PR 190 W1, W2, W4, W5). The fake shellcheck flags
+# the sentinel, as the real one does for these, and sees an unfinished command only without it; the fake ruff asks
+# Python for the syntax. What they print besides depends on a word in the file.
 printf '#!/bin/bash\necho a &&' > "$R3/and.sh"                       # any next command completes it
 printf '#!/bin/bash\ncat <<E ||\nx\nE\n# end\n' > "$R3/or.sh"
 printf '#!/bin/bash\n[[ a ]] \\\n' > "$R3/backslash.sh"              # valid: the next line must stay blank
 printf '#!/bin/bash\necho $a' > "$R3/last.sh"
-printf '#!/bin/bash\nif true; then; echo x; fi\n' > "$R3/then.sh"    # shellcheck reports it and goes on
+printf '#!/bin/bash\nif true; then; echo x; fi\n' > "$R3/then.sh"    # the tool reports it and goes on
 printf '#!/bin/bash\n# SEVEN\n' > "$R3/seven.sh"
 printf '#!/bin/bash\n# FORGED\n' > "$R3/forged.sh"
 printf '#!/bin/bash\n)\n' > "$R3/other.sh"                          # bash cannot parse it with or without the sentinel
-printf 'def f(a=[]): g()' > "$R3/last.py"                         # `g()pass` would be a syntax error
+printf '#!/bin/bash\nshopt -s extglob\nrm -- !(keep)\necho a &&\n' > "$R3/extglob.sh"  # bash -n rejects this with any ending
+printf '#!/bin/bash\necho a\n# shellcheck source=/dev/null\n' > "$R3/dangling.sh"  # complete, though shellcheck objects
+printf '#!/bin/bash\n# FORGED\necho a &&\n' > "$R3/forged2.sh"
+printf '#!/bin/bash\ntouch "%s/ran"\n' "$W" > "$R3/runs.sh"
+printf '#!/bin/bash\ngrep "$p[0-9]" "$10"\n' > "$R3/valid.sh"
+printf 'if f: \\\n' > "$R3/cut.py"
+printf 'def f(a=[]): g()' > "$R3/last.py"                         # `g()while` would be a syntax error
 printf '#!/bin/zsh\n# ZSH\necho a &&' > "$R3/zsh.sh"
 printf 'x = 1\n@foo\n' > "$R3/deco.py"
 printf 'x = 1 \\\n' > "$R3/slash.py"
@@ -443,8 +450,10 @@ cat > "$W/bin6/shellcheck" <<'EOF2'
 [ "$1" = "--version" ] && exit 0
 f=""; for a in "$@"; do f="$a"; done
 n=$(grep -n __tool_step_end "$f" | cut -d: -f1)
+if [ -z "$n" ]; then grep -qE '(&&|\|\||source=/dev/null)$' "$f" && echo "$f:1:1: error: unfinished [SC1072]"; exit 1; fi
+grep -q 'extglob' "$f" && echo "$f:4:6: warning: a result [SC2086]"
 if grep -q FORGED "$f"; then printf '%s:1:1: note: a name\f%s:%s:6: note: sentinel [SC2086]\n' "$f" "$f" "$n"; exit 1; fi
-if grep -q SEVEN "$f"; then for c in 1017 1018 1045 1082 1102 1103 1128; do echo "$f:1:1: error: harmless [SC$c]"; done; fi
+if grep -q SEVEN "$f"; then for c in 1017 1018 1045 1082 1102 1103 1128 1037 1087; do echo "$f:1:1: error: harmless [SC$c]"; done; fi
 if grep -q ZSH "$f"; then echo "$f:1:1: error: only sh, bash, dash and ksh [SC1071]"; fi
 if grep -q 'then;' "$f"; then echo "$f:2:14: error: no ; after then [SC1051]"; fi
 echo "$f:$n:6: note: sentinel [SC2086]"
@@ -456,17 +465,30 @@ cat > "$W/bin6/ruff" <<'EOF2'
 f=""; for a in "$@"; do f="$a"; done
 n=$(grep -n __tool_step_end "$f" | cut -d: -f1)
 if grep -q FORGED "$f"; then printf '%s:1:1: E722 a name\f%s:%s:21: B006 sentinel\n' "$f" "$f" "$n"; exit 1; fi
+"$REAL_PY" -c 'import sys; compile(open(sys.argv[1]).read(), "f", "exec")' "$f" 2>/dev/null || echo "$f:1:1: error[invalid-syntax] x"
 if grep -q SKIPPED "$f"; then echo "warning: Failed to lint x" >&2; echo "$f:1:1: error[invalid-syntax] x"; fi
 echo "$f:$n:21: B006 sentinel"
 exit 1
 EOF2
+sed -i.bak "s|\"\$REAL_PY\"|\"$PY\"|" "$W/bin6/ruff"
 chmod +x "$W/bin6/shellcheck" "$W/bin6/ruff"; warm "$W/bin6/shellcheck" "$W/bin6/ruff"
 out=$(cd "$R3" && PATH="$W/bin6:$PATH" "$PY" "$T" run "$H6" "$H7")
 line   "ends: a shell file that ends in && is unfinished"      "$out" "tool-error shellcheck syntax and.sh"
 line   "ends: one that ends in || before a heredoc and a comment" "$out" "tool-error shellcheck syntax or.sh"
 line   "ends: an SC1 error with the sentinel is still syntax"  "$out" "tool-error shellcheck syntax then.sh"
-noline "ends: the seven harmless SC1 errors are not syntax"    "$out" "^tool-error shellcheck .*seven.sh$"
-noline "ends: a file bash cannot parse at all is left to the tool" "$out" "^tool-error shellcheck .*other.sh$"
+noline "ends: the harmless SC1 errors are not syntax"    "$out" "^tool-error shellcheck .*seven.sh$"
+noline "ends: a file only bash cannot parse is no error"       "$out" "^tool-error shellcheck .*other.sh$"
+noline "ends: a file that ends in a directive is complete"     "$out" "^tool-error shellcheck .*dangling.sh$"
+line   "ends: unfinished, and bash rejects it anyway"          "$out" "tool-error shellcheck syntax extglob.sh"
+has    "ends: the results of an unfinished file print"         "$out" "extglob.sh:4 shellcheck SC2086"
+line   "ends: an incomplete file keeps its reason"             "$out" "tool-error shellcheck incomplete forged2.sh"
+[ ! -e "$W/ran" ] && ok || bad "ends: the step ran a script of the change"
+for f in deco slash slash2 cut; do line "ends: $f.py is a syntax error" "$out" "tool-error ruff syntax $f.py"; done
+noline "ends: a valid Python file with no newline is checked"  "$out" "^tool-error ruff .*last.py$"
+mkdir -p "$W/bin7"; for c in git sh grep cut sed touch dirname; do ln -s "$(command -v "$c")" "$W/bin7/$c"; done
+cp "$W/bin6/shellcheck" "$W/bin7/shellcheck"; warm "$W/bin7/shellcheck"
+out2=$(cd "$R3" && PATH="$W/bin7" "$PY" "$T" run "$H6" "$H7")
+line   "ends: with no bash an unfinished file still shows"     "$out2" "tool-error shellcheck syntax and.sh"
 line   "ends: a shell it does not support is named first"      "$out" "tool-error shellcheck unsupported zsh.sh"
 line   "a form feed in a message starts no result (shellcheck)" "$out" "tool-error shellcheck incomplete forged.sh"
 line   "a form feed in a message starts no result (ruff)"      "$out" "tool-error ruff incomplete forged.py"
@@ -488,9 +510,9 @@ if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1
   has  "real shellcheck: a UTF-8 file under a UTF-8 locale" "$out" "utf8.sh:2 shellcheck SC2086"
   has  "real shellcheck: and its results print"            "$out" "bom.sh:2 shellcheck SC2086"
   out=$(cd "$R3" && "$PY" "$T" run "$H6" "$H7")
-  for f in and or then other; do line "real shellcheck: $f.sh is a syntax error" "$out" "tool-error shellcheck syntax $f.sh"; done
+  for f in and or then other extglob; do line "real shellcheck: $f.sh is a syntax error" "$out" "tool-error shellcheck syntax $f.sh"; done
   has  "real shellcheck: a result on a last line with no newline" "$out" "last.sh:2 shellcheck SC2086"
-  noline "real shellcheck: and that file is checked in full"  "$out" "^tool-error shellcheck .*(last|backslash|seven|forged).sh$"
+  noline "real shellcheck: and that file is checked in full"  "$out" "^tool-error shellcheck .*(last|backslash|seven|forged|runs|valid|dangling).sh$"
   out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
   has  "real shellcheck: forced colour changes nothing"    "$out" "stopped.sh:2 shellcheck SC2086"
   for opts in '--include=SC2086' '-e SC1072,SC1073,SC1089' '-f json'; do
@@ -505,7 +527,7 @@ if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   line "real ruff: a duplicate parameter is syntax too"    "$out" "tool-error ruff syntax dup.py"
   has  "real ruff: and its results print"                  "$out" "dup.py:1 ruff B006"
   out=$(cd "$R3" && "$PY" "$T" run "$H6" "$H7")
-  for f in deco slash slash2; do line "real ruff: $f.py is a syntax error" "$out" "tool-error ruff syntax $f.py"; done
+  for f in deco slash slash2 cut; do line "real ruff: $f.py is a syntax error" "$out" "tool-error ruff syntax $f.py"; done
   has  "real ruff: a result on a last line with no newline" "$out" "last.py:1 ruff B006"
   noline "real ruff: and a valid file is checked in full"  "$out" "^tool-error ruff .*(last|forged|both).py$"
   out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
