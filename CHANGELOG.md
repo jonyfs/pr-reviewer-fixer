@@ -13,8 +13,8 @@ Closes the notes the PR 188 review declared as assumptions about later tool rele
   Without that result the file is a `tool-error`: `unsupported`, `syntax`, `skipped`, or the new reason `incomplete`
   when the tool stopped and said nothing. An SC1xxx error is still `syntax`; the codes that are not grammar
   errors no longer decide whether the file was read, only the sentinel does. A file that ends in the middle of a
-  command (`a &&`, a decorator with nothing under it) is still `syntax`: a shell file that `bash -n` rejects
-  (it runs nothing) is also read without the sentinel. `$a[0]` and `$10`, valid shell, are no longer `syntax`.
+  command (`a &&`, a decorator with nothing under it) is still `syntax`: the file is also read without the
+  sentinel (a shell file only when `bash -n`, which runs nothing, rejects it). `$a[0]` and `$10`, valid shell, are no longer `syntax`.
 - **The tools run with an allowlisted environment** (PR 188 N3): `PATH`, `HOME`, the temporary folders, the locale,
   `XDG_DATA_HOME` and the settings of pyenv, asdf and mise. A setting a later release starts to read cannot change the output.
 

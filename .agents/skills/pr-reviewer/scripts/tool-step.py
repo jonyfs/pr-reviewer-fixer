@@ -33,14 +33,15 @@ USAGE
         timeout      the tool ran past its time on this file
         budget       the step ran past its whole budget before this file
         syntax       the tool reported a syntax error (ruff `invalid-syntax`, a shellcheck SC1xxx error), or
-                     the shell file ends in the middle of a command (`a &&`)
+                     the file ends in the middle of something (`a &&`)
         incomplete   the tool stopped before the end of the file and said nothing about why
         skipped      ruff skipped the file (one that is not UTF-8)
         unsupported  shellcheck does not support the file's shell (a zsh or fish shebang)
       A file git cannot read prints `tool-error git unreadable <path>`. The reason comes before the path,
       which can hold spaces. Each file is passed with a sentinel line at its end that the fixed rule set
-      must flag: without that result the file was not checked in full. A shell file `bash -n` rejects (it runs
-      nothing) is also read without the sentinel, which would hide an unfinished last command. Tools run with a minimal
+      must flag: without that result the file was not checked in full. The file is also read without
+      the sentinel, which can hide an unfinished end (a shell file only when `bash -n`, which runs nothing,
+      rejects it). Tools run with a minimal
       environment (no setting of theirs reaches them) and colour off.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
@@ -117,11 +118,9 @@ SHELLCHECK_RULES = ("SC2086", "SC2155", "SC2164", "SC2015")
 # flag (SC2086 for shellcheck, B006 for ruff). Without the sentinel's result the tool stopped early or skipped
 # the file, whatever it printed, and the file is a `tool-error`; a stop a later release adds fails closed too.
 # The sentinel's lines come after the file's own, so they are never a changed line and never a result.
-# A file whose last construct is unfinished must not be completed by what follows it. In Python the `while` sees
-# to that: after a decorator, a backslash, a one-line `if x:` or an open block it is a syntax error. In shell
-# nothing can (any command completes `a &&`), so check_shell() also reads the file without the sentinel.
-SENTINEL = {".sh": b"\necho $__tool_step_end\n", ".py": b"while 0:\n    pass\ndef __tool_step_end(a=[]):\n    pass\n"}
-SENTINEL_LINE = {".sh": 2, ".py": 3}  # where in SENTINEL the flagged line is
+# The sentinel can also complete a file whose last construct is unfinished (`a &&`, a decorator, a backslash),
+# which hides its syntax error, so check_file() reads the file without the sentinel too.
+SENTINEL = {".sh": b"\necho $__tool_step_end\n", ".py": b"\ndef __tool_step_end(a=[]):\n    pass\n"}
 SENTINEL_RULE = {"shellcheck": "SC2086", "ruff": "B006"}
 # shellcheck runs with every check on, and only SHELLCHECK_RULES become results. An SC1xxx code at `error`
 # severity is a syntax error, whether or not shellcheck went on after it: `unsupported` for SC1071 (a shell it
@@ -439,14 +438,14 @@ def check(tool, argv, changed_lines, end):
     return ruff_lines(text, err, changed_lines, end)
 
 
-def check_shell(argv, plain, changed_lines, end):
-    """check() for a shell file. The sentinel completes a file that ends in `a &&`, so when bash cannot parse
-    the file as it is (`-n` runs nothing), shellcheck also reads it without the sentinel, and an error it
-    finds there counts. A file bash accepts is complete, even where shellcheck alone objects (a directive as
-    the last line). A file bash rejects for another reason, or no bash at all, only costs the second run."""
-    found, why = check("shellcheck", argv, changed_lines, end)
-    if why is None and run_tool(["bash", "-n", plain])[0] != 0:
-        why = check("shellcheck", argv[:-1] + [plain], {}, 0)[1]
+def check_file(tool, argv, plain, changed_lines, end):
+    """check() on the copy with the sentinel, then on the plain one: an error the tool finds only there means the
+    sentinel completed the file's last construct. For shell the second run is skipped when bash parses the plain
+    copy (`-n` runs nothing): that file is complete, even where shellcheck alone objects (a directive as the last
+    line). With no bash, or where bash rejects valid shell, that objection is a false `syntax`: it fails closed."""
+    found, why = check(tool, argv, changed_lines, end)
+    if why is None and (tool == "ruff" or run_tool(["bash", "-n", plain])[0] != 0):
+        why = check(tool, argv[:-1] + [plain], {}, 0)[1]
         if why == "incomplete":  # there is no sentinel to find
             why = None
     return found, why
@@ -485,14 +484,13 @@ def cmd_run(base, head):
                 # No newline is added or removed, so every line number holds.
                 data = SC_DIRECTIVE.sub(lambda m: re.sub(rb"(?<![\w-])disable=", b"ignored-disable=", m.group(0)), data)
             local = os.path.join(tmp, "f%d%s" % (i, ext))
-            if ext == ".sh":
-                with open(local + ".plain.sh", "wb") as f:
-                    f.write(data)
-            if not data.endswith(b"\n"):
+            if not data.endswith(b"\n"):  # never a second one: a blank line would complete a last backslash
                 data += b"\n"
+            with open(local + ".plain" + ext, "wb") as f:
+                f.write(data)
             with open(local, "wb") as f:
                 f.write(data + SENTINEL[ext])
-            (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + SENTINEL_LINE[ext]))
+            (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + 2))
         # Each file's results print as soon as its tool returns, so a later timeout loses nothing.
         deadline = time.monotonic() + STEP_BUDGET
         jobs = []
@@ -515,10 +513,8 @@ def cmd_run(base, head):
             if time.monotonic() > deadline:
                 print("tool-error %s budget %s" % (tool, show(path)))
                 continue
-            if tool == "shellcheck":
-                found, why = check_shell(argv, argv[-1] + ".plain.sh", changed[path], end)
-            else:
-                found, why = check(tool, argv, changed[path], end)
+            plain = argv[-1] + ".plain" + os.path.splitext(argv[-1])[1]
+            found, why = check_file(tool, argv, plain, changed[path], end)
             for ln, rule, msg in sorted(found):
                 print("%s:%d %s %s %s" % (show(path), ln, tool, rule, msg))
             if why:
