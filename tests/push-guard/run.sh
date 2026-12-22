@@ -1022,6 +1022,34 @@ no7 "a [tool.basedpyright] section (N10 of #189)" "$P$LC" $P '[tool.basedpyright
 for c in .style.yapf .clang-format .clippy.toml; do
   no7 "a change to $c (N9, N10 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
 done
+# Pass 4 of PR 189, W9: conditions that no case held.
+no7 "a last lint line changed in a pyproject.toml with no final newline (W9 of #189)" "$P$LC" $P '[tool.ruff]\nline-length = 100' '[tool.ruff]\nline-length = 200'
+no7 "a lint section after a \0047 string that holds a bracket (W9 of #189)" "$P$LC" $P 'a = \0047[\0047\n[tool.ruff]\nx = 1\n' 'a = \0047[\0047\n[tool.ruff]\nx = 2\n'
+no7 "a lint change above a last comment with no newline (W9 of #189)" "$P$LC" $P '[tool.ruff]\nx = 1\n# end' '[tool.ruff]\nx = 2\n# end'
+ok7 "a blank line in a lint section of pyproject.toml (W9 of #189)" $P '[tool.ruff]\nx = 1\ny = 1\n' '[tool.ruff]\nx = 1\n\ny = 1\n'
+ok7 "a new package.json with no lint key (W9 of #189)" $J '' '{"name": "x"}\n'
+ok7 "a blank line in a lint section of setup.cfg (W9 of #189)" setup.cfg '[flake8]\nx = 1\ny = 1\n' '[flake8]\nx = 1\n\ny = 1\n'
+ok7 "a trailing space in a lint section of setup.cfg" setup.cfg '[flake8]\nx = 1\n' '[flake8]\nx = 1 \n'
+ok7 "an indented comment in a flake8 value (W9 of #189)" setup.cfg '[flake8]\nignore =\n  E1\n' '[flake8]\nignore =\n  # why\n  E1\n'
+ok7 "a directive in a string after \$# in a shell line (W9 of #189)" src/a.sh 'a\n' 'a $# "# noqa"\n'
+no7 "a rule id after a space, then one after a comma (W9 of #189)" "$A:1 noqa" $A 'x = 1  # noqa: E501 F401\n' 'x = 1  # noqa: E501 F401, E722\n'
+no7 "a change to _clang-format (N12 of #189)" "_clang-format$LC" _clang-format 'a\n' 'b\n'
+# A directive with ids widened to a blanket one, for each spelling: its own words are never rule ids.
+for c in 'file-noqa|src/a.py|# ruff: noqa: E501|# ruff: noqa' \
+  'file-noqa|src/a.py|# flake8: noqa: E501|# flake8: noqa' \
+  'type-ignore|src/a.py|x = 1  # type: ignore[a]|x = 1  # type: ignore' \
+  'nosec|src/a.py|x()  # nosec B101|x()  # nosec' \
+  'eslint-disable|src/a.ts|// eslint-disable-next-line no-eval|// eslint-disable-next-line' \
+  'eslint-disable|src/a.ts|/* eslint-disable no-eval */|/* eslint-disable */' \
+  'SuppressWarnings|src/A.java|@SuppressWarnings("a")|@SuppressWarnings("all")' \
+  'pragma-warning|src/A.cs|#pragma warning disable CS1|#pragma warning disable' \
+  'NOSONAR|src/a.ts|f(); // NOSONAR(a)|f(); // NOSONAR' \
+  'rubocop-disable|src/a.rb|x # rubocop:disable A/B|x # rubocop:disable all' \
+  'rubocop-disable|src/a.rb|x # rubocop:disable A/B|x # rubocop:disable' \
+  'nolint|src/a.go|x() //nolint:a|x() //nolint' \
+  'nolint|src/a.go|x() //nolint:a|x() //nolint:all'; do
+  IFS='|' read -r k f o n <<<"$c"; no7 "a blanket: $o to $n" "$f:1 $k" "$f" "$o\n" "$n\n"
+done
 g checkout -q -f -B feat/sq "$BASE_OID"; side7 2 0; g commit -q -m head; prjson OPEN feat/sq "$(g rev-parse HEAD)" false
 side7 2 1; g commit -q -m fix; judge7 single-commit
 
@@ -1034,6 +1062,9 @@ r=$(run --findings "$W/rep.md"); check "a lint section in a file whose path is n
 g checkout -q -f -B feat/sq "$BASE_OID"; prjson OPEN feat/sq "$BASE_OID" false
 printf 'y = 1\n' >"$W/repo/src/b.py"; g add -- src/b.py; g commit -q -m older; printf 'y = 1  # noqa\n' >"$W/repo/src/b.py"; g commit -q -am newer
 r=$(run --findings "$W/rep.md" --allow src/b.py); check "a noqa in the newer of two commits -> refused (N11 of #189)" eval '[ $r = 1 ] && grep "suppression:" "$W/out" | grep -q "src/b.py:1 noqa"'
+# At the root of the repository: a batch case sits in a folder of its own.
+g checkout -q -f -B feat/sq "$BASE_OID"; prjson OPEN feat/sq "$BASE_OID" false; iadd 100644 .semgrep/r.yml 'rules: []'; g commit -q -m rules
+r=$(run --findings "$W/rep.md" --allow .semgrep/r.yml); check "a file under .semgrep/ at the root -> refused (W9 of #189)" eval '[ $r = 1 ] && grep "suppression:" "$W/out" | grep -qF ".semgrep/r.yml lint-config"'
 
 part
 # Merges: git's own merge of the parents, or the lint part of the only side that changed it. Values: base, ours, theirs, result.

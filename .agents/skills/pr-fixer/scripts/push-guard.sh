@@ -364,7 +364,7 @@ const KINDS = [
 ];
 const DOC = /\.(md|markdown|rst|txt|adoc)$/i;
 const WORDS = new Set(["noqa", "ruff", "flake8", "disable", "type", "ignore", "eslint-disable", "eslint-disable-next-line",
-  "eslint-disable-line", "suppresswarnings", "pragma", "warning", "shellcheck", "nosonar", "nosec", "rubocop", "nolint",
+  "eslint-disable-line", "suppresswarnings", "pragma", "warning", "nosonar", "nosec", "rubocop", "nolint",
   "all", "value"]);
 // True when s[from..to) sits whole inside one quoted string that closes on this line. Read from the left, one
 // quote open at a time. Every doubt answers false, so the directive counts: after a comment opener nothing is
@@ -431,8 +431,8 @@ const CONFIG = new Set(["ruff.toml", ".ruff.toml", ".shellcheckrc", "shellcheckr
   ".markdownlint.jsonc", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint-cli2.jsonc",
   ".markdownlint-cli2.yaml", ".markdownlintignore", ".vale.ini", ".yamllint", ".yamllint.yml", ".yamllint.yaml",
   ".eslintignore", ".stylelintignore", ".prettierignore", "biome.json", "biome.jsonc", ".pre-commit-config.yaml",
-  ".clang-tidy", ".clang-format", ".style.yapf", "clippy.toml", ".clippy.toml", ".oxlintrc.json", ".isort.cfg",
-  ".swiftlint.yml", "checkstyle.xml"]);
+  ".clang-tidy", ".clang-format", "_clang-format", ".style.yapf", "clippy.toml", ".clippy.toml", ".oxlintrc.json",
+  ".isort.cfg", ".swiftlint.yml", "checkstyle.xml"]);
 const isConfig = (p) => { const b = p.split("/").pop();
   return CONFIG.has(b) || /^\.(eslint|prettier|stylelint)rc(\.(js|cjs|mjs|ts|cts|mts|json|json5|yml|yaml|toml))?$/.test(b) ||
     /^(eslint|prettier|stylelint)\.config\.(js|mjs|cjs|ts|mts|cts)$/.test(b) || /^(.*\/)?\.semgrep\//.test(p); };
