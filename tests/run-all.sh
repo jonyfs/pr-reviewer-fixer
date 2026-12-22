@@ -212,6 +212,7 @@ sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guar
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "tool-step.py"                             env TEST_TAG="${P}run" bash "$HERE/tool-step/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "fetch-feedback.py"                        env TEST_TAG="${P}run" python3 "$HERE/feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
+start "close-feedback.py"                       env TEST_TAG="${P}run" python3 "$HERE/close-feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "behaviour-diff.sh"                        env TEST_TAG="${P}run" bash "$HERE/behaviour-diff/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "review eval scorer"                       env TEST_TAG="${P}run" bash "$HERE/eval/selftest.sh"
 start "lens eval cases well formed"              python3 -I "$HERE/eval/lens_check.py" "$HERE/eval/lens/cases"
@@ -517,11 +518,15 @@ for check in \
   "pr-reviewer/references/report-contract.md|a \`binding\` file (instruction files, the constitution, contributing guides) can justify|a blocking finding that cites a rule needs a binding file (slice 2)" \
   "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
   "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
-  "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered trusted reviewer feedback to the fixer at a PASSED head" \
+  "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered feedback to the fixer at a PASSED head" \
+  "pr-reviewer/references/harness-loop.md|Exit 0 means no review is owed: go to step 5|a PASSED head invoked by a person still reaches its checks and comments (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|issue, never a push.|a comment by an author without write access never causes a push (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|by hand, and never before the verdict|a thread is resolved only after the PASSED verdict (0.40.0)" \
+  "pr-fixer/references/comment-triage.md|A security claim that holds is not filed, since an issue is public|a security claim is never filed as a public issue (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|A comment never starts the loop. Only the person's invocation does|a comment alone never starts the loop" \
-  "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"Pending reviewer feedback\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
+  "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"After a PASSED verdict\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
   "pr-reviewer/references/harness-loop.md|do not dispatch and do not ask the|a spent budget at a PASSED head stops instead of asking extend or halt (PR 174 W2)" \
-  "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
+  "pr-reviewer/references/harness-loop.md|watch was the go-ahead, and the cycle budget and the limits in 1 bound it|a comment during the watch is worked inside the budget, without a second question (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Never \`git add -A\`, \`git add .\` or \`git commit -a\`|the delivery stages by name and never sweeps the tree (Claude Ship idea 3)" \

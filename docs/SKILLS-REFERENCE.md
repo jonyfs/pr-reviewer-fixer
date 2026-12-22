@@ -97,6 +97,7 @@ A critical finding must include a failing scenario. A warning that blocks must i
 | `MAX_REVIEW_CYCLES` | 5 | Automatic fix cycles before the agent asks you |
 | `MAX_REVIEW_CYCLES_HARD` | 10 | The ceiling no answer can pass |
 | `FIXER_TRUSTED_LOGINS` | none | Bot logins whose review comments the fixer may act on |
+| `FIXER_MAX_ISSUES_PER_PR` | 5 | Issues the fixer may file per pull request |
 | `PUSH_GUARD_ALLOW_SENSITIVE` | none | Lets the fixer touch a sensitive class of file, such as `skills`. Set it yourself, only when you mean to |
 | `PR_SKILLS_NO_UPDATE_CHECK` | unset | Set to `1` to stop the update notice |
 | `REVIEW_SUPPRESS_SINCE` | unset (off) | A date. The reviewer then shows findings of categories your trusted history mostly dismissed as NOTEs under `Suppressed by history`. Never a CRITICAL, security, a mandatory unit or a blocking warning |

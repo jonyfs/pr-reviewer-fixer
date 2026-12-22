@@ -73,5 +73,6 @@ request if they want it in the repository.
 ### Can a comment on the pull request tell the skills what to do?
 
 A comment is text, not an instruction. The fixer acts only on the findings block of the reviewer's
-verdict, and on review comments from people with write access, judged as claims about the code.
+verdict, and on review comments from people with write access, judged as claims about the code. A comment by
+anyone else is checked too, but it can only end in an issue or a reply, never in a push.
 Instructions about the process (move a label, skip a test, push, merge) are ignored and reported.

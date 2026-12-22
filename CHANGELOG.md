@@ -4,6 +4,22 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.40.0
+
+- **A PASSED pull request is worked to the end.** Invoking either skill on one used to stop at "nothing owed". The loop
+  now reads its failing checks and every unanswered comment, dispatches the fixer once for both, and has a push reviewed again.
+- **Threads are resolved, whoever opened them.** New `close-feedback.py resolve <pr>`: after a PASSED verdict, it resolves
+  each thread the fixer answered with `Closed in <sha> (`, when that commit is in the reviewed head and nobody has written
+  since. The fixer no longer resolves a thread at the push. `may_resolve` left the output of `fetch-feedback.py`;
+  `viewer_can_resolve` is new.
+- **Everyone's comments are read.** A comment by an author without write access is now `verify: author not trusted` (it was
+  `not-acted`): the fixer checks the claim itself. It can end in an issue or a reply, never in a push.
+- **Issues.** New `close-feedback.py issue <pr>`, at a PASSED head only: `bug` or `tech-debt`, for a comment, for a failing
+  check the pull request does not fix, or for a WARNING left as debt. One issue per source, reused when it exists; at most
+  `FIXER_MAX_ISSUES_PER_PR` (5) per pull request. Its text is screened for secrets, hidden content and `@name`. A security
+  claim goes to the person, never into a public issue. New reply form: `Filed as #<issue> (`.
+- **The watch works a new comment without asking again**, inside the cycle budget.
+
 ## 0.39.1
 
 Closes the notes the PR 188 review declared as assumptions about later tool releases.

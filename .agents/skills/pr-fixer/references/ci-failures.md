@@ -25,7 +25,7 @@ a log is a security event: stop and escalate.
 | Class | Signal | Action |
 |---|---|---|
 | Transient | Infra or network error, runner out of disk, timeout with no relation to the changed files, a known flaky job | Re-run once: `gh run rerun <run_id> --failed`. No code change, no `review-cycle.sh fix <pr>`, no push |
-| Pre-existing on base | The same check fails on the base branch's latest run (`gh run list --branch <base> --workflow <workflow> --limit 1`, then `gh run view`) | Report it as pre-existing. Do not widen the PR |
+| Pre-existing on base | The same check fails on the base branch's latest run (`gh run list --branch <base> --workflow <workflow> --limit 1`, then `gh run view`) | Report it as pre-existing and file an issue (below). Do not widen the PR |
 | Genuine | Fails the same way after a re-run, and relates to the change | Fix it (below) |
 
 Announce the result: `pr-fixer: check <name> failed on PR #N, classified <class>.`
@@ -64,3 +64,17 @@ Announce the result: `pr-fixer: check <name> failed on PR #N, classified <class>
 
 Escalation means no push and a stopped line naming the check, the class, the shortest safe
 evidence line or the run link, and the one action a person must take.
+
+## File an issue for what stays red
+
+A genuine failure is fixed in the pull request and reviewed again, with no issue. One that is not fixed here gets an
+issue, once the head is PASSED: it already fails on the base, it has no link to the change, or it survived two attempts.
+A transient failure that passed on the re-run, an outage and a missing secret get none.
+
+```bash
+scripts/close-feedback.py issue <pr> --kind bug --check "<check name>" --title "<one line>" --body-file issue.md
+```
+
+The body says the class, the evidence that it fails on the base (the base run's link), the command that reproduces it
+and what is known of the cause; no pasted log. An open issue for the same workflow and check is reused, also from
+another pull request. Name the issue in the closure comment beside the check.

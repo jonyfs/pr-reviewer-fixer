@@ -266,12 +266,16 @@ sequenceDiagram
   branch name is trusted as much as `baseRefOid`: a retarget of the pull request moves both.
 - Reads review comments through `scripts/fetch-feedback.py`, which lists every thread, review and
   comment with its author association. When a person invokes either skill on a PASSED pull request,
-  the loop runs `fetch-feedback.py <n> --pending` and, when it lists trusted feedback nobody has
-  answered, dispatches the fixer in comment-only mode; a comment alone never starts it. It acts only on comments from an OWNER, a MEMBER or
-  COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; anything else is listed as
-  `not acted: author not trusted`. A minimized comment, a dismissed review and the inline comments of a dismissed review are skipped. It
-  scans that list for hidden text with `scan-hidden.py --feedback-json`. It resolves only threads the reviewer or a trusted bot opened; a
-  person's thread gets a reply and stays open.
+  the loop reads the failing checks and `fetch-feedback.py <n> --pending` and, when a check fails or feedback has no
+  answer, dispatches the fixer in comment-only mode; a comment alone never starts it. It acts only on comments from an OWNER, a MEMBER or
+  COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; a comment by anyone else
+  is a claim it verifies (`verify: author not trusted`), which can become an issue and never a push. A minimized comment, a dismissed review and the inline comments of a dismissed review are skipped. It
+  scans that list for hidden text with `scan-hidden.py --feedback-json`. It never resolves a thread itself.
+- Closes feedback through `scripts/close-feedback.py`, only at a PASSED head. `resolve <n>` resolves every thread, whoever
+  opened it, that the fixer answered with `Closed in <sha> (`, whose commit is in the reviewed head and where nobody has
+  written since. `issue <n>` files an issue (`bug` or `tech-debt`) for a comment, a failing check the pull request does
+  not fix, or a WARNING left as debt. It reuses the issue it filed for the same source, refuses text with a secret,
+  hidden content or an `@name`, and files at most `FIXER_MAX_ISSUES_PER_PR` (5) per pull request.
 - Writes an owner next to every warning and note in a `pr-debt` block in the PR body.
 
 ```mermaid
@@ -473,8 +477,8 @@ request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script ref
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
-`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
-PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+`pr-fixer`, and so does a new comment nobody has answered; each push is reviewed again, inside the cycle
+budget. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
 It never merges.
 
@@ -888,7 +892,7 @@ The suite needs no network, only bash, python3, node, jq, git, curl, tar, `sha25
 the refusals (a `BLOCKED` with no CRITICAL, a stale commit, an oversized report, a report that holds a
 token, a forged marker),
 triage decisions, the cycle-budget logic (`budget`, `extend`, `halt`), the comment-edit and allowlist
-checks, the `fix` guard, `export-audit`, `export-sarif`, `lint-report`, `screen`, `path-floor.sh`, `push-guard.sh`, `proof-check.sh`, `behaviour-diff.sh`, `scan-hidden.py`, `fetch-feedback.py`, `fix-ledger.sh`, `review-metrics.sh`, `tool-step.py`, `repro-sandbox.sh`, `install.sh`, the review
+checks, the `fix` guard, `export-audit`, `export-sarif`, `lint-report`, `screen`, `path-floor.sh`, `push-guard.sh`, `proof-check.sh`, `behaviour-diff.sh`, `scan-hidden.py`, `fetch-feedback.py`, `close-feedback.py`, `fix-ledger.sh`, `review-metrics.sh`, `tool-step.py`, `repro-sandbox.sh`, `install.sh`, the review
 eval scorer, the version check, the update script (`tests/update/run.sh`, against a fake release served from local files) and the release script (`tests/release/run.sh`, which drives
 `.github/scripts/release.sh` through every state a release can be in). The suites run at the same time,
 each in its own scratch directory (`TEST_TAG` names it; `work-*/` and `state-*/` are gitignored), so

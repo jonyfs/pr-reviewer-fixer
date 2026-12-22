@@ -178,6 +178,43 @@ if args[:1] == ["api"] and "/contents/" in _fpath and _fpath.split("?")[0].endsw
     import base64
     sys.stdout.write(json.dumps({"type": "file", "encoding": "base64",
                                  "content": base64.b64encode(open(pf, "rb").read()).decode()})); sys.exit(0)
+# ---- close-feedback.py: the compare call and issues -------------------------------------------------
+#   compare.json        {"<sha>": "<status>"} for compare/<sha>...<head>; a sha it lacks is a 404
+#   issues.json         the issues as REST gives them; `issue create` appends to it
+#   issues-fail         the issue list exits 1
+#   issue-create-fail   `issue create` exits 1 and files nothing
+#   issue-create-mute   `issue create` exits 0 and prints no url
+#   moved-head          the head `pr view --json headRefOid` answers, while other reads keep pr.json's
+#   resolve-fail        resolveReviewThread exits 1; resolve-noop answers isResolved false
+def _issues():
+    f = os.path.join(d, "issues.json")
+    return json.load(open(f)) if os.path.exists(f) else []
+if args[:1] == ["api"] and "/compare/" in _fpath:
+    f = os.path.join(d, "compare.json")
+    sha, head = _fpath.split("/compare/")[1].split("...")
+    known_shas = json.load(open(f)) if os.path.exists(f) else {}
+    if sha not in known_shas or head != load()["headRefOid"]:
+        print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
+    _jq(_opt("--jq") or ".", {"status": known_shas[sha]}); sys.exit(0)
+if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/issues"):
+    if os.path.exists(os.path.join(d, "issues-fail")): sys.exit(1)
+    q = dict(kv.split("=") for kv in _fpath.split("?")[1].split("&"))
+    got = [i for i in _issues() if i["user"]["login"].lower() == q["creator"].lower() and q["state"] in ("all", i["state"])]
+    # gh prints an object a --jq filter yields on one line.
+    import subprocess
+    out = subprocess.run(["jq", "-c", _opt("--jq")], input=json.dumps(got), capture_output=True, text=True)
+    sys.stdout.write(out.stdout); sys.stderr.write(out.stderr); sys.exit(out.returncode)
+if args[:2] == ["issue", "create"]:
+    if os.path.exists(os.path.join(d, "issue-create-fail")):
+        print("HTTP 410: Issues are disabled for this repo", file=sys.stderr); sys.exit(1)
+    allx = _issues(); n = 100 + len(allx); url = "https://github.com/o/r/issues/%d" % n
+    allx.append({"number": n, "state": "open", "html_url": url, "title": _opt("--title"), "label": _opt("--label"),
+                 "body": open(_opt("--body-file"), encoding="utf-8").read(), "user": {"login": os.environ["FAKE_LOGIN"]}})
+    json.dump(allx, open(os.path.join(d, "issues.json"), "w"))
+    if not os.path.exists(os.path.join(d, "issue-create-mute")): print(url)
+    sys.exit(0)
+if args[:2] == ["pr", "view"] and _opt("--json") == "headRefOid" and os.path.exists(os.path.join(d, "moved-head")):
+    print(open(os.path.join(d, "moved-head")).read().strip()); sys.exit(0)
 if args[:2] == ["pr", "view"]:
     if not os.path.exists(p): sys.exit(1)
     pr = with_ids(load())
@@ -224,6 +261,14 @@ if args[:2] == ["api", "graphql"]:
     #   edited-by          "<id> <login>" per line: who edited that comment (default: its author)
     if not os.path.exists(p) or os.path.exists(os.path.join(d, "graphql-fail")): sys.exit(1)
     q = next((a[6:] for a in args if a.startswith("query=")), "")
+    if q.startswith("mutation"):
+        # Only the mutation known here answers; any other fails, so a write is never taken for a read.
+        if "resolveReviewThread(input:{threadId:$thread})" not in q or os.path.exists(os.path.join(d, "resolve-fail")):
+            print("fake gh: mutation refused", file=sys.stderr); sys.exit(1)
+        tid = next(a.split("=", 1)[1] for a in args if a.startswith("thread="))
+        pr = load(); t = next(t for t in pr["reviewThreads"] if t["id"] == tid)
+        t["isResolved"] = not os.path.exists(os.path.join(d, "resolve-noop")); save(pr)
+        print(json.dumps({"data": {"resolveReviewThread": {"thread": {"id": tid, "isResolved": t["isResolved"]}}}})); sys.exit(0)
     ff = next((k for k in ("Threads", "Reviews", "Comments") if "query FetchFeedback" + k + "(" in q), None)
     if ff:
         # fetch-feedback.py. pr.json "reviewThreads" and "reviews" hold the nodes as GraphQL gives
