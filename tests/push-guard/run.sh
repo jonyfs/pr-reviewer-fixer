@@ -1003,6 +1003,25 @@ no7 "a lint section under a folder with a quote in its name" "a\"b/$P$LC" "a\"b/
 for c in .clang-tidy clippy.toml .oxlintrc.json .isort.cfg .swiftlint.yml checkstyle.xml; do
   no7 "a change to $c (N8 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
 done
+# Pass 3 of PR 189, W8 and N10: the spellings that were still without a case.
+no7 "a nolint: x that gains a linter (W8 of #189)" "src/a.go:1 nolint" src/a.go 'x() // nolint: errcheck\n' 'x() // nolint: errcheck,gosec\n'
+no7 "a nosec: x that gains an id (W8 of #189)" "$A:1 nosec" $A 'x()  # nosec: B101\n' 'x()  # nosec: B101,B102\n'
+ok7 "a nolint: x that loses a linter" src/a.go 'x() // nolint: errcheck,gosec\n' 'x() // nolint: errcheck\n'
+no7 "noqa ids that lose their colon, which makes it blanket" "$A:1 noqa" $A 'x = 1  # noqa: E501\n' 'x = 1  # noqa E501\n'
+no7 "a rule id stuck to the last one (N10 of #189)" "$A:1 noqa" $A 'x = 1  # noqa: E501\n' 'x = 1  # noqa: E501F401\n'
+no7 "an eslint-disable-line turned into a next-line one (N10 of #189)" "src/a.ts:1 eslint-disable" src/a.ts '// eslint-disable-line no-eval\n' '// eslint-disable-next-line no-eval\n'
+no7 "an eslint-disable-next-line widened to the file (N10 of #189)" "src/a.ts:1 eslint-disable" src/a.ts '/* eslint-disable-next-line no-eval */\n' '/* eslint-disable no-eval */\n'
+no7 "a directive between two apostrophes of a /* comment (N10 of #189)" "src/a.ts:1 eslint-disable" src/a.ts 'f();\n' 'f(); /* don\0047t */ // eslint-disable-line, it\0047s fine\n'
+no7 "a [tool:isort] section of setup.cfg (N10 of #189)" "setup.cfg$LC" setup.cfg '[tool:isort]\nx = 1\n' '[tool:isort]\nx = 2\n'
+ok7 "a ; comment in a lint section of setup.cfg (N10 of #189)" setup.cfg '[flake8]\nx = 1\n' '[flake8]\n; why\nx = 1\n'
+ok7 "a section whose name only starts like a linter's, in setup.cfg" setup.cfg '[blacklist]\nx = 1\n' '[blacklist]\nx = 2\n'
+ok7 "a section whose name only starts like a linter's, in pyproject.toml" $P '[tool.blacklist]\nx = 1\n' '[tool.blacklist]\nx = 2\n'
+ok7 "an inline tool table with no linter in it" $P 'tool = { zz = 1 }\n' 'tool = { zz = 2 }\n'
+no7 "the stylelint key of package.json (N10 of #189)" "$J$LC" $J '{"stylelint": {"a": 1}}\n' '{"stylelint": {"a": 2}}\n'
+no7 "a [tool.basedpyright] section (N10 of #189)" "$P$LC" $P '[tool.basedpyright]\nx = 1\n' '[tool.basedpyright]\nx = 2\n'
+for c in .style.yapf .clang-format .clippy.toml; do
+  no7 "a change to $c (N9, N10 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
+done
 g checkout -q -f -B feat/sq "$BASE_OID"; side7 2 0; g commit -q -m head; prjson OPEN feat/sq "$(g rev-parse HEAD)" false
 side7 2 1; g commit -q -m fix; judge7 single-commit
 
@@ -1011,6 +1030,10 @@ part
 g checkout -q -f -B feat/sq "$BASE_OID"; iadd 100644 "x$(printf '\377')/pyproject.toml" '[tool.ruff]'; g commit -q -m head
 prjson OPEN feat/sq "$(g rev-parse HEAD)" false; iadd 100644 "x$(printf '\377')/pyproject.toml" '[tool.black]'; g commit -q -m fix
 r=$(run --findings "$W/rep.md"); check "a lint section in a file whose path is not valid UTF-8 -> refused" eval '[ $r = 1 ] && grep "suppression:" "$W/out" | grep -aq lint-config'
+# The newer of two commits comes first in the patch, so its last change ends at the next commit line.
+g checkout -q -f -B feat/sq "$BASE_OID"; prjson OPEN feat/sq "$BASE_OID" false
+printf 'y = 1\n' >"$W/repo/src/b.py"; g add -- src/b.py; g commit -q -m older; printf 'y = 1  # noqa\n' >"$W/repo/src/b.py"; g commit -q -am newer
+r=$(run --findings "$W/rep.md" --allow src/b.py); check "a noqa in the newer of two commits -> refused (N11 of #189)" eval '[ $r = 1 ] && grep "suppression:" "$W/out" | grep -q "src/b.py:1 noqa"'
 
 part
 # Merges: git's own merge of the parents, or the lint part of the only side that changed it. Values: base, ours, theirs, result.

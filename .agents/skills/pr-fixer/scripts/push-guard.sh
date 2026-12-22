@@ -431,7 +431,8 @@ const CONFIG = new Set(["ruff.toml", ".ruff.toml", ".shellcheckrc", "shellcheckr
   ".markdownlint.jsonc", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint-cli2.jsonc",
   ".markdownlint-cli2.yaml", ".markdownlintignore", ".vale.ini", ".yamllint", ".yamllint.yml", ".yamllint.yaml",
   ".eslintignore", ".stylelintignore", ".prettierignore", "biome.json", "biome.jsonc", ".pre-commit-config.yaml",
-  ".clang-tidy", "clippy.toml", ".clippy.toml", ".oxlintrc.json", ".isort.cfg", ".swiftlint.yml", "checkstyle.xml"]);
+  ".clang-tidy", ".clang-format", ".style.yapf", "clippy.toml", ".clippy.toml", ".oxlintrc.json", ".isort.cfg",
+  ".swiftlint.yml", "checkstyle.xml"]);
 const isConfig = (p) => { const b = p.split("/").pop();
   return CONFIG.has(b) || /^\.(eslint|prettier|stylelint)rc(\.(js|cjs|mjs|ts|cts|mts|json|json5|yml|yaml|toml))?$/.test(b) ||
     /^(eslint|prettier|stylelint)\.config\.(js|mjs|cjs|ts|mts|cts)$/.test(b) || /^(.*\/)?\.semgrep\//.test(p); };
