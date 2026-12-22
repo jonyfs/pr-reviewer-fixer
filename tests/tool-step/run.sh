@@ -238,6 +238,33 @@ line  "sentinel: a silent stop is incomplete"   "$out" "tool-error shellcheck in
 line  "sentinel: an SC1 error and no sentinel"  "$out" "tool-error shellcheck syntax with space.sh"
 line  "sentinel: ruff that checks nothing"      "$out" "tool-error ruff incomplete a.py"
 noline "env: no unlisted variable, and PATH, HOME, LC_*, PYENV_* do reach" "$out" "failed"
+# only the rule the sentinel must break, on the sentinel's own line, is the proof; and only an SC1xxx `error` is a
+# syntax error. The fakes also write down the variables they were given.
+mkdir -p "$W/bin5"
+cat > "$W/bin5/shellcheck" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+env | sed -n 's/^\([A-Za-z_]*\)=.*/\1/p' | grep -vE '^(_|PWD|SHLVL|OLDPWD|__CF.*)$' | sort > "${0%/*}/env"
+if grep -q "new line" "$f"; then echo "$f:$(grep -n __tool_step_end "$f" | cut -d: -f1):1: warning: other rule [SC2154]"; exit 1; fi
+echo "$f:1:1: warning: unknown key [SC1107]"; echo "$f:1:1: error: no shebang [SC2148]"
+exit 1
+EOF2
+cat > "$W/bin5/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:$(grep -n __tool_step_end "$f" | cut -d: -f1):1: E722 other rule"
+exit 1
+EOF2
+chmod +x "$W/bin5/shellcheck" "$W/bin5/ruff"; warm "$W/bin5/shellcheck" "$W/bin5/ruff"
+out=$(env -i PATH="$W/bin5:$PATH" HOME="$HOME" TMPDIR="$W" TMP="$W" TEMP="$W" LANG=C LANGUAGE=en LC_ALL=C SYSTEMROOT=x USERPROFILE=x \
+  PYENV_VERSION=x ASDF_DIR=x MISE_ENV=x RUFF_CONFIG=x SHELLCHECK_OPTS=x FORCE_COLOR=x VIRTUAL_ENV=x "$PY" "$T" run "$BASE" "$HEAD")
+line  "sentinel: another rule on its line is no proof"        "$out" "tool-error shellcheck incomplete keep.sh"
+line  "sentinel: an SC1 warning or an SC2 error is no syntax error" "$out" "tool-error shellcheck incomplete with space.sh"
+line  "sentinel: another ruff rule on its line is no proof"   "$out" "tool-error ruff incomplete a.py"
+[ "$(tr '\n' ' ' < "$W/bin5/env")" = "$(printf '%s\n' ASDF_DIR HOME LANG LANGUAGE LC_ALL MISE_ENV NO_COLOR PATH PYENV_VERSION SYSTEMROOT TEMP TMP TMPDIR USERPROFILE | sort | tr '\n' ' ')" ] \
+  && ok || bad "env: exactly the allowlisted variables reach the tool: [$(tr '\n' ' ' < "$W/bin5/env")]"
 
 # no changed shell or Python: nothing at all
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")

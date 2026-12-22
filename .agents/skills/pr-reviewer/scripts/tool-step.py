@@ -112,7 +112,7 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = ("SC2086", "SC2155", "SC2164", "SC2015")
-# Did the tool check the whole file? The copy it reads ends with a sentinel: two blank lines, then a line
+# Did the tool check the whole file? The copy it reads ends with a sentinel: blank lines, then a line
 # its fixed rule set must flag (SC2086 for shellcheck, B006 for ruff). The sentinel's result is the proof;
 # without it the tool stopped early or skipped the file, whatever it printed, and the file is a
 # `tool-error`. No list of stop codes is needed, so a stop a later release adds fails closed too. The
@@ -410,7 +410,7 @@ def ruff_lines(text, err, changed_lines, end):
     found, reason, reached = [], "skipped" if RUFF_SKIPPED.search(err) else None, False
     for line in text.splitlines():
         if RUFF_PARSE_ERROR.match(line):
-            reason = reason or "syntax"
+            reason = "syntax"
             continue
         m = re.match(r"^.*?:(\d+):\d+: (?:\w+\[)?([A-Z]+[0-9]+)\]? (?:\[\*\] )?(.*)$", line)
         if m and int(m.group(1)) == end and m.group(2) == SENTINEL_RULE["ruff"]:
@@ -453,10 +453,11 @@ def cmd_run(base, head):
                 # No newline is added or removed, so every line number holds.
                 data = SC_DIRECTIVE.sub(lambda m: re.sub(rb"(?<![\w-])disable=", b"ignored-disable=", m.group(0)), data)
             local = os.path.join(tmp, "f%d%s" % (i, ext))
-            n = data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+            # Three newlines leave at least two blank lines, whether or not the file ends with one, and put the
+            # sentinel four lines after the file's last newline.
             with open(local, "wb") as f:
-                f.write(data + (b"\n" if data and not data.endswith(b"\n") else b"") + b"\n\n" + SENTINEL[ext])
-            (pys if ext == ".py" else shells).append((path, local, n + 3))
+                f.write(data + b"\n\n\n" + SENTINEL[ext])
+            (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + 4))
         # Each file's results print as soon as its tool returns, so a later timeout loses nothing.
         deadline = time.monotonic() + STEP_BUDGET
         jobs = []
