@@ -102,7 +102,7 @@ Checked against `main` after release 0.31.1.
 ## Notes from pull request 188 (2026-12-22)
 
 - Closed in 0.39.1: PR 188 N1 and N2 (a sentinel line proves the tool checked the whole file, so no list of
-  shellcheck codes decides it) and N3 (the tools run with an allowlisted environment). N4 is dropped: the tool step's
+  shellcheck codes decides that) and N3 (the tools run with an allowlisted environment). N4 is dropped: the tool step's
   own results on this repository that it lists are safe as written.
 
 ## Notes from pull request 189 (2026-12-21)

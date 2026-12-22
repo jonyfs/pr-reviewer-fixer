@@ -32,14 +32,15 @@ USAGE
         failed       the tool exited with an error or could not start
         timeout      the tool ran past its time on this file
         budget       the step ran past its whole budget before this file
-        syntax       the tool reported a syntax error (ruff `invalid-syntax`, or a shellcheck SC1xxx error
-                     after which it stopped)
+        syntax       the tool reported a syntax error (ruff `invalid-syntax`, a shellcheck SC1xxx error), or
+                     the shell file ends in the middle of a command (`a &&`)
         incomplete   the tool stopped before the end of the file and said nothing about why
         skipped      ruff skipped the file (one that is not UTF-8)
         unsupported  shellcheck does not support the file's shell (a zsh or fish shebang)
       A file git cannot read prints `tool-error git unreadable <path>`. The reason comes before the path,
       which can hold spaces. Each file is passed with a sentinel line at its end that the fixed rule set
-      must flag: without that result the file was not checked in full. Tools run with a minimal
+      must flag: without that result the file was not checked in full. `bash -n`, which runs nothing, tells
+      whether a shell file is unfinished. Tools run with a minimal
       environment (no setting of theirs reaches them) and colour off.
       Each file's results print as soon as its tool returns. Submodules are skipped.
 
@@ -112,16 +113,23 @@ SUPPRESSIONS = [
 DOC_EXT = (".md", ".markdown", ".rst", ".txt", ".adoc")
 
 SHELLCHECK_RULES = ("SC2086", "SC2155", "SC2164", "SC2015")
-# Did the tool check the whole file? The copy it reads ends with a sentinel: blank lines, then a line
-# its fixed rule set must flag (SC2086 for shellcheck, B006 for ruff). The sentinel's result is the proof;
-# without it the tool stopped early or skipped the file, whatever it printed, and the file is a
-# `tool-error`. No list of stop codes is needed, so a stop a later release adds fails closed too. The
-# sentinel's lines come after the file's own, so they are never a changed line and never a result.
-SENTINEL = {".sh": b"echo $__tool_step_end\n", ".py": b"def __tool_step_end(a=[]):\n    pass\n"}
+# Did the tool check the whole file? The copy it reads ends with a sentinel, a line its fixed rule set must
+# flag (SC2086 for shellcheck, B006 for ruff). Without the sentinel's result the tool stopped early or skipped
+# the file, whatever it printed, and the file is a `tool-error`; a stop a later release adds fails closed too.
+# The sentinel's lines come after the file's own, so they are never a changed line and never a result.
+# A file whose last construct is unfinished must not be completed by what follows it. In Python the `pass`
+# does that: a decorator, a backslash or an open block before it is a syntax error. In shell nothing can (any
+# command completes `a &&`), so unfinished_shell() asks bash.
+SENTINEL = {".sh": b"\necho $__tool_step_end\n", ".py": b"pass\ndef __tool_step_end(a=[]):\n    pass\n"}
+SENTINEL_LINE = {".sh": 2, ".py": 2}  # where in SENTINEL the flagged line is
 SENTINEL_RULE = {"shellcheck": "SC2086", "ruff": "B006"}
-# shellcheck runs with every check on, and only SHELLCHECK_RULES become results. With the sentinel
-# missing, the reason is `unsupported` for SC1071 (a shell it does not support, such as a zsh or fish
-# shebang), `syntax` for any other SC1xxx error, and `incomplete` when it printed neither.
+# shellcheck runs with every check on, and only SHELLCHECK_RULES become results. An SC1xxx code at `error`
+# severity is a syntax error, whether or not shellcheck went on after it: `unsupported` for SC1071 (a shell it
+# does not support, such as a zsh or fish shebang), `syntax` for the rest. The exceptions are not errors of the
+# shell's grammar: a carriage return, a non-breaking space, `&;`, a UTF-8 BOM, `$(( ))` spacing, a `shell=`
+# directive, a shebang not on line 1. The sentinel still shows whether shellcheck went on after one, so a code
+# missing here only over-reports. With no such error and no sentinel the reason is `incomplete`.
+SHELLCHECK_HARMLESS = ("SC1017", "SC1018", "SC1045", "SC1082", "SC1102", "SC1103", "SC1128")
 SHELLCHECK_UNSUPPORTED = "SC1071"
 SHELLCHECK_LINE = re.compile(r"^.*?:(\d+):\d+: (\w+): (.*) \[(SC\d+)\]$")
 # ruff's line for a syntax error: `error[invalid-syntax]` in recent releases, `SyntaxError:` or `E999`
@@ -357,7 +365,8 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 # as pyenv's, the settings it needs), the locale they decode files with, and temporary folders. Anything
 # else stays out, so a setting a tool reads today or a later release starts to read cannot change its output
 # (FORCE_COLOR, CLICOLOR_FORCE, SHELLCHECK_OPTS and RUFF_* do today).
-ENV_KEEP = ("PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LANGUAGE", "SYSTEMROOT", "USERPROFILE")
+ENV_KEEP = ("PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LANGUAGE", "XDG_DATA_HOME", "SYSTEMROOT",
+            "USERPROFILE")
 ENV_KEEP_PREFIX = ("LC_", "PYENV_", "ASDF_", "MISE_")
 
 
@@ -385,22 +394,28 @@ def shellcheck_lines(text, changed_lines, end):
     """(results on changed lines in SHELLCHECK_RULES, the tool-error reason or None). `end` is the
     sentinel's line: without its SC2086 the file was not checked to the end."""
     found, codes, reached = [], set(), False
-    for line in text.splitlines():
+    for line in text.split("\n"):  # not splitlines(): a form feed in a message would start a forged line
         m = SHELLCHECK_LINE.match(line)
         if not m:
             continue
         ln, severity, msg, code = int(m.group(1)), m.group(2), m.group(3), m.group(4)
         if ln == end and code == SENTINEL_RULE["shellcheck"]:
             reached = True
-        elif code.startswith("SC1") and severity == "error":
+        elif code.startswith("SC1") and severity == "error" and code not in SHELLCHECK_HARMLESS:
             codes.add(code)
         elif code in SHELLCHECK_RULES and ln in changed_lines:
             found.append((ln, code, msg))
-    if reached:
-        return found, None
     if SHELLCHECK_UNSUPPORTED in codes:
         return found, "unsupported"
-    return found, "syntax" if codes else "incomplete"
+    if codes:
+        return found, "syntax"
+    return found, None if reached else "incomplete"
+
+
+def unfinished_shell(plain, local):
+    """Whether bash parses the file only with the sentinel after it: its last command is not complete.
+    `-n` runs nothing. A file bash cannot parse either way (another shell's syntax) is not judged here."""
+    return run_tool(["bash", "-n", plain])[0] != 0 and run_tool(["bash", "-n", local])[0] == 0
 
 
 def ruff_lines(text, err, changed_lines, end):
@@ -408,7 +423,7 @@ def ruff_lines(text, err, changed_lines, end):
     its B006 the file was not checked to the end. A syntax error is reported even when the sentinel is
     found: the file is not valid Python."""
     found, reason, reached = [], "skipped" if RUFF_SKIPPED.search(err) else None, False
-    for line in text.splitlines():
+    for line in text.split("\n"):
         if RUFF_PARSE_ERROR.match(line):
             reason = "syntax"
             continue
@@ -453,11 +468,14 @@ def cmd_run(base, head):
                 # No newline is added or removed, so every line number holds.
                 data = SC_DIRECTIVE.sub(lambda m: re.sub(rb"(?<![\w-])disable=", b"ignored-disable=", m.group(0)), data)
             local = os.path.join(tmp, "f%d%s" % (i, ext))
-            # Three newlines leave at least two blank lines, whether or not the file ends with one, and put the
-            # sentinel four lines after the file's last newline.
+            if ext == ".sh":
+                with open(local + ".plain", "wb") as f:
+                    f.write(data)
+            if not data.endswith(b"\n"):
+                data += b"\n"
             with open(local, "wb") as f:
-                f.write(data + b"\n\n\n" + SENTINEL[ext])
-            (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + 4))
+                f.write(data + SENTINEL[ext])
+            (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + SENTINEL_LINE[ext]))
         # Each file's results print as soon as its tool returns, so a later timeout loses nothing.
         deadline = time.monotonic() + STEP_BUDGET
         jobs = []
@@ -486,6 +504,8 @@ def cmd_run(base, head):
                 continue
             if tool == "shellcheck":
                 found, why = shellcheck_lines(text, changed[path], end)
+                if why is None and unfinished_shell(argv[-1] + ".plain", argv[-1]):
+                    why = "syntax"
             else:
                 found, why = ruff_lines(text, err, changed[path], end)
             for ln, rule, msg in sorted(found):
