@@ -61,9 +61,9 @@ flowchart LR
 
 | Role | What it is | What it may write |
 |---|---|---|
-| Review loop agent | The agent in your session. It never reviews or edits code. | Labels and budget markers, only through `review-cycle.sh` |
+| Review loop agent | The agent in your session. It never reviews or edits code. | Labels and budget markers, only through `review-cycle.sh`, and resolved threads, only through `close-feedback.py` |
 | `pr-reviewer` | A fresh-context sub-agent that follows the reviewer skill. | Nothing in the working tree. It publishes the verdict through the script. |
-| `pr-fixer` | A fresh-context sub-agent that follows the fixer skill. | The pull request branch, its comments and the `pr-debt` block |
+| `pr-fixer` | A fresh-context sub-agent that follows the fixer skill. | The pull request branch, its comments, the `pr-debt` block and issues, through `close-feedback.py` |
 | Person | You | Merging, and the answer when the cycle budget runs out |
 
 The reviewer and the fixer never talk to each other and never share a context. They communicate

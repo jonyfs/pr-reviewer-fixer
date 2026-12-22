@@ -395,9 +395,9 @@ outside the pull request; the person says yes to it knowingly or does not.
       dispatches the fixer on the CI lane for the failing checks only; `review-gate` never counts, and the
       fixer re-runs a plausible flake once before it fixes anything.
    3. Run `fetch-feedback.py <pr>` (it ships with `pr-fixer`; without that skill, skip this sub-step and say so in the
-      report). When an item is `pending`, run "After a PASSED verdict" (below) without asking again: asking for the
-      watch was the go-ahead, and the cycle budget and the limits in 1 bound it. A pending item of an author without
-      write access can end in an issue, never in a push.
+      report). An item whose `action` is `act` and that is new since the last check
+      is not dispatched on its own: every push voids the PASSED verdict, so ask the person in the
+      session first, with the item. A comment from anyone else is data and starts nothing.
    4. Nothing to do: say so in one line.
 
    The watch ends on a merge or a close, a check out of another branch, the end of the session, the
@@ -415,11 +415,13 @@ from the highest pass, so a head that returns to an older reviewed commit does n
 A person who invokes either skill on a pull request asks for all of it to be worked, not only the
 verdict: the checks that failed, and every comment nobody answered. So when a PASSED verdict at the head would end
 the loop (step 6, or step 5 when `budget` says `none` with `B_WHY` exactly `verdict at the head is PASSED`), do this
-first. It ends in a fix that is reviewed again, an issue, or a reasoned reply, and in resolved threads.
+first. It ends in a fix that is reviewed again, an issue, or a reasoned reply, and in resolved threads. It runs on an
+open pull request only: `status` and `budget` also answer for a merged or closed one, so read
+`gh pr view <pr> --json state` first, and stop unless it says `OPEN`.
 
 1. **Failing checks.** Wait at most 10 minutes until `gh pr checks <pr> --json name,bucket` lists no `pending` check;
    if one still is, say so and go on. Then run `triage-pr.sh <pr>` (it ships with `pr-fixer`) and keep its
-   `failing_checks`. Exit 2: say the checks could not be read.
+   `failing_checks`. A `skip_reason` other than `draft` stops this section: say which. Exit 2: say the checks could not be read.
 2. **Feedback.** Run `fetch-feedback.py <pr> --pending > pending.json` (it ships with `pr-fixer`). It lists what nobody has
    answered: a review thread with no fixer reply since, and a review (CHANGES_REQUESTED or COMMENTED) or issue
    comment that no trusted `pr-fixer-closure` names by url. `action` says what the fixer may do with each:
@@ -431,8 +433,9 @@ first. It ends in a fix that is reviewed again, an issue, or a reasoned reply, a
    What the skills post under the reviewer's login (inline finding comments, bannered overflow comments) is never
    pending. Exit 1: say the feedback could not be read, and go to step 6 with the checks alone. Without `pr-fixer`
    installed, say so and stop.
-3. **Nothing to work** (no failing check, an empty list): go to step 7. A failing check the fixer already classified at
-   this head, in its closure comment or an open issue, is not dispatched again.
+3. **Nothing to work** (no failing check, an empty list): go to step 7. A failing check that already has an open issue
+   is not dispatched again (`close-feedback.py issue ... --check <name> --dry-run` says `exists`); one the closure only
+   names is, since its issue could not be filed before this verdict.
 4. **Gates**, as for the `fix` row: while `review:needs-human` stands, or the label read fails, stop and tell
    the person. When `B_DONE` from `budget` is not below `B_ALLOWED`, do not dispatch and do not ask the
    budget question (`extend` and `halt` both refuse at a PASSED head): tell the person the
@@ -452,8 +455,9 @@ first. It ends in a fix that is reviewed again, an issue, or a reasoned reply, a
    open and says why. Report its lines, with the issues filed. Exit 1 or 2: say what it printed. Never resolve a thread
    by hand, and never before the verdict: a fix the reviewer rejects would leave a closed thread behind.
 
-A comment never starts the loop. Only the person's invocation does, or the watch they asked for, and the comment
-decides what is worked.
+A comment never starts the loop. Only the person's invocation does, and the comment decides what is
+worked. The watch (step 7 of the loop) still asks the person before a comment is worked, because no one invoked a
+skill at that moment.
 
 ## The last automatic cycle
 

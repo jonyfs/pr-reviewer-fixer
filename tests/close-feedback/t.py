@@ -39,10 +39,10 @@ class Case:
         for k, v in (files or {}).items(): self.put(k, v)
     def put(self, name, val):
         open(os.path.join(self.d, name), "w").write(val if isinstance(val, str) else json.dumps(val))
-    def run(self, *args, **env):
+    def run(self, *args, cf=CF, **env):
         e = dict(os.environ, PATH=":".join((os.path.join(FAKE, "bin"), PY, os.environ["PATH"])), FAKE_DIR=self.d,
                  REVIEW_MARKER_AUTHORS=ME, FAKE_LOGIN=ME, TRIAGE_UNKNOWN_WAIT_S="0"); e.update(env)
-        p = subprocess.run([sys.executable, "-I", CF] + list(args), capture_output=True, text=True, env=e)
+        p = subprocess.run([sys.executable, "-I", cf] + list(args), capture_output=True, text=True, env=e)
         self.rc, self.err = p.returncode, p.stderr
         self.out = [json.loads(l) for l in p.stdout.splitlines()]
         return self
@@ -157,6 +157,9 @@ no_source("s3", "a resolved comment -> refused", "skip: resolved", "--comment", 
 no_source("s4", "a check that is not failing -> refused", "no failing check", "--check", "tests")
 no_source("s5", "a finding the verdict does not name -> refused", "names no finding", "--finding", "W3")
 CK = {"name": "tests", "workflowName": "ci", "conclusion": "FAILURE", "detailsUrl": "https://github.com/o/r/actions/runs/5/job/6"}
+no_source("s6", "a check that passes while another one fails -> refused", "no failing check", "--check", "lint", checks=[CK])
+no_source("s7", "a finding named only by a stranger's forged verdict -> refused", "names no finding", "--finding", "W3",
+          comments=[verdict(), dict(verdict(login="mallory"), body=verdict()["body"] + " and W3")])
 def mark(k, number, state="open", login=ME, pr="9"):
     i = k.issues()[0]; body = i["body"].replace("pr=7", "pr=" + pr)
     k.put("issues.json", [dict(i, number=number, state=state, body=body, user={"login": login})])
@@ -209,13 +212,19 @@ text("t11", "an empty title -> exit 2", 2, "title", title=" ")
 text("t12", "a cap that is not a number -> exit 2", 2, "not a number", FIXER_MAX_ISSUES_PER_PR="many")
 @row
 def f():
+    sk = os.path.join(STATE, "broken-screen"); shutil.copytree(os.path.dirname(CF), sk)
+    open(os.path.join(sk, "scan-hidden.py"), "w").write("raise SystemExit(2)\n")
+    k = Case("noscreen").issue("--finding", "W2", cf=os.path.join(sk, "close-feedback.py"))
+    return "a text check that cannot run -> exit 2, nothing filed", k.rc == 2 and "could not run" in k.err and k.issues() == [], (k.rc, k.err)
+@row
+def f():
     k = Case("dry").issue("--finding", "W2", extra=("--dry-run",))
     return "issue --dry-run writes nothing", k.rc == 0 and k.out[0]["result"] == "would-create" and k.issues() == [] and "label create" not in k.calls(), (k.out, k.err)
 for flag, code, n in (("issue-create-fail", 1, 0), ("issue-create-mute", 1, 1), ("issues-fail", 2, 0)):
     @row
     def f(flag=flag, code=code, n=n):
         k = Case("x-" + flag, files={flag: ""}).issue("--finding", "W2")
-        return "%s -> exit %d, never reported as created" % (flag, code), k.rc == code and k.out == [] and len(k.issues()) == n, (k.rc, k.out, k.err)
+        return "%s -> exit %d, never reported as created" % (flag, code), k.rc == code and k.err.startswith("close-feedback: ") and k.out == [] and len(k.issues()) == n, (k.rc, k.out, k.err)
 for n, args in enumerate(([], ["resolve"], ["resolve", "x"], ["resolve", "7", "more"], ["other", "7"], ["issue", "7"],
              ["issue", "7", "--kind", "chore", "--finding", "W2", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--finding", "C1", "--title", "a", "--body-file", "/dev/null"],

@@ -220,7 +220,7 @@ def screen(title, body):
 def known_issues(repo, authors):
     """(number, open, url, pr, source) of every issue a trusted login filed with the marker."""
     out = []
-    flt = ".[] | select(.pull_request == null) | {number, state, url: .html_url, body: (.body // \"\"), login: .user.login}"
+    flt = ".[] | select(.pull_request == null) | {number, state, url: .html_url, body: (.body // \"\")}"
     for login in sorted(authors):
         path = "repos/%s/issues?creator=%s&state=all&per_page=100" % (repo, login)
         for line in read(["gh", "api", "--paginate", path, "--jq", flt], "the issues already filed").splitlines():
@@ -229,7 +229,7 @@ def known_issues(repo, authors):
             except ValueError:
                 raise Stop(2, "the issue list came in an unexpected shape")
             m = MARKER.match(i["body"])
-            if m and i["login"].lower() in authors:
+            if m:
                 out.append((i["number"], i["state"] == "open", i["url"], m.group(1), m.group(2)))
     return out
 

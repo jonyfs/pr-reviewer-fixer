@@ -230,6 +230,8 @@ check("a DISMISSED review by a trusted author -> skip: dismissed (N5 of #27)", I
 check("a minimized review and a minimized issue comment -> skip: minimized (N5 of #27)",
       I["PRR_82"]["action"] == I["IC_0"]["action"] == "skip: minimized", (I.get("PRR_82"), I.get("IC_0")))
 calls = open(os.path.join(D, "calls.log")).read()
+check("the thread query asks for viewerCanResolve, which the fake serves whatever is asked (0.40.0)",
+      [l for l in calls.splitlines() if "FetchFeedbackThreads" in l] != [] and "viewerCanResolve" in calls, calls[-300:])
 check("every query asks for isMinimized (N5 of #27)", calls.count("isMinimized") >= 3, calls[-300:])
 
 # ---- N1 of #28: the inline comments of a dismissed review were withdrawn with it ---------------------

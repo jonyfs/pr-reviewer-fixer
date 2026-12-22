@@ -69,7 +69,8 @@ evidence line or the run link, and the one action a person must take.
 
 A genuine failure is fixed in the pull request and reviewed again, with no issue. One that is not fixed here gets an
 issue, once the head is PASSED: it already fails on the base, it has no link to the change, or it survived two attempts.
-A transient failure that passed on the re-run, an outage and a missing secret get none.
+After two failed attempts the pushes have voided the verdict: say so in the closure, and file the issue in the run the
+loop dispatches after the next PASSED. A transient failure that passed on the re-run, an outage and a missing secret get none.
 
 ```bash
 scripts/close-feedback.py issue <pr> --kind bug --check "<check name>" --title "<one line>" --body-file issue.md

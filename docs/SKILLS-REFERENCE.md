@@ -63,6 +63,8 @@ Aider has no skills feature, so `install.sh` refuses it and tells you why.
 
 No label means "not reviewed", never "approved". Create the labels once with `ensure-labels`.
 
+An issue the fixer files carries `bug` or `tech-debt`. `close-feedback.py` creates a missing one and never changes yours.
+
 ## Comment markers
 
 Each agent comment starts with one marker line. The scripts read these markers, so keep them first.
@@ -73,6 +75,7 @@ Each agent comment starts with one marker line. The scripts read these markers, 
 | `<!-[-] pr-fixer-closure: cycle=… head=… -->` | fixer | Its work in one cycle |
 | `<!-[-] pr-merge-fixer-closure: head=… resolved=… escalated=… -->` | fixer | The conflicts it resolved or escalated |
 | `<!-[-] pr-skill-status: skill=… … -->` | any | The live status of one run, edited in place |
+| `<!-[-] pr-fixer-issue: pr=… source=… -->` | fixer | First line of an issue it filed, so the same source is not filed twice |
 | `<!-[-] pr-skill-extension: state=granted\|halted … -->` | `extend` or `halt` | Your answer to the cycle question |
 
 Only comments from a login in `REVIEW_MARKER_AUTHORS` count, and an edited comment does not count.

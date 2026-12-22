@@ -65,7 +65,12 @@ flowchart TD
     B --> C{Any CRITICAL<br/>finding?}
     C -- No --> D[Verdict PASSED<br/>label review:passed<br/>draft marked ready]
     C -- Yes --> E[Verdict BLOCKED<br/>label review:blocked]
-    D --> F{Warnings or notes<br/>left?}
+    D --> U{Failing checks or<br/>unanswered comments?}
+    U -- Yes --> V[pr-fixer in comment-only mode<br/>fixes, files an issue or replies]
+    V -- pushed --> K
+    V -- pushed nothing --> W[Threads whose fix passed<br/>are resolved]
+    U -- No --> W
+    W --> F{Warnings or notes<br/>left?}
     D -. base moved, conflicts again .-> X
     F -- Yes --> G[pr-fixer in debt-only mode<br/>writes an owner for each item]
     F -- No --> H([A person merges])
@@ -118,6 +123,12 @@ sequenceDiagram
         L->>R: Pass 2 on the new head
         R->>GH: Pass 2 verdict
     end
+    alt PASSED, with failing checks or unanswered comments
+        L->>F: Dispatch in comment-only mode
+        F->>GH: Push a fix, file an issue or reply
+        L->>R: Next pass, when the fixer pushed
+    end
+    L->>GH: Resolve the threads whose fix PASSED
     alt Budget spent, blocking finding still open
         L->>P: Question in the session, with a suggestion
         P-->>L: continue N or stop
@@ -309,6 +320,8 @@ flowchart LR
 | `findings` block at the end of the verdict | reviewer | The fixer's work list |
 | Closure comment with `<!-[-] pr-fixer-closure: ... -->` | fixer, after `review-cycle.sh screen` passes it | Reproduction, test, red, fix, green, suite counts per finding |
 | `pr-debt` block in the PR body | fixer, after `review-cycle.sh screen` passes it | Owner for every warning and note |
+| Thread reply (`Closed in`, `Filed as`, `Declined`, `Escalated`) | fixer | The outcome of one comment. A fixed thread is resolved after the next PASSED verdict |
+| Issue with `<!-[-] pr-fixer-issue: ... -->`, label `bug` or `tech-debt` | fixer, through `close-feedback.py issue` | A real problem this pull request does not fix |
 | Extension answer (`state=granted` or `state=halted`) | `review-cycle.sh extend` or `halt`, after a person answered in the session | Continue or stop after the cycle budget |
 
 The full list, with the exact `gh` command to find each one, is in
@@ -326,6 +339,7 @@ stateDiagram-v2
     blocked --> fixing: pr-fixer takes the cycle
     fixing --> pending: push moves the head
     passed --> pending: new push moves the head
+    passed --> fixing: a comment or a failing check needs a change
     blocked --> needs_human: loop paused or halted, a person decides
     needs_human --> pending: a push moves the head
     needs_human --> blocked: person grants cycles (extend)
@@ -477,8 +491,8 @@ request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script ref
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
-`pr-fixer`, and so does a new comment nobody has answered; each push is reviewed again, inside the cycle
-budget. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
+PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
 It never merges.
 

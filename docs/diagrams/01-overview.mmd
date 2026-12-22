@@ -7,7 +7,12 @@ flowchart TD
     B --> C{Any CRITICAL<br/>finding?}
     C -- No --> D[Verdict PASSED<br/>label review:passed<br/>draft marked ready]
     C -- Yes --> E[Verdict BLOCKED<br/>label review:blocked]
-    D --> F{Warnings or notes<br/>left?}
+    D --> U{Failing checks or<br/>unanswered comments?}
+    U -- Yes --> V[pr-fixer in comment-only mode<br/>fixes, files an issue or replies]
+    V -- pushed --> K
+    V -- pushed nothing --> W[Threads whose fix passed<br/>are resolved]
+    U -- No --> W
+    W --> F{Warnings or notes<br/>left?}
     D -. base moved, conflicts again .-> X
     F -- Yes --> G[pr-fixer in debt-only mode<br/>writes an owner for each item]
     F -- No --> H([A person merges])
