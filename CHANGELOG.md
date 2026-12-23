@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.40.1
+
+Closes the notes N11 to N17 the PR 200 review left as debt.
+
+- **`close-feedback.py issue` refuses two more texts and sources.** An at sign written as an entity is refused wherever it
+  stands, and so is one followed by an entity (N14). A finding on dependencies, supply chain or privacy, or with an `owasp` or
+  `cwe` field (which `findings-block` now prints), is refused like a security one: a person owns it (N16). The reviewer's
+  own comments are refused as a source; `--finding` files those.
+- **Watch.** A failing check can start a dispatch; pending `verify` items alone cannot (N11). What a gate stopped is tried
+  again at the next check and reported again only when the reason changes (N12).
+- When a reused issue is about something else, the thread is answered `Escalated (issue mismatch): ...` (N13).
+- For a security problem every public text carries the check name, the run link and `escalated to a person` only, the status comment included (N15).
+- `AGENTS.md` and `docs/REFERENCE.md` state the security exception for failing checks (N17).
+
 ## 0.40.0
 
 - **A PASSED pull request is worked to the end.** Invoking either skill on one used to stop at "nothing owed". The loop

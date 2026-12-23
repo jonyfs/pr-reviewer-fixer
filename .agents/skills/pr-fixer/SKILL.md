@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.40.0"
+  version: "0.40.1"
 ---
 
 # PR Fixer
@@ -207,7 +207,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    [references/pr-protocol.md](references/pr-protocol.md); never touch the author's text. Run
    `scripts/review-cycle.sh screen --file body.md` on the new body before `gh pr edit`, and write it
    only on exit 0. At a PASSED head the owner of a WARNING is the issue `scripts/close-feedback.py issue <pr> --kind tech-debt --finding W2`
-   files (`bug` for a defect). A security finding never becomes an issue, which is public: its owner is a named person. A NOTE keeps a named person or feature. Debt with no owner is dropped, not declared. A PASSED verdict with debt runs this step alone
+   files (`bug` for a defect). A security finding never becomes an issue, which is public: its owner is a named person, as is that of a
+   finding on dependencies, supply chain or privacy, or with an `owasp` or `cwe` field. A NOTE keeps a named person or feature. Debt with no owner is dropped, not declared. A PASSED verdict with debt runs this step alone
    (debt-only mode: no code edits, no commits, no `fix`, no label change).
    Fixing a WARNING anyway is allowed when it costs less than recording it; holding the PR for one
    is not.

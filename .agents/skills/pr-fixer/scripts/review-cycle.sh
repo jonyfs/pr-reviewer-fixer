@@ -2172,7 +2172,7 @@ for ln in body:
                 # decoded text is a separate key, for export-sarif.
                 e["scenario_text"] = text(kv.group(2))
             continue
-        tx = re.match(r"\s{2,}(claim|dimension|failure_scenario|suggested_fix|owner_proposed|refusal):\s*(.*?)\s*$", ln)
+        tx = re.match(r"\s{2,}(claim|dimension|owasp|cwe|failure_scenario|suggested_fix|owner_proposed|refusal):\s*(.*?)\s*$", ln)
         if tx and e is not None:
             e[tx.group(1)] = text(tx.group(2))
     elif section == "mandatory_units":
