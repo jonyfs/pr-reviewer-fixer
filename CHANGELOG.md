@@ -12,9 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   still used it, and the real one on PATH filed eleven test issues (191 to 199, 201 and 202, all closed). Every suite
   now sets a dummy `GH_TOKEN`, the five shared fakes refuse to serve without it, and `tests/run-all.sh` checks for it.
 - The mention screen refuses an at sign right after an entity with no semicolon, whatever the entity (PR 203 N7).
-- An issue comment that opens with a finding id is a person's and can be filed, unless it names a finding that may not be
-  public; only a review-thread comment that does is the reviewer's own (PR 203 N6). A comment with the fixer's banner is
-  refused as a source.
+- An issue comment that opens with a finding id is a person's and can be filed; only a review-thread comment that does is
+  the reviewer's own (PR 203 N6). One by a login in `REVIEW_MARKER_AUTHORS` that opens with the id, as in `[W2]`, of a
+  finding `--finding` refuses at that head is refused too; another spelling, login or an older verdict's id is not looked
+  at. A comment by such a login with the fixer's banner is refused as a source.
 - `push-guard.sh` check 7 also reads `rustfmt.toml`, `.rustfmt.toml` and `.scalafmt.conf` as linter configuration (PR 189 N14),
   and its tests cover the six linters of the table that had no row (PR 189 N13).
 - `tests/tool-step` checks what the fakes of three of its sections print (PR 190 N11), and `tool-step.py` says what its two limits bound and

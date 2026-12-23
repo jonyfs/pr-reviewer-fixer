@@ -76,21 +76,24 @@ model_key_scan() {
   fi
   [ "$bad" -eq 0 ] || fail=1
 }
-# `run-all.sh --scan-only` runs this scan alone, without the suites.
 # token_scan: every suite sets a dummy GH_TOKEN itself, whether or not it uses a fake gh, since a mutant or a person may run
 # it without this file. When a fake goes away under a process that still runs, the next `gh` is the real one, and it must not
 # write with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the root, so the
-# folder of the checkout does not matter; no file at all is a failure.
+# folder of the checkout does not matter; no file at all is a failure. A suite is a run.sh, a *selftest.sh or a t.py: a file of
+# another name is not read. One that git still lists but that is gone from the work tree is left out.
 token_scan() {
   local f n=0
-  while IFS= read -r f; do
+  while IFS= read -r -d '' f; do
+    case "$f" in */run.sh|*selftest.sh|*/t.py) ;; *) continue ;; esac
+    [ -f "$ROOT/$f" ] || continue
     n=$((n + 1))
-    grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")' "$ROOT/$f" \
+    grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")([[:space:]]|$)' "$ROOT/$f" \
       || { echo "== $f sets no dummy GH_TOKEN"; fail=1; }
-  done < <(git -C "$ROOT" ls-files --cached --others --exclude-standard -- tests | grep -E '/((run|[a-z_]*selftest)\.sh|t\.py)$')
+  done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
   if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
   else echo "== the GH_TOKEN check read $n suites"; fi
 }
+# `run-all.sh --token-scan-only` and `run-all.sh --scan-only` each run one scan alone, without the suites.
 if [ "${1:-}" = "--token-scan-only" ]; then token_scan; exit $fail; fi
 if [ "${1:-}" = "--scan-only" ]; then model_key_scan; exit $fail; fi
 # The independent suites run at the same time, each with its own scratch directory (TEST_TAG), and

@@ -26,7 +26,8 @@ mkdir -p "$X/t"
 ( cd "$ROOT" && git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || continue; mkdir -p "$X/t/$(dirname "$f")" && cp -p "$f" "$X/t/$f"; done )
 git -C "$X/t" init -q
-printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
+# The stub says which GH_TOKEN it was given, before it sets its own.
+printf '#!/usr/bin/env bash\necho "push-guard stub: given GH_TOKEN=$GH_TOKEN"\nexport GH_TOKEN=fake-gh\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
 only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }
@@ -47,6 +48,9 @@ check "--only push-guard, on a clean copy: exit 0, and only the stub suite ran" 
 check "--only push-guard still runs the shared-script cmp checks (PR 87 N3)" \
   eval 'has "^== [0-9]+ shared scripts checked$" && has "^== references/pr-protocol.md identical$"'
 check "--only push-guard still runs the model-key scan (PR 87 N3)" has "^== no model action or provider key in [0-9]+ files"
+check "--only push-guard still runs the GH_TOKEN check (PR 205 W4)" has "^== the GH_TOKEN check read [0-9]+ suites$"
+check "a suite is given run-all's own dummy, not the one the fakes ask for (PR 205 W4)" \
+  eval 'has "^push-guard stub: given GH_TOKEN=run-all-dummy$" && ! has "^push-guard stub: given GH_TOKEN=fake-gh$"'
 check "--only push-guard runs the suite-check.yml check, and the real workflow passes it (PR 87 N4)" \
   has "^== suite-check.yml: pull_request only"
 check "the real workflow matches the sha256 pinned in run-all.sh (PR 87 W2)" \
@@ -55,6 +59,10 @@ G="$X/t/.agents/skills/pr-fixer/scripts/review-cycle.sh"; cp -p "$G" "$X/rc.bak"
 check "--only push-guard, one byte added to the fixer's review-cycle.sh -> exit 1, DIFFERS named (PR 87 N3)" \
   eval '[ $r = 1 ] && has "^== scripts/review-cycle.sh DIFFERS between the skills$"'
 cp -p "$X/rc.bak" "$G"
+S="$X/t/tests/sweep/run.sh"; cp -p "$S" "$X/sweep.bak"; grep -v '^export GH_TOKEN=' "$X/sweep.bak" >"$S"; only
+check "--only push-guard, the token line dropped from another suite -> exit 1, named (PR 205 W4)" \
+  eval '[ $r = 1 ] && has "^== tests/sweep/run.sh sets no dummy GH_TOKEN$"'
+cp -p "$X/sweep.bak" "$S"
 
 # PR 87 N4: suite-check.yml runs the pull request's own code, so run-all holds its trigger, its token scope and the
 # checkout's credential setting. Each mutant is written over the copy's workflow, run, then the original put back.

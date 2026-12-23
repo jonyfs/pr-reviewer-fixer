@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Drives the model-key scan of tests/run-all.sh (`run-all.sh --scan-only`) against planted trees.
+# Drives the model-key scan of tests/run-all.sh (`run-all.sh --scan-only`) and its GH_TOKEN check (`--token-scan-only`)
+# against planted trees, and the refusal of the five fakes of gh.
 # Every planted file lives in a scratch copy under tests/scan/work-*/ (gitignored), never in the
 # work tree, and the scratch copy is its own git repository because the scan asks git which files
 # to read (the tracked ones and the untracked ones .gitignore does not hide). The keys are built
@@ -202,6 +203,15 @@ for s in a/b/run.sh a/b/t.py a/selftest.sh a/lens_selftest.sh; do
   tok; check "token check: $s without the line -> exit 1, named" eval '[ $r = 1 ] && has "tests/$s sets no dummy"'
   rm -f "$F/tests/$s"
 done
+# PR 205 N11: git quotes a path that is not ASCII unless it is asked for -z, and the value has an end.
+mkdir -p "$F/tests/ação"; echo "echo no token" >"$F/tests/ação/run.sh"
+tok; check "token check: a non-ASCII folder, no line -> exit 1, named" eval '[ $r = 1 ] && has "tests/ação/run.sh sets no dummy"'
+rm -rf "$F/tests/ação"
+echo "export GH_TOKEN=fake-gh-other" >"$F/tests/a/b/run.sh"
+tok; check "token check: a longer value -> exit 1, named" eval '[ $r = 1 ] && has "tests/a/b/run.sh sets no dummy"'
+git -C "$F" add tests/a/b/run.sh; rm -f "$F/tests/a/b/run.sh"
+tok; check "token check: a suite deleted but still in the index is left out -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
+git -C "$F" rm -q --cached tests/a/b/run.sh
 rm -rf "$F/tests/a"
 # The fakes of gh refuse to serve without the suite's own token.
 for f in fake-gh/bin/gh fake-gh/triage/bin/gh fix-ledger/bin/gh review-metrics/bin/gh sweep/bin/gh; do
