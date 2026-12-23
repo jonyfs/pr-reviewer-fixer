@@ -285,7 +285,7 @@ sequenceDiagram
 - Closes feedback through `scripts/close-feedback.py`, only at a PASSED head. `resolve <n>` resolves every thread, whoever
   opened it, that the fixer answered with `Closed in <sha> (`, whose commit is in the reviewed head and where nobody has
   written since. `issue <n>` files an issue (`bug` or `tech-debt`) for a comment, a failing check the pull request does
-  not fix, or a WARNING left as debt, never for a security problem: a failing security check goes to a person. It reuses the issue it filed for the same source, refuses a security or dependencies finding and text with a secret,
+  not fix, or a WARNING left as debt, never for a security problem: a failing security check goes to a person. It reuses the issue it filed for the same source, refuses a finding on security, dependencies, supply chain or privacy, and text with a secret,
   hidden content or an `@name`, and files at most `FIXER_MAX_ISSUES_PER_PR` (5) per pull request.
 - Writes an owner next to every warning and note in a `pr-debt` block in the PR body.
 

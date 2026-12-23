@@ -23,12 +23,13 @@ left-open or failed) and reason.
 ISSUE. One issue per source, written by the fixer in its own words:
   --comment URL   a review comment, review body or issue comment of this pull request that
                   fetch-feedback.py lists as `act` or `verify` (never one another login edited, a
-                  resolved, a minimized or a withdrawn one, or one the fixer escalated to a person)
+                  resolved, a minimized or a withdrawn one, one the fixer escalated to a person, or one that
+                  holds the reviewer's own findings, which --finding files)
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
-                  security or the dependencies dimension (a vulnerable package), or with none, is refused: an
-                  issue is public
+                  security, dependencies, supply chain or privacy dimension, with none, or with an owasp or cwe
+                  field, is refused: an issue is public
 A check that reports a security problem is not refused, since its name does not say so: never file one.
 The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
 anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
@@ -57,6 +58,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
 MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
+OWN_FINDING = re.compile(r"\[[CWN][0-9]+\]|\U0001F916 \*\*Written by pr-reviewer", re.ASCII)
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
@@ -189,6 +191,8 @@ def source_of(number, pr, authors, kind, value):
             if it["url"] == value:
                 if it["action"] not in ("act", "verify: author not trusted"):
                     raise Stop(1, "that comment is %s" % it["action"])
+                if (it["author"] or "").lower() in authors and OWN_FINDING.match(it["body"].lstrip()):
+                    raise Stop(1, "that comment is the reviewer's own; use --finding with the id")
                 if it["thread_id"] and any(o["thread_id"] == it["thread_id"] and o["fixer_authored"]
                                            and o["body"].lstrip().startswith("Escalated") for o in items[n:]):
                     raise Stop(1, "the fixer escalated that comment to a person, so it is not filed in public")
@@ -221,16 +225,19 @@ def source_of(number, pr, authors, kind, value):
         raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
     if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    if "dependenc" in entry["dimension"].lower():
-        raise Stop(1, "%s may name a vulnerable package, and an issue is public: name a person as its owner" % value)
+    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
+        raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 
 def screen(text):
     # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
-    # Read before entities are decoded, since a decoded text can hide what stands beside the sign: an entity after it
-    # counts as a name, and a sign that is itself an entity is refused wherever it stands.
-    if re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]", text) or html.unescape(text).count("@") != text.count("@"):
+    # Raw and decoded text are both read, since each can hide what stands beside the sign: decoding deletes an invalid
+    # entity, and an entity with no semicolon ends in a letter or a digit. An entity after the sign counts as a name,
+    # and a sign that is itself an entity is refused wherever it stands.
+    decoded = html.unescape(text)
+    if (re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]", text) or re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", decoded)
+            or decoded.count("@") != text.count("@")):
         raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")

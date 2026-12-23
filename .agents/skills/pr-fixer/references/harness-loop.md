@@ -374,7 +374,7 @@ outside the pull request; the person says yes to it knowingly or does not.
    so there is nothing to do for the draft flag. If `mergeStateStatus` is now `DIRTY` (the base moved),
    go to step 0 instead of stopping. Then run "After a PASSED verdict" (below): when it dispatches the
    fixer and the fixer pushes, go to step 1 instead of stopping. With warnings or notes, dispatch the fixer in
-   debt-only mode once, so each item gets an owner in the `pr-debt` block (for a WARNING, the issue the fixer files, or a named person when it is about security or dependencies): "Follow
+   debt-only mode once, so each item gets an owner in the `pr-debt` block (for a WARNING, the issue the fixer files, or a named person when the script refuses it as one about security): "Follow
    `.agents/skills/pr-fixer/SKILL.md` on pull request #N in debt-only mode. You were dispatched by
    the review loop agent: skip the Version Notice." Then stop, or go to step 7 when a watch was asked for. Merging is the
    person's decision. With `REVIEW_BLOCK_AT=warning` a WARNING is not debt: it blocks, `budget` says
@@ -444,7 +444,8 @@ open pull request only: `status` and `budget` also answer for a merged or closed
    closure older than the marker is not enough either, since no issue could be filed before this verdict.
 4. **Gates**, as for the `fix` row. First run `review-cycle.sh fix <pr> --check`, which moves no label: on any exit but 0
    (a fork, an author without write access, an answer it could not get) dispatch nothing, so that no code of the pull
-   request runs; tell the person what it printed and the items by url, and go to step 7. While `review:needs-human` stands, or the label read fails, stop and tell
+   request runs; tell the person what it printed and the items by url (in a watch, here and for the budget
+   below, only when the reason changed since the last check), and go to step 7. While `review:needs-human` stands, or the label read fails, stop and tell
    the person. When `B_DONE` from `budget` is not below `B_ALLOWED`, do not dispatch and do not ask the
    budget question (`extend` and `halt` both refuse at a PASSED head): tell the person the
    failing checks and the pending items by url (they can work them, or invoke `pr-fixer` by hand), and go to step 7. On `DIRTY` or

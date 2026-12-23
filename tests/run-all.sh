@@ -541,6 +541,8 @@ for check in \
   "pr-reviewer/references/harness-loop.md|In a watch a failing check can start a dispatch, and of the comments only|the closing rule fits a watch that starts from a check (PR 200 N11)" \
   "pr-reviewer/references/harness-loop.md|named again only when the gate's reason changes|a check a gate stopped is not reported at every wake-up (PR 200 N12)" \
   "pr-fixer/references/comment-triage.md|\`Escalated (issue mismatch): #<issue> is about something else\`|a reused issue about something else has its own reply (PR 200 N13)" \
+  "pr-reviewer/references/harness-loop.md|below, only when the reason changed since the last check|the gates step does not repeat itself in a watch (PR 203 N3)" \
+  "pr-fixer/references/ci-failures.md|the class and the action are said in the session only|the public stopped line gives no detail of a security problem (PR 203 N2)" \
   "pr-fixer/references/ci-failures.md|In every public text (the closure comment, the status comment|the security limit covers every public text (PR 200 N15)" \
   "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
   "pr-reviewer/references/harness-loop.md|run \`review-cycle.sh unfix <pr>\`|a correction that pushed nothing gives review:passed back (PR 200 W6)" \
