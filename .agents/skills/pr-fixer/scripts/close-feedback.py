@@ -27,7 +27,8 @@ ISSUE. One issue per source, written by the fixer in its own words:
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
-                  security dimension is refused: an issue is public
+                  security dimension, or with none, is refused: an issue is public
+A check that reports a security problem is not refused, since its name does not say so: never file one.
 The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
 anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
 hash of the source. An issue by a login in REVIEW_MARKER_AUTHORS that has the same marker at the start of a line is reused
@@ -35,7 +36,8 @@ hash of the source. An issue by a login in REVIEW_MARKER_AUTHORS that has the sa
 comment or a finding an issue in any state counts; for a check only an open one, from any pull request,
 since a check that fails again after its issue was closed is a new problem. At most
 FIXER_MAX_ISSUES_PER_PR (5) issues are filed per pull request. It prints one JSON object: result
-(created, exists or would-create), number, url and, for a thread, the reply to post.
+(created, exists or would-create), number, url, title (of a reused issue only: compare it, since anyone
+can compute a marker and a person may have pasted it) and, for a thread, the reply to post.
 
 EXIT CODES: 0 done (nothing to do included), 1 refused or a write failed, 2 usage or an input could not
 be read (nothing was written), 3 the issue cap is reached. Exit 2 never means "nothing to do".
@@ -214,14 +216,17 @@ def source_of(number, pr, authors, kind, value):
     entry = next((e for e in block["entries"] if e["id"] == value), None)
     if entry is None:
         raise Stop(1, "the verdict at the head names no finding %s" % value)
-    if "security" in entry.get("dimension", "").lower():
+    if not entry.get("dimension"):
+        raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
+    if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 
 def screen(text):
     # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
-    if re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", html.unescape(text)):
+    # Both forms: unescape() deletes an invalid entity, which can put a letter before the at sign.
+    if any(re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", t) for t in (text, html.unescape(text))):
         raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")
@@ -237,9 +242,9 @@ def screen(text):
 
 
 def known_issues(repo, authors):
-    """(number, open, url, pr, source) of every issue a trusted login filed with the marker."""
+    """(number, open, url, pr, source, title) of every issue a trusted login filed with the marker."""
     out = []
-    flt = ".[] | select(.pull_request == null) | {number, state, url: .html_url, body: (.body // \"\")}"
+    flt = ".[] | select(.pull_request == null) | {number, state, title, url: .html_url, body: (.body // \"\")}"
     for login in sorted(authors):
         path = "repos/%s/issues?creator=%s&state=all&per_page=100" % (repo, login)
         for line in read(["gh", "api", "--paginate", path, "--jq", flt], "the issues already filed").splitlines():
@@ -249,7 +254,7 @@ def known_issues(repo, authors):
                 raise Stop(2, "the issue list came in an unexpected shape")
             m = MARKER.search(i["body"])
             if m:
-                out.append((i["number"], i["state"] == "open", i["url"], m.group(1), m.group(2)))
+                out.append((i["number"], i["state"] == "open", i["url"], m.group(1), m.group(2), i["title"]))
     return out
 
 
@@ -272,10 +277,10 @@ def cmd_issue(number, opts, dry):
     screen(title + "\n\n" + shown)
     source = "%s:%s" % (kind, hashlib.sha256(key.encode("utf-8")).hexdigest()[:16])
     known = known_issues(repo, authors)
-    out = {"result": "would-create", "number": None, "url": None, "reply": None}
+    out = {"result": "would-create", "number": None, "url": None, "title": None, "reply": None}
     hit = next((i for i in known if i[4] == source and (i[1] or kind != "check")), None)
     if hit:
-        out.update(result="exists", number=hit[0], url=hit[2])
+        out.update(result="exists", number=hit[0], url=hit[2], title=hit[5])
     elif sum(1 for i in known if i[3] == number) >= int(cap):
         raise Stop(3, "pull request #%s already has %s issues filed; declare this one as debt instead" % (number, cap))
     elif not dry:

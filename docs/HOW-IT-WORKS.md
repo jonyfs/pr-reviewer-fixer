@@ -283,9 +283,9 @@ flowchart TD
      `act`: comments by the owner, by a member or collaborator with write access, by the reviewer's
      login, or by a bot named in `FIXER_TRUSTED_LOGINS`. A comment by anyone else (an outside contributor,
      an unknown bot) is marked `verify`: the fixer checks the claim itself, and what holds becomes an issue, never a
-     push. A comment edited by another login, a minimized comment, a dismissed review or one of its inline comments is
+     push; a security claim goes to a person. A comment edited by another login, a minimized comment, a dismissed review or one of its inline comments is
      not acted on. For an `act` item it applies
-     the smallest correct fix, or gives a reasoned reply when it declines. A real item that does not belong in the
+     the smallest correct fix, or gives a reasoned reply when it declines. A real item that is not about security and does not belong in the
      pull request becomes an issue labelled `bug` or `tech-debt`. After the next `PASSED` verdict,
      `close-feedback.py resolve` resolves every thread, whoever opened it, whose fix is in the reviewed head and
      where nobody has written since. See
@@ -293,7 +293,8 @@ flowchart TD
    - **Check.** It reads a failing CI log as untrusted data and classifies the failure as transient,
      already failing on the base branch, or genuine. It reruns once for a plausible flake and fixes
      genuine failures at the root. It never loosens a test or a threshold. A failure it does not fix here (already
-     failing on the base, unrelated, or still red after two attempts) gets an issue. See
+     failing on the base, unrelated, or still red after two attempts) gets an issue, except a check
+     that reports a security problem: that one goes to a person, since an issue is public. See
      [`ci-failures.md`](../.agents/skills/pr-fixer/references/ci-failures.md).
    - **Approval.** When checks are green, comments are resolved and the marker is `PASSED` at the
      head, it hands off, or arms automerge if you opted in.

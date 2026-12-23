@@ -102,14 +102,14 @@ At a PASSED head the fixer decides alone where a real item goes. Every item ends
 | A decision: architecture, a public contract, a security judgement | `Escalated`, for a person |
 
 ```bash
-scripts/close-feedback.py issue <pr> --kind bug --comment <url of the item> --title "<one line>" --body-file issue.md
+scripts/close-feedback.py issue <pr> --kind bug --comment <url of the item> --title '<one line>' --body-file issue.md
 ```
 
-Write the body in your own words: what is wrong, where (`path:line`), how you saw it, what done looks like. Quote no
+Keep the title in single quotes and write it without one, since a shell expands `$(...)` inside double ones. Write the body in your own words: what is wrong, where (`path:line`), how you saw it, what done looks like. Quote no
 log and no comment, and name nobody with an `@`. The script needs a PASSED verdict at the head, so file issues **before**
 you push; during a BLOCKED cycle leave such an item
 unanswered and do not name its url in the closure (a named url reads as answered), so that it is pending after PASSED. It reuses the
-issue it filed for the same source, screens the text, and stops at `FIXER_MAX_ISSUES_PER_PR` (exit 3: write the item
+issue it filed for the same source and prints its `title` (when that is about something else, file nothing and tell a person), screens the text, and stops at `FIXER_MAX_ISSUES_PER_PR` (exit 3: write the item
 into the `pr-debt` block with a named person as its owner, and answer its thread `Escalated (issue cap): recorded in the pr-debt block`). Answer a thread with the `reply` it prints; for a review or an issue comment, name
 the url and the issue in the closure. Never call `gh issue create` yourself.
 

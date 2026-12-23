@@ -67,7 +67,7 @@ Notifications carry no secrets, no log excerpts and no finding bodies.
 | A person invoked the skill with no pull request number | The sweep: the session says the sweep's start and finish lines ([harness-loop.md](harness-loop.md), "Sweep: every open pull request") and dispatches one run per pull request, each with its number named; each run announces itself as above |
 | Head not writable (fork, no edit access) | Produce a patch and replies, say no push will happen |
 | Failing check looks transient | Re-run once, announce it, then classify. Playbook: [ci-failures.md](ci-failures.md) |
-| Failure is pre-existing on base | Report it and, at a PASSED head, file an issue; do not widen the PR |
+| Failure is pre-existing on base | Report it and, at a PASSED head, file an issue; do not widen the PR. A check that reports a security problem gets no issue: a person gets the run link |
 | Newest trusted marker is BLOCKED and cycles done reached the allowed budget | Do not start. `review-cycle.sh budget` says `ask`: the loop agent asks the person in the session and notifies |
 | Newest trusted extension marker is halted | Do not start; the PR needs a person |
 | Harness lacks subagents | Run lanes sequentially in one agent, deep lanes first |

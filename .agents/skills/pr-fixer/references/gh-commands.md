@@ -143,10 +143,10 @@ head the PASSED verdict covers, and nobody has written, or edited a comment, sin
 
 ```bash
 scripts/close-feedback.py issue <n> --kind bug|tech-debt \
-  (--comment <url> | --check '<name>' | --finding W2) --title "<one line>" --body-file issue.md
+  (--comment <url> | --check '<name>' | --finding W2) --title '<one line>' --body-file issue.md
 ```
 
-At a PASSED head only. When to file one: [comment-triage.md](comment-triage.md), section 4, and
+At a PASSED head only, and never for a security problem, a failing security check included. When to file one: [comment-triage.md](comment-triage.md), section 4, and
 [ci-failures.md](ci-failures.md). Never call `gh issue create` directly.
 
 ## Approval Lane

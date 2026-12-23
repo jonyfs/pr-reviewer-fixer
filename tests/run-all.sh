@@ -532,6 +532,12 @@ for check in \
   "pr-fixer/SKILL.md|scripts/review-cycle.sh fix <pr> --check|the fixer runs the guard before it reproduces anything (PR 200 W1)" \
   "pr-reviewer/references/harness-loop.md|go to step 3 with an empty list: the gates still run|unreadable feedback never skips the gates (PR 200 W2)" \
   "pr-fixer/SKILL.md|A security finding never becomes an issue, which is public|a security finding never becomes a public issue (PR 200 W5)" \
+  "pr-fixer/references/ci-failures.md|**A check that reports a security problem gets no issue, which is public**|a failing security check never becomes a public issue (PR 200 W12)" \
+  "pr-fixer/references/ci-failures.md|unless it reports a security problem. Do not widen|the class table carries the security exception (PR 200 W12)" \
+  "pr-fixer/references/ci-failures.md|also file the issue below, unless the check reports a security problem|the escalate list carries the security exception (PR 200 W12)" \
+  "pr-fixer/SKILL.md|security problem, which goes to a person with the run link only|the check bullet carries the security exception (PR 200 W12)" \
+  "pr-fixer/references/progress-and-notifications.md|A check that reports a security problem gets no issue|the run table carries the security exception (PR 200 W12)" \
+  "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
   "pr-reviewer/references/harness-loop.md|run \`review-cycle.sh unfix <pr>\`|a correction that pushed nothing gives review:passed back (PR 200 W6)" \
   "pr-reviewer/references/harness-loop.md|posted after this head's PASSED marker names it|a check is worked once per head (PR 200 W7)" \
   "pr-reviewer/references/harness-loop.md|dispatched again in this watch, answered or not|a watch dispatches an item once per head (PR 200 W8)" \
