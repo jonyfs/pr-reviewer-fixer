@@ -425,6 +425,10 @@ check("--pending: an untrusted comment answered by a Filed reply or named by a c
 rc, out, err = run("7")
 check("an untrusted comment another login edited stays not-acted, never verified",
       by_id(out)["PRRC_v3"]["action"] == "not-acted: edited by another login", by_id(out).get("PRRC_v3"))
+setup([thread("PRRT_done", [at(c("v4", "mallory", "NONE", "already settled"), 1)], resolved=True)], [], [])
+rc, out, err = run("7")
+check("an untrusted comment in a resolved thread -> skip: resolved, not pending",
+      by_id(out)["PRRC_v4"]["action"] == "skip: resolved" and by_id(out)["PRRC_v4"]["pending"] is False, by_id(out).get("PRRC_v4"))
 rc, out, err = run("7", "--bogus")
 check("an unknown option -> exit 1", rc == 1 and out is None, err)
 
