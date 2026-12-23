@@ -63,7 +63,7 @@ Announce the result: `pr-fixer: check <name> failed on PR #N, classified <class>
 - A failure that survives two attempts (`max_attempts_per_concern`).
 
 Escalation means no push and a stopped line naming the check, the class, the shortest safe
-evidence line or the run link, and the one action a person must take.
+evidence line or the run link (for a security problem the run link only), and the one action a person must take.
 
 ## File an issue for what stays red
 
@@ -74,7 +74,8 @@ loop dispatches after the next PASSED. A transient failure that passed on the re
 
 **A check that reports a security problem gets no issue, which is public**: static analysis for security, a dependency or
 container audit, a secret scan, or a test whose failure shows a hole. When it is not fixed here, escalate it to a person.
-In the closure comment, public too, give the check name and the run link only: no file, no cause, no reproduction command.
+In every public text (the closure comment, the status comment, a reply, the `pr-debt` block) give the check name and the
+run link only: no evidence line, no file, no cause, no reproduction command.
 The script cannot tell such a check from its name, so this is yours to decide; when in doubt, escalate.
 
 ```bash
@@ -85,5 +86,5 @@ The body says the class, the evidence that it fails on the base (the base run's 
 and what is known of the cause; no pasted log. Copy the check name in single quotes, since the pull request chose it and a shell expands `$(...)` inside
 double ones; a name that holds a single quote goes to a person. The title goes in single quotes for the same reason: write it without one. When two workflows have a failing check of that name, pass
 `<workflow>/<name>`. An open issue for the same workflow and check is reused, also from
-another pull request; when the `title` it prints is about something else, file nothing and tell a person. Name every check you worked in the closure comment, with its issue, or with why there is none: that
+another pull request; when the `title` it prints is about something else, tell a person, and say so in the closure instead of naming that issue. Name every check you worked in the closure comment, with its issue, or with why there is none: that
 is what keeps a watch from dispatching it again at this head.

@@ -537,6 +537,11 @@ for check in \
   "pr-fixer/references/ci-failures.md|also file the issue below, unless the check reports a security problem|the escalate list carries the security exception (PR 200 W12)" \
   "pr-fixer/SKILL.md|security problem, which goes to a person with the run link only|the check bullet carries the security exception (PR 200 W12)" \
   "pr-fixer/references/progress-and-notifications.md|A check that reports a security problem gets no issue|the run table carries the security exception (PR 200 W12)" \
+  "pr-reviewer/references/harness-loop.md|In a watch, \`verify\` items and what was already|a verify item alone never makes a watch dispatch (PR 200 N11)" \
+  "pr-reviewer/references/harness-loop.md|In a watch a failing check can start a dispatch, and of the comments only|the closing rule fits a watch that starts from a check (PR 200 N11)" \
+  "pr-reviewer/references/harness-loop.md|named again only when the gate's reason changes|a check a gate stopped is not reported at every wake-up (PR 200 N12)" \
+  "pr-fixer/references/comment-triage.md|\`Escalated (issue mismatch): #<issue> is about something else\`|a reused issue about something else has its own reply (PR 200 N13)" \
+  "pr-fixer/references/ci-failures.md|In every public text (the closure comment, the status comment|the security limit covers every public text (PR 200 N15)" \
   "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
   "pr-reviewer/references/harness-loop.md|run \`review-cycle.sh unfix <pr>\`|a correction that pushed nothing gives review:passed back (PR 200 W6)" \
   "pr-reviewer/references/harness-loop.md|posted after this head's PASSED marker names it|a check is worked once per head (PR 200 W7)" \

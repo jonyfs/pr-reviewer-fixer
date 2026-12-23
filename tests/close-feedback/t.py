@@ -177,6 +177,8 @@ no_source("s10", "an id the report's prose names and its findings block does not
 no_source("s11", "a security finding -> refused", "public", "--finding", "W2", comments=[verdict(dim="Security")])
 no_source("s21", "a finding with no dimension -> refused", "no dimension", "--finding", "W2",
           comments=[dict(verdict(), body=verdict()["body"].replace("    dimension: reliability\n", ""))])
+for n, dim in enumerate(("dependencies", "Dependency audit")):
+    no_source("s22-%d" % n, "a finding of the dimension %r -> refused" % dim, "vulnerable package", "--finding", "W2", comments=[verdict(dim=dim)])
 no_source("s12", "a comment the fixer escalated -> refused", "escalated", "--comment", U + "discussion_r1",
           threads=T(c(1, "alice", "leaks", edited_by="alice"), c(2, ME, "Escalated (verify): reported to the maintainers")))
 no_source("s13", "one name failing in two workflows -> refused, both named", "ci/tests, release/tests", "--check", "tests",
@@ -268,8 +270,9 @@ text("t3", "a zero-width character in the title -> refused", 1, "hidden text", t
 text("t4", "an @name in prose -> refused", 1, "notify", body="ask @alice about it")
 text("t5", "an @name in the title -> refused", 1, "notify", title="@alice broke it")
 text("t6", "an e-mail address and a bare at sign -> filed", 0, "", body="mail a@b.c, 3 @ 4")
-for n, b in enumerate(("use `@cached`", "a `b\n\n@alice\n\nc` d", "_@alice_", "x.@alice", "x/@alice", "&#64;alice", "&commat;alice", "a&#1;@alice")):
+for n, b in enumerate(("use `@cached`", "a `b\n\n@alice\n\nc` d", "_@alice_", "x.@alice", "x/@alice", "&#64;alice", "&commat;alice", "a&#1;@alice", "a&#1;&#64;alice", "a&#1;@&#97;lice", "a&#64;b.c")):
     text("t6-%d" % n, "%r -> refused" % b, 1, "notify", body=b)
+text("t13", "an entity that is no at sign, and an at sign before a space -> filed", 0, "", body="a &lt; b &amp;#64; c @ d&#33;")
 text("t7", "an @name after an unclosed fence -> refused", 1, "notify", body="```\n@alice")
 text("t8", "an empty body -> exit 2", 2, "needs a body", body=" \n")
 text("t9", "a title of two lines -> exit 2", 2, "one line", title="a\nb")

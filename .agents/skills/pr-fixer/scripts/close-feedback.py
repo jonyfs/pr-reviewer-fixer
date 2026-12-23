@@ -27,7 +27,8 @@ ISSUE. One issue per source, written by the fixer in its own words:
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
-                  security dimension, or with none, is refused: an issue is public
+                  security or the dependencies dimension (a vulnerable package), or with none, is refused: an
+                  issue is public
 A check that reports a security problem is not refused, since its name does not say so: never file one.
 The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
 anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
@@ -220,13 +221,16 @@ def source_of(number, pr, authors, kind, value):
         raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
     if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
+    if "dependenc" in entry["dimension"].lower():
+        raise Stop(1, "%s may name a vulnerable package, and an issue is public: name a person as its owner" % value)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 
 def screen(text):
     # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
-    # Both forms: unescape() deletes an invalid entity, which can put a letter before the at sign.
-    if any(re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", t) for t in (text, html.unescape(text))):
+    # Read before entities are decoded, since a decoded text can hide what stands beside the sign: an entity after it
+    # counts as a name, and a sign that is itself an entity is refused wherever it stands.
+    if re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]", text) or html.unescape(text).count("@") != text.count("@"):
         raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")
