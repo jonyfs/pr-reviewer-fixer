@@ -309,7 +309,9 @@ flowchart TD
    base branch already holds are not checked. A path with a control character in its name is
    refused. The lines those commits add go through the same secret screen as a verdict, and a
    token or private key refuses the push (the fixer already screens each commit with
-   `review-cycle.sh screen --staged`). A commit that touches a sensitive path (workflows and
+   `review-cycle.sh screen --staged`). A commit that adds a lint suppression (`# noqa`,
+   `# type: ignore`, `eslint-disable` and the others) or changes a linter's configuration is refused
+   too (reason `suppression`): a finding is closed in the code. A commit that touches a sensitive path (workflows and
    `.github/scripts/**`, CI files outside GitHub such as `.gitlab-ci.yml` and `Jenkinsfile`, actions, CODEOWNERS, the skill folders `install.sh` writes
    (`.agents/skills/**`, `.roo/skills/**` and the others) and `.claude/**` at any depth, `.mcp.json`,
    agent instruction files such as `AGENTS.md`, compared after a Unicode case and normalization

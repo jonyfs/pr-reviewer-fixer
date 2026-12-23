@@ -4,6 +4,28 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.39.0
+
+- **The fixer cannot silence a linter to close a finding** (closes PR 186 N3). `push-guard.sh` has a check 7:
+  - **What it refuses**, with reason `suppression`, naming the path and line and the kind:
+    - a commit that adds a lint suppression directive, using the same kinds as the reviewer's
+      `tool-step.py suppressions` (`# noqa`, `# type: ignore`, `eslint-disable`, `# shellcheck disable=`,
+      `NOSONAR`, `nosec`, `//nolint` and the others);
+    - a commit that changes a linter's or formatter's configuration:
+      - dedicated files, by name: `ruff.toml`, `.shellcheckrc`, `.eslintrc*`, `.pre-commit-config.yaml` and
+        the others;
+      - the lint sections of `pyproject.toml`, `setup.cfg` and `tox.ini`;
+      - the top-level `eslintConfig`, `prettier` and `stylelint` keys of `package.json`.
+      The lint part of a shared file is compared before and after the commit, so deleting or renaming a
+      section is refused too, and a change elsewhere in the file passes.
+  - **What passes:** keeping the suppression the replaced line already had, adding a reason to it, or narrowing
+    its rule ids (naming ids on a blanket directive included). Every directive on a line is judged. Moving one
+    to another line, or widening it to a blanket directive, is refused. Prose files and a directive inside a
+    quoted string (a test fixture) are skipped.
+  - **Docs:** posture rule 2 (`SKILL.md`, `posture-and-config.md`), catalog #69, `HOW-IT-WORKS.md`,
+    `REFERENCE.md` and `AGENTS.md` say the same.
+  - **Sync check:** `tests/run-all.sh` checks that the guard and `tool-step.py` hold the same directive kinds and patterns.
+
 ## 0.38.2
 
 Closes the four notes the PR 187 review declared as debt.
