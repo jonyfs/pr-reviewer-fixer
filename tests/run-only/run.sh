@@ -26,7 +26,7 @@ mkdir -p "$X/t"
 ( cd "$ROOT" && git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || continue; mkdir -p "$X/t/$(dirname "$f")" && cp -p "$f" "$X/t/$f"; done )
 git -C "$X/t" init -q
-printf '#!/usr/bin/env bash\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
+printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
 only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }

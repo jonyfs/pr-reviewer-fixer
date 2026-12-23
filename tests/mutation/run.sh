@@ -3,6 +3,7 @@
 # to FAIL. A guard whose undoing still passes its suite is not protected by any test (N19 of PR 50,
 # W8 and W9 of PR 51). Each mutant is one perl substitution; a mutant that does not apply is an error.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/mutation-XXXXXXXX")"; trap 'rm -rf "$W"' EXIT
 PASS=0; FAIL=0; ROWS=()

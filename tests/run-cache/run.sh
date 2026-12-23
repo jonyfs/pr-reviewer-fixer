@@ -2,6 +2,7 @@
 # The suite cache's key and options (PR 65 pass 1, W1, W2, W4), in a scratch repository with a copy of run-all.sh.
 # No suite runs here: --print-key prints the key, and the option refusals exit before any suite starts.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; SRC="$(cd "$T/.." && pwd)/run-all.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/tmp"
 # The scratch runs below fail on purpose. A failing run keeps its logs in the user's cache folder, and each run below
@@ -103,8 +104,8 @@ SR="$(cd "$T/../.." && pwd)"; R2="$W/green"; mkdir -p "$R2/tests"; cp "$SRC" "$R
 grep -oE '"\$HERE/[^"]+\.(sh|py)"' "$SRC" | sed 's/^"\$HERE\///; s/"$//' | sort -u | while IFS= read -r s; do
   mkdir -p "$R2/tests/$(dirname "$s")"
   case "$s" in
-    *.py) printf 'pass\n' > "$R2/tests/$s" ;;
-    *) printf '#!/usr/bin/env bash\n[ -z "${EDIT_DURING_RUN:-}" ] || echo edited >> "$(cd "$(dirname "$0")" && git rev-parse --show-toplevel)/a.md"\nexit 0\n' > "$R2/tests/$s" ;;
+    *.py) printf 'import os\nos.environ["GH_TOKEN"] = "fake-gh"\n' > "$R2/tests/$s" ;;
+    *) printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\n[ -z "${EDIT_DURING_RUN:-}" ] || echo edited >> "$(cd "$(dirname "$0")" && git rev-parse --show-toplevel)/a.md"\nexit 0\n' > "$R2/tests/$s" ;;
   esac
 done
 echo base > "$R2/a.md"
@@ -189,7 +190,7 @@ check "a green run whose key cannot be written says it is not recorded" eval '[ 
 # PR 85 N5, PR 88 W1: a run started outside the checkout runs every suite from the checkout's root (the gate suite's
 # export-audit rows resolve the repository from the working directory). One stub records the folder it runs in.
 cp "$R2/tests/scan/run.sh" "$W/scan-stub.bak"
-printf '#!/usr/bin/env bash\npwd -P >"%s/stub-pwd"\nexit 0\n' "$W" >"$R2/tests/scan/run.sh"; rm -f "$W/stub-pwd"
+printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\npwd -P >"%s/stub-pwd"\nexit 0\n' "$W" >"$R2/tests/scan/run.sh"; rm -f "$W/stub-pwd"
 out="$(cd / && bash "$R2/tests/run-all.sh" --fresh 2>&1)"; r=$?
 cp "$W/scan-stub.bak" "$R2/tests/scan/run.sh"
 check "a run started outside the checkout runs its suites from the checkout's root" \
@@ -197,7 +198,7 @@ check "a run started outside the checkout runs its suites from the checkout's ro
 # PR 85 N5, PR 86 N1, PR 87 N5: a failing suite names its failing rows and keeps its log. One stub fails with its FAIL row
 # first and six passing rows after it (one whose name holds FAIL), so the last three lines of its log do not hold the row.
 cp "$R2/tests/scan/run.sh" "$W/scan-stub.bak"
-printf '#!/usr/bin/env bash\necho "FAIL | the planted failing row"\necho "PASS | a passing row whose name says FAIL"\nfor i in 1 2 3 4 5; do echo "PASS | filler $i"; done\necho "TOTAL: 5 passed, 1 failed"\nexit 1\n' >"$R2/tests/scan/run.sh"
+printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\necho "FAIL | the planted failing row"\necho "PASS | a passing row whose name says FAIL"\nfor i in 1 2 3 4 5; do echo "PASS | filler $i"; done\necho "TOTAL: 5 passed, 1 failed"\nexit 1\n' >"$R2/tests/scan/run.sh"
 # PR 88 N1, W4: the kept folders live in this user's cache folder (KB, under the scratch XDG_CACHE_HOME), never under
 # TMPDIR. Six older kept folders, a plain file of a kept name, and a folder whose suffix is not six characters are there
 # before the run; six older folders under TMPDIR are there too.
@@ -228,7 +229,7 @@ check "nothing is kept or removed under TMPDIR any more (PR 88 W4)" \
 # lines and two .git lines, a link of a kept name to a folder outside, and the six older folders. Both decoys, the
 # repository, the link and its target must survive a failing run.
 R3="$W/nl"; rm -rf "$R3"; cp -R "$R2" "$R3"
-printf '#!/usr/bin/env bash\necho "FAIL | the planted failing row"\nexit 1\n' >"$R3/tests/scan/run.sh"
+printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\necho "FAIL | the planted failing row"\nexit 1\n' >"$R3/tests/scan/run.sh"
 mkdir "$R3/decoy"; echo keep >"$R3/decoy/f"; HEAD3="$(git -C "$R3" rev-parse HEAD)"
 mkdir -p "$W/linkdecoy"; echo keep >"$W/linkdecoy/f"
 rm -rf "$KB"; (umask 077; mkdir -p "$KB"); plant_old "$KB"
@@ -259,7 +260,7 @@ check "a relative XDG_CACHE_HOME keeps nothing and makes no folder in the checko
   eval '[ "$r" != 0 ] && [ ! -e "$R3/relcache" ] && [ ! -e "$W/relcache" ] && printf %s "$out" | grep -q "full log: not kept"'
 # PR 88 N3: a failing suite whose log holds no FAIL or failed line still shows where it stopped: the filter prints the
 # log's last 20 lines, so a line above the last three (which every suite shows) is not hidden.
-printf '#!/usr/bin/env bash\necho "boom: the suite stopped in another form"\nfor i in 1 2 3 4 5; do echo "step $i"; done\nexit 1\n' >"$R3/tests/scan/run.sh"
+printf '#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\necho "boom: the suite stopped in another form"\nfor i in 1 2 3 4 5; do echo "step $i"; done\nexit 1\n' >"$R3/tests/scan/run.sh"
 out="$(XDG_CACHE_HOME="$W/xdg-n3" bash "$R3/tests/run-all.sh" --fresh 2>&1)"; r=$?
 check "a failing suite with no FAIL or failed line prints its log's last lines, not only its last three (PR 88 N3)" \
   eval '[ "$r" != 0 ] && printf %s "$out" | grep -q "^   | boom: the suite stopped in another form$" && printf %s "$out" | grep -q "no FAIL or failed line in the log"'

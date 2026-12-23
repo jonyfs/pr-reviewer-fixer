@@ -2,7 +2,7 @@
 # Fake gh for triage-pr.sh: serves `pr view` from $FAKE_DIR/pr.json (or pr.<n>.json in sequence
 # for re-reads), and the label events from $FAKE_DIR/events.tsv (already in --jq output form).
 # The dummy token must be set: when a fake is deleted under a process that still runs, `gh` on PATH is the real one, and
-# only that token keeps it from writing with the person's login (issues 191 to 202 came from such a run).
+# only that token keeps it from writing with the person's login (issues 191 to 199, 201 and 202 came from such a run).
 [ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
 D="${FAKE_DIR:?}"
 printf '%s\n' "gh $*" >>"$D/calls.log"

@@ -59,7 +59,7 @@ PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
 MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
 FINDING_ID = re.compile(r"\[[CWN][0-9]+\]", re.ASCII)
-BANNER = re.compile(r"\U0001F916 \*\*Written by pr-reviewer")
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
@@ -184,6 +184,31 @@ def cmd_resolve(number, dry):
 
 
 # ---- issue -----------------------------------------------------------------------------------------
+def finding(pr, authors, value):
+    """(the verdict comment at the head, the entry of its findings block with that id, or None)."""
+    head = pr["headRefOid"].lower()
+    opener = "<" "!-- adversarial-review: sha=" + head
+    newest = [c for c in pr["comments"] if ((c.get("author") or {}).get("login") or "").lower() in authors
+              and c["body"].startswith(opener)][-1]
+    with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
+        path = os.path.join(d, "report.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(newest["body"])
+        block = read_json(script("review-cycle.sh", "findings-block", "--report", path), "the findings block", dict)
+    entry = next((e for e in block["entries"] if e["id"] == value), None)
+    return newest, entry
+
+
+def may_be_public(value, entry):
+    """Refuses a finding that is, or may be, about security: an issue is public."""
+    if not entry.get("dimension"):
+        raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
+    if "security" in entry["dimension"].lower():
+        raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
+    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
+        raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
+
+
 def source_of(number, pr, authors, kind, value):
     """(text for the issue, the key that is hashed, whether it is a thread). Refuses an unknown source."""
     if kind == "comment":
@@ -193,12 +218,17 @@ def source_of(number, pr, authors, kind, value):
                 if it["action"] not in ("act", "verify: author not trusted"):
                     raise Stop(1, "that comment is %s" % it["action"])
                 # As in fetch-feedback.py: only a thread comment that opens with an id is a finding of the reviewer. The
-                # same words in an issue comment are a person's, who may share the reviewer's login.
+                # same words in an issue comment are a person's, who may share the reviewer's login; when they name a finding
+                # of the verdict, what holds for that finding holds for them.
                 text = it["body"].lstrip()
-                if (it["author"] or "").lower() in authors and (
-                        BANNER.match(text) or it["source"] == "review_thread" and FINDING_ID.match(text)):
-                    raise Stop(1, "that comment holds the reviewer's own findings: file a W or an N with --finding and its id "
-                                  "(a C is fixed, never filed)")
+                if (it["author"] or "").lower() in authors:
+                    named = FINDING_ID.match(text)
+                    if BANNER.match(text) or named and it["source"] == "review_thread":
+                        raise Stop(1, "one of the two skills wrote that comment: file a finding, a W or an N, with --finding and "
+                                      "its id (a C is fixed, never filed)")
+                    entry = finding(pr, authors, named.group()[1:-1])[1] if named else None
+                    if entry:
+                        may_be_public(entry["id"], entry)
                 if it["thread_id"] and any(o["thread_id"] == it["thread_id"] and o["fixer_authored"]
                                            and o["body"].lstrip().startswith("Escalated") for o in items[n:]):
                     raise Stop(1, "the fixer escalated that comment to a person, so it is not filed in public")
@@ -215,24 +245,10 @@ def source_of(number, pr, authors, kind, value):
             raise Stop(1, "no failing check of pull request #%s has that name" % number)
         url = full[keys[0]]["url"]
         return "a failing check, run %s" % url if url else "a failing check", keys[0], False
-    head = pr["headRefOid"].lower()
-    opener = "<" "!-- adversarial-review: sha=" + head
-    newest = [c for c in pr["comments"] if ((c.get("author") or {}).get("login") or "").lower() in authors
-              and c["body"].startswith(opener)][-1]
-    with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
-        path = os.path.join(d, "report.md")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(newest["body"])
-        block = read_json(script("review-cycle.sh", "findings-block", "--report", path), "the findings block", dict)
-    entry = next((e for e in block["entries"] if e["id"] == value), None)
+    newest, entry = finding(pr, authors, value)
     if entry is None:
         raise Stop(1, "the verdict at the head names no finding %s" % value)
-    if not entry.get("dimension"):
-        raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
-    if "security" in entry["dimension"].lower():
-        raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
-        raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
+    may_be_public(value, entry)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 

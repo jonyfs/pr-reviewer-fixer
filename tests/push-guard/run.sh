@@ -1005,7 +1005,7 @@ for c in rustfmt.toml .rustfmt.toml .scalafmt.conf; do
   no7 "a change to $c (N14 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
 done
 ok7 "a directive word is never a rule id, and shellcheck is none (N13 of #189)" src/a.go 'x() // nolint:shellcheck,errcheck\n' 'x() // nolint:shellcheck\n'
-# N13 of #189: every linter of the table, in both file kinds, and an inline table over more than one line.
+# N13 of #189: the six linters of the table that had no row, in both file kinds, and an inline table over more than one line.
 for c in pylint pyright bandit black pycodestyle pydocstyle; do
   no7 "a [tool.$c] section (N13 of #189)" "$P$LC" $P "[tool.$c]\nx = 1\n" "[tool.$c]\nx = 2\n"
   no7 "a [$c] section of setup.cfg (N13 of #189)" "setup.cfg$LC" setup.cfg "[$c]\nx = 1\n" "[$c]\nx = 2\n"

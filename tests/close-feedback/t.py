@@ -185,6 +185,10 @@ for key in ("owasp: A01:2025", "cwe: CWE-639"):
               comments=[dict(verdict(), body=verdict()["body"].replace("    dimension:", "    " + key + "\n    dimension:"))])
 no_source("s24", "the reviewer's own inline finding -> refused, it is filed by its id", "with --finding", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[W2] leaks")))
 no_source("s27", "the reviewer's own CRITICAL -> refused, with a way on", "a C is fixed, never filed", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[C1] leaks")))
+no_source("s29", "a person's comment on a security finding, under the reviewer's login -> refused", "is a security finding", "--comment", U + "issuecomment-1001",
+          comments=[verdict(dim="Security"), {"author": {"login": ME}, "body": "[W2] file this"}])
+no_source("s30", "a comment the fixer's banner opens -> refused", "one of the two skills", "--comment", U + "issuecomment-1001",
+          comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F527 **Written by pr-fixer** more"}])
 no_source("s25", "a report overflow of the reviewer -> refused", "with --finding", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F916 **Written by pr-reviewer** more"}])
 @row
@@ -193,6 +197,8 @@ def f():
     b = k.issue("--comment", U + "discussion_r2").rc
     k2 = Case("s28", (), comments=[verdict(), {"author": {"login": ME}, "body": "[C1] this also happens on main, file it"}]).issue("--comment", U + "issuecomment-1001")
     if k2.rc: return "an issue comment that opens with a finding id is a person's, and is filed", False, k2.err
+    k3 = Case("s31", (), comments=[verdict(), {"author": {"login": ME}, "body": "[W2] file this"}]).issue("--comment", U + "issuecomment-1001")
+    if k3.rc: return "a person's comment on a finding that may be public is filed", False, k3.err
     return "a stranger's '[W2]', and the reviewer's comment that only mentions an id, are filed", (a, b, len(k.issues())) == (0, 0, 2), (a, b, k.err)
 no_source("s12", "a comment the fixer escalated -> refused", "escalated", "--comment", U + "discussion_r1",
           threads=T(c(1, "alice", "leaks", edited_by="alice"), c(2, ME, "Escalated (verify): reported to the maintainers")))

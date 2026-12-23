@@ -2,6 +2,7 @@
 # Drives install-remote.sh offline: a local archive and SHA256SUMS stand in for the GitHub release.
 # Prints a pass/fail table and exits non-zero on any failure.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/remote-test.XXXXXXXX")"; trap 'rm -rf "$W"' EXIT
 PASS=0; FAIL=0; ROWS=()

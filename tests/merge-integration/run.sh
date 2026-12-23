@@ -3,6 +3,7 @@
 # branch change the same line, the merge stops on a conflict, a commit of the unresolved merge is refused by preflight,
 # the resolved merge is accepted. No network, no GitHub, no model.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 RC="$ROOT/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W"

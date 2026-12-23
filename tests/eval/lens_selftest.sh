@@ -2,6 +2,7 @@
 # Tests lens_score.py with canned reports made from the lens cases themselves. No model is run.
 # Prints a pass/fail table.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 CASES="$T/lens/cases"

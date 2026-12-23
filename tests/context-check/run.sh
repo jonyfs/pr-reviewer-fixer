@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Drives context-check.py against packs built by context-pack.py. Prints pass/fail and exits non-zero on failure.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/context-check-test.XXXXXXXX")"; trap 'rm -rf "$W"' EXIT
 PASS=0; FAIL=0; ROWS=()

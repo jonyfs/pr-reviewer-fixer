@@ -2,7 +2,8 @@
 # Runs every test against fake `gh` binaries. No network and no GitHub access needed.
 # Needs: bash, python3, node, jq, git, curl, tar, sha256sum and GNU timeout.
 set -u
-export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
+# A dummy of its own, not the one the fakes ask for: a suite that does not set GH_TOKEN itself is refused by them here too.
+export GH_TOKEN=run-all-dummy
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
@@ -76,6 +77,21 @@ model_key_scan() {
   [ "$bad" -eq 0 ] || fail=1
 }
 # `run-all.sh --scan-only` runs this scan alone, without the suites.
+# token_scan: every suite sets a dummy GH_TOKEN itself, whether or not it uses a fake gh, since a mutant or a person may run
+# it without this file. When a fake goes away under a process that still runs, the next `gh` is the real one, and it must not
+# write with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the root, so the
+# folder of the checkout does not matter; no file at all is a failure.
+token_scan() {
+  local f n=0
+  while IFS= read -r f; do
+    n=$((n + 1))
+    grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")' "$ROOT/$f" \
+      || { echo "== $f sets no dummy GH_TOKEN"; fail=1; }
+  done < <(git -C "$ROOT" ls-files --cached --others --exclude-standard -- tests | grep -E '/((run|[a-z_]*selftest)\.sh|t\.py)$')
+  if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
+  else echo "== the GH_TOKEN check read $n suites"; fi
+}
+if [ "${1:-}" = "--token-scan-only" ]; then token_scan; exit $fail; fi
 if [ "${1:-}" = "--scan-only" ]; then model_key_scan; exit $fail; fi
 # The independent suites run at the same time, each with its own scratch directory (TEST_TAG), and
 # print in a fixed order afterwards.
@@ -566,13 +582,7 @@ for check in \
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
-# A suite that puts a fake `gh` on PATH sets a dummy GH_TOKEN itself, since a driver may run it without this file: when the
-# fake goes away under a process that still runs, the real gh must not write with the person's login (issues 191 to 202).
-while IFS= read -r f; do
-  grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")' "$f" \
-    || { echo "== $f puts a fake gh on PATH and sets no dummy GH_TOKEN"; fail=1; }
-done < <(find "$HERE" \( -name run.sh -o -name t.py -o -name selftest.sh \) -not -path '*/state*' -not -path '*/work*' \
-         -exec grep -lE 'fake-gh|bin/gh|/bin:\$PATH' {} +)
+token_scan
 # 0.25.2 execution rules. Each dispatch call in the skills passes its model, its effort and its profile, and never
 # inherits; the fixers name a dispatch call; every file that holds a dispatch call or a brief names the read-only
 # probe profile; the probe brief keeps writes inside the scratchpad; the matrix date is not older than its sources.

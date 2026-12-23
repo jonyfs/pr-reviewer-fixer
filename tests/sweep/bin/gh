@@ -3,7 +3,7 @@
 # Like gh, it lists newest first (highest number) unless the search asks for sort:created-asc,
 # and it honours --limit, so a cap is tested against the order gh really uses.
 # The dummy token must be set: when a fake is deleted under a process that still runs, `gh` on PATH is the real one, and
-# only that token keeps it from writing with the person's login (issues 191 to 202 came from such a run).
+# only that token keeps it from writing with the person's login (issues 191 to 199, 201 and 202 came from such a run).
 [ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
 D="${FAKE_DIR:?}"
 printf '%s\n' "gh $*" >>"$D/calls.log"

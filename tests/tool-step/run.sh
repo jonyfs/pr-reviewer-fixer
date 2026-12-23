@@ -21,12 +21,12 @@ trap 'rm -rf "$W"' EXIT
 # warm FILE...: run each freshly written fake once. On a loaded macOS the first exec of a new file can
 # stall for many seconds while the system checks it, and tool-step.py's 30 s probe of `<tool> --version`
 # then reads the fake as a missing tool. Warming moves that stall out of the timed call.
+warm() { local f; for f in "$@"; do "$f" --version >/dev/null 2>&1 || true; done; }
 # says NAME FILE TEXT FAKE [VAR=value...]: a fake run by hand on FILE prints exactly TEXT (stdout and stderr, FILE as F).
 # A row that expects `incomplete` passes with a mute fake too, so what the fake says is a row of its own (PR 190 N11).
 says() { local n="$1" f="$2" want="$3" fake="$4" got; shift 4
   got="$(env "$@" "$fake" "$f" 2>&1)"; got="${got//"$f"/F}"
   [ "$got" = "$want" ] && ok || bad "fake: $n: expected [$want], got [$got]"; }
-warm() { local f; for f in "$@"; do "$f" --version >/dev/null 2>&1 || true; done; }
 R="$W/repo"; mkdir -p "$R" "$W/bin" "$W/nobin"
 g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 g init -q

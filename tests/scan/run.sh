@@ -6,6 +6,7 @@
 # from pieces at run time, so this file does not match the scan.
 # Usage: run.sh   (no arguments; TEST_TAG names the scratch directory)
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$T/../.." && pwd)"
@@ -190,6 +191,24 @@ if [ "$(id -u)" != 0 ]; then
 fi
 scan "$F"
 check "the fixture is clean again at the end" eval '[ $r = 0 ]'
+# token_scan (`run-all.sh --token-scan-only`): every suite sets a dummy GH_TOKEN. The fixture's own path goes through
+# tests/scan/work-*/, a folder name an earlier version of the check left out together with every suite below it.
+tok() { r=0; bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?; }
+tok; check "token check: no suite listed -> exit 1" eval '[ $r = 1 ] && has "read nothing"'
+mkdir -p "$F/tests/a/b"; echo "export GH_TOKEN=fake-gh  # x" >"$F/tests/a/run.sh"; echo 'os.environ["GH_TOKEN"] = "fake-gh"' >"$F/tests/a/t.py"
+tok; check "token check: both spellings, under a work-* folder -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
+for s in a/b/run.sh a/b/t.py a/selftest.sh a/lens_selftest.sh; do
+  echo "# export GH_TOKEN=fake-gh in a comment" >"$F/tests/$s"
+  tok; check "token check: $s without the line -> exit 1, named" eval '[ $r = 1 ] && has "tests/$s sets no dummy"'
+  rm -f "$F/tests/$s"
+done
+rm -rf "$F/tests/a"
+# The fakes of gh refuse to serve without the suite's own token.
+for f in fake-gh/bin/gh fake-gh/triage/bin/gh fix-ledger/bin/gh review-metrics/bin/gh sweep/bin/gh; do
+  mkdir -p "$W/fgh"; r=0; FAKE_DIR="$W/fgh" GH_TOKEN=run-all-dummy bash "$ROOT/tests/$f" pr list >"$W/out" 2>&1 || r=$?
+  check "tests/$f: another GH_TOKEN -> 97, nothing logged" eval '[ $r = 97 ] && [ ! -e "$W/fgh/calls.log" ]'
+done
+check "every fake gh git lists has its row above" eval '[ "$(git -C "$ROOT" ls-files "tests/**/bin/gh" | wc -l | tr -d " ")" = 5 ]'
 S1="$(real_status)"; printf 'before:\n%s\nafter:\n%s\n' "$S0" "$S1" >"$W/out"
 check "nothing was planted in the work tree (the paths this suite plants, AGENTS.md, CLAUDE.md, .agents)" eval '[ "$S1" = "$S0" ]'
 

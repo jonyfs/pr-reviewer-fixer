@@ -2,6 +2,7 @@
 # Drives behaviour-diff.sh against throwaway git repositories. Prints a table.
 # Usage: run.sh [scripts-dir]   (default: the pr-fixer copy)
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"
