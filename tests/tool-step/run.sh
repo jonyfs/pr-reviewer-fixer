@@ -84,6 +84,7 @@ f=""; for a in "$@"; do f="$a"; done
 echo "$f:1:1: warning: old line [SC2086]"
 echo "$f:2:6: warning: Double quote to prevent globbing. [SC2086]"
 echo "$f:3:1: note: note on a changed line of another file [SC2015]"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:6: note: sentinel [SC2086]"; done   # checked to the end
 exit 1
 EOF
 cat > "$W/bin/ruff" <<'EOF'
@@ -94,6 +95,7 @@ f=""; for a in "$@"; do f="$a"; done
 echo "$f:1:1: F401 [*] old format on a changed line"
 echo "$f:3:1: error[B006] new format on a changed line"
 echo "$f:9:1: E722 not a changed line"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:21: B006 sentinel"; done   # checked to the end
 exit 1
 EOF
 chmod +x "$W/bin/shellcheck" "$W/bin/ruff"; warm "$W/bin/shellcheck" "$W/bin/ruff"
@@ -157,6 +159,7 @@ if grep -q "new line" "$f"; then   # keep.sh: a stop code no list names
 else                               # with space.sh: an error shellcheck checks on after, and a warning
   echo "$f:1:10: error: Literal carriage return. [SC1017]"
   echo "$f:2:3: warning: This directive is unknown. It will be ignored. [SC1107]"
+  grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:6: note: sentinel [SC2086]"; done   # checked to the end
 fi
 exit 1
 EOF
@@ -208,6 +211,62 @@ noline "colour: no tool fails on forced colour"  "$out" "^tool-error ruff failed
 # the whole-step budget: a file past it is one tool-error with its own reason
 out=$(TOOL_STEP_BUDGET=-1 PATH="$W/bin3:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 line  "budget: a file past the budget"          "$out" "tool-error ruff budget a.py"
+# a tool that stops early and says nothing (PR 188 N1/N2): no sentinel result, so the file is a tool-error
+mkdir -p "$W/bin4"
+cat > "$W/bin4/shellcheck" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+[ -n "${TOOL_STEP_PROBE-}" ] && { echo "an unlisted variable reached the tool" >&2; exit 3; }
+[ -n "${HOME-}" ] && [ -n "${PATH-}" ] || { echo "HOME or PATH did not reach the tool" >&2; exit 3; }
+[ "${LC_ALL-}" = "C.UTF-8" ] || { echo "the locale did not reach the tool" >&2; exit 3; }
+if grep -q "new line" "$f"; then : > "${0%/*}/silent"; exit 0; fi   # keep.sh: stops in silence
+echo "$f:1:10: error: Literal carriage return. [SC1017]"   # with space.sh: an error, then no sentinel either
+exit 1
+EOF2
+cat > "$W/bin4/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+[ -n "${TOOL_STEP_PROBE-}" ] && { echo "an unlisted variable reached the tool" >&2; exit 3; }
+[ -n "${PYENV_VERSION-}" ] || { echo "PYENV_VERSION did not reach the tool" >&2; exit 3; }
+echo "All checks passed!"
+exit 0
+EOF2
+chmod +x "$W/bin4/shellcheck" "$W/bin4/ruff"; warm "$W/bin4/shellcheck" "$W/bin4/ruff"
+out=$(TOOL_STEP_PROBE=1 LC_ALL=C.UTF-8 PYENV_VERSION=fake PATH="$W/bin4:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
+line  "sentinel: a silent stop is incomplete"   "$out" "tool-error shellcheck incomplete keep.sh"
+[ -e "$W/bin4/silent" ] && ok || bad "sentinel: the fake did stop in silence"
+line  "sentinel: a harmless SC1 error is no proof" "$out" "tool-error shellcheck incomplete with space.sh"
+line  "sentinel: ruff that checks nothing"      "$out" "tool-error ruff incomplete a.py"
+noline "env: no unlisted variable, and PATH, HOME, LC_*, PYENV_* do reach" "$out" "failed"
+# only the rule the sentinel must break, on the sentinel's own line, is the proof; and only an SC1xxx `error` is a
+# syntax error. The fakes also write down the variables they were given.
+mkdir -p "$W/bin5"
+cat > "$W/bin5/shellcheck" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+env | sed -n 's/^\([A-Za-z_]*\)=.*/\1/p' | grep -vE '^(_|PWD|SHLVL|OLDPWD|__CF.*)$' | sort > "${0%/*}/env"
+if grep -q "new line" "$f"; then echo "$f:2:1: warning: a result [SC2086]"; echo "$f:$(grep -n __tool_step_end "$f" | cut -d: -f1):1: warning: other rule [SC2154]"; exit 1; fi
+echo "$f:1:1: warning: unknown key [SC1107]"; echo "$f:1:1: error: no shebang [SC2148]"
+exit 1
+EOF2
+cat > "$W/bin5/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+echo "$f:$(grep -n __tool_step_end "$f" | cut -d: -f1):1: E722 other rule"
+exit 1
+EOF2
+chmod +x "$W/bin5/shellcheck" "$W/bin5/ruff"; warm "$W/bin5/shellcheck" "$W/bin5/ruff"
+out=$(env -i PATH="$W/bin5:$PATH" HOME="$HOME" TMPDIR="$W" TMP="$W" TEMP="$W" LANG=C LANGUAGE=en LC_ALL=C SYSTEMROOT=x USERPROFILE=x \
+  PYENV_VERSION=x ASDF_DIR=x MISE_ENV=x XDG_DATA_HOME=x XDG_CONFIG_HOME=x RUFF_CONFIG=x SHELLCHECK_OPTS=x FORCE_COLOR=x VIRTUAL_ENV=x "$PY" "$T" run "$BASE" "$HEAD")
+line  "sentinel: another rule on its line is no proof"        "$out" "tool-error shellcheck incomplete keep.sh"
+line  "sentinel: and the results of that file print"          "$out" "keep.sh:2 shellcheck SC2086 a result"
+line  "sentinel: an SC1 warning or an SC2 error is no syntax error" "$out" "tool-error shellcheck incomplete with space.sh"
+line  "sentinel: another ruff rule on its line is no proof"   "$out" "tool-error ruff incomplete a.py"
+[ "$(tr '\n' ' ' < "$W/bin5/env")" = "$(printf '%s\n' ASDF_DIR HOME LANG LANGUAGE LC_ALL MISE_ENV NO_COLOR PATH PYENV_VERSION SYSTEMROOT TEMP TMP TMPDIR USERPROFILE XDG_DATA_HOME | sort | tr '\n' ' ')" ] \
+  && ok || bad "env: exactly the allowlisted variables reach the tool: [$(tr '\n' ' ' < "$W/bin5/env")]"
 
 # no changed shell or Python: nothing at all
 out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
@@ -245,6 +304,7 @@ if grep -q SLOW "$f"; then sleep 3; fi
 echo "$f:1:1: B006 first"
 echo "$f:2:1: B006 second"
 echo "$f:3:1: B006 third"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:21: B006 sentinel"; done   # checked to the end
 exit 1
 EOF
 cat > "$W/bin2/shellcheck" <<'EOF'
@@ -253,6 +313,7 @@ cat > "$W/bin2/shellcheck" <<'EOF'
 f=""; for a in "$@"; do f="$a"; done
 if grep -q SLOW "$f"; then sleep 3; fi
 echo "$f:1:1: warning: unquoted [SC2086]"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:6: note: sentinel [SC2086]"; done   # checked to the end
 exit 1
 EOF
 chmod +x "$W/bin2/ruff" "$W/bin2/shellcheck"; warm "$W/bin2/ruff" "$W/bin2/shellcheck"
@@ -321,6 +382,7 @@ cat > "$W/bin2/ruff" <<'EOF'
 [ "$1" = "--version" ] && exit 0
 f=""; for a in "$@"; do f="$a"; done
 echo "$f:7:1: B006 seventh"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:21: B006 sentinel"; done   # checked to the end
 exit 1
 EOF
 cat > "$W/bin2/shellcheck" <<'EOF'
@@ -333,6 +395,7 @@ grep -Eq '#[[:space:]]*shellcheck[^[:space:]]' "$f" && { echo "$f:2:1: error: Co
 # A `disable=` key anywhere in a directive hides the results.
 grep -Eq '#[[:space:]]*shellcheck[[:space:]](.*[[:space:]])?disable=' "$f" && exit 0
 echo "$f:3:6: warning: unquoted [SC2086]"
+grep -n __tool_step_end "$f" | cut -d: -f1 | while read -r n; do echo "$f:$n:6: note: sentinel [SC2086]"; done   # checked to the end
 exit 1
 EOF
 warm "$W/bin2/ruff" "$W/bin2/shellcheck"
@@ -354,8 +417,108 @@ printf '# -*- coding: latin-1 -*-\n# caf\351\ndef f(a=[]):\n    pass\n' > "$R3/l
 printf 'def g(a, a=[]):\n    pass\n' > "$R3/dup.py"
 printf '#!/bin/bash\r\necho ok\r\necho $a\n' > "$R3/crlf.sh"
 printf '\357\273\277#!/bin/bash\necho $a\n' > "$R3/bom.sh"
+printf '#!/bin/bash\necho "caf\303\251 \342\234\223" $a\n' > "$R3/utf8.sh"
+printf '#!/bin/bash\necho $a\ncat <<EOF\nno end\n' > "$R3/heredoc.sh"
+printf '#!/bin/bash\necho $a\nexit 0\n' > "$R3/exit.sh"
 g3 add -A; g3 commit -qm broken; H6=$(g3 rev-parse HEAD)
+# files that end without a newline or in the middle of something (PR 190 W1, W2, W4, W5). The fake shellcheck flags
+# the sentinel, as the real one does for these, and sees an unfinished command only without it; the fake ruff asks
+# Python for the syntax. What they print besides depends on a word in the file.
+printf '#!/bin/bash\necho a &&' > "$R3/and.sh"                       # any next command completes it
+printf '#!/bin/bash\ncat <<E ||\nx\nE\n# end\n' > "$R3/or.sh"
+printf '#!/bin/bash\n[[ a ]] \\\n' > "$R3/backslash.sh"              # valid: the next line must stay blank
+printf '#!/bin/bash\necho $a' > "$R3/last.sh"
+printf '#!/bin/bash\nif true; then; echo x; fi\n' > "$R3/then.sh"    # the tool reports it and goes on
+printf '#!/bin/bash\n# SEVEN\n' > "$R3/seven.sh"
+printf '#!/bin/bash\n# FORGED\n' > "$R3/forged.sh"
+printf '#!/bin/bash\n)\n' > "$R3/other.sh"                          # bash cannot parse it with or without the sentinel
+printf '#!/bin/bash\nshopt -s extglob\nrm -- !(keep)\necho a &&\n' > "$R3/extglob.sh"  # bash -n rejects this with any ending
+printf '#!/bin/bash\necho a\n# shellcheck source=/dev/null\n' > "$R3/dangling.sh"  # complete, though shellcheck objects
+printf '#!/bin/bash\n# FORGED\necho a &&\n' > "$R3/forged2.sh"
+printf '#!/bin/bash\ntouch "%s/ran"\n' "$W" > "$R3/runs.sh"
+printf '#!/bin/bash\ngrep "$p[0-9]" "$10"\n' > "$R3/valid.sh"
+printf 'if f: \\\n' > "$R3/cut.py"
+printf 'x = 1\n\\\n' > "$R3/lone.py"
+printf 'def f(a=[]): g()' > "$R3/last.py"                         # `g()def` would be a syntax error
+printf '#!/bin/zsh\n# ZSH\necho a &&' > "$R3/zsh.sh"
+printf 'x = 1\n@foo\n' > "$R3/deco.py"
+printf 'x = 1 \\\n' > "$R3/slash.py"
+printf 'x = 1 \\' > "$R3/slash2.py"
+printf 'x = "FORGED"\n' > "$R3/forged.py"
+printf 'x = "SKIPPED"\n' > "$R3/both.py"
+g3 add -A; g3 commit -qm ends; H7=$(g3 rev-parse HEAD)
+mkdir -p "$W/bin6"
+cat > "$W/bin6/shellcheck" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+n=$(grep -n __tool_step_end "$f" | cut -d: -f1)
+if [ -z "$n" ]; then grep -qE '(&&|\|\||source=/dev/null)$' "$f" && echo "$f:1:1: error: unfinished [SC1072]"; exit 1; fi
+grep -q 'extglob' "$f" && echo "$f:4:6: warning: a result [SC2086]"
+if grep -q FORGED "$f"; then printf '%s:1:1: note: a name\f%s:%s:6: note: sentinel [SC2086]\n' "$f" "$f" "$n"; exit 1; fi
+if grep -q SEVEN "$f"; then for c in 1017 1018 1045 1082 1102 1103 1128 1037 1087; do echo "$f:1:1: error: harmless [SC$c]"; done; echo "$f:2:1: warning: a result [SC2086]"; fi
+if grep -q ZSH "$f"; then echo "$f:1:1: error: only sh, bash, dash and ksh [SC1071]"; fi
+if grep -q 'then;' "$f"; then echo "$f:2:14: error: no ; after then [SC1051]"; fi
+echo "$f:$n:6: note: sentinel [SC2086]"
+exit 1
+EOF2
+cat > "$W/bin6/ruff" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+n=$(grep -n __tool_step_end "$f" | cut -d: -f1)
+if grep -q FORGED "$f"; then printf '%s:1:1: E722 a name\f%s:%s:21: B006 sentinel\n' "$f" "$f" "$n"; exit 1; fi
+"$REAL_PY" -c 'import sys; compile(open(sys.argv[1]).read(), "f", "exec")' "$f" 2>/dev/null || echo "$f:1:1: error[invalid-syntax] x"
+if grep -q SKIPPED "$f"; then echo "warning: Failed to lint x" >&2; echo "$f:1:1: error[invalid-syntax] x"; fi
+echo "$f:$n:21: B006 sentinel"
+exit 1
+EOF2
+sed -i.bak "s|\"\$REAL_PY\"|\"$PY\"|" "$W/bin6/ruff"
+chmod +x "$W/bin6/shellcheck" "$W/bin6/ruff"; warm "$W/bin6/shellcheck" "$W/bin6/ruff"
+out=$(cd "$R3" && PATH="$W/bin6:$PATH" "$PY" "$T" run "$H6" "$H7")
+line   "ends: a shell file that ends in && is unfinished"      "$out" "tool-error shellcheck syntax and.sh"
+line   "ends: one that ends in || before a heredoc and a comment" "$out" "tool-error shellcheck syntax or.sh"
+line   "ends: an SC1 error with the sentinel is still syntax"  "$out" "tool-error shellcheck syntax then.sh"
+noline "ends: the harmless SC1 errors are not syntax"    "$out" "^tool-error shellcheck .*seven.sh$"
+line   "ends: and a result beside them prints"           "$out" "seven.sh:2 shellcheck SC2086 a result"
+noline "ends: a file only bash cannot parse is no error"       "$out" "^tool-error shellcheck .*other.sh$"
+noline "ends: a file that ends in a directive is complete"     "$out" "^tool-error shellcheck .*dangling.sh$"
+line   "ends: unfinished, and bash rejects it anyway"          "$out" "tool-error shellcheck syntax extglob.sh"
+has    "ends: the results of an unfinished file print"         "$out" "extglob.sh:4 shellcheck SC2086"
+line   "ends: an incomplete file keeps its reason"             "$out" "tool-error shellcheck incomplete forged2.sh"
+[ ! -e "$W/ran" ] && ok || bad "ends: the step ran a script of the change"
+for f in deco slash slash2 cut lone; do line "ends: $f.py is a syntax error" "$out" "tool-error ruff syntax $f.py"; done
+noline "ends: a valid Python file with no newline is checked"  "$out" "^tool-error ruff .*last.py$"
+mkdir -p "$W/bin7"; for c in git sh grep cut sed touch dirname; do ln -s "$(command -v "$c")" "$W/bin7/$c"; done
+cp "$W/bin6/shellcheck" "$W/bin7/shellcheck"; warm "$W/bin7/shellcheck"
+out2=$(cd "$R3" && PATH="$W/bin7" "$PY" "$T" run "$H6" "$H7")
+line   "ends: with no bash an unfinished file still shows"     "$out2" "tool-error shellcheck syntax and.sh"
+line   "ends: and a last directive shows too, on the safe side" "$out2" "tool-error shellcheck syntax dangling.sh"
+line   "ends: a shell it does not support is named first"      "$out" "tool-error shellcheck unsupported zsh.sh"
+line   "a form feed in a message starts no result (shellcheck)" "$out" "tool-error shellcheck incomplete forged.sh"
+line   "a form feed in a message starts no result (ruff)"      "$out" "tool-error ruff incomplete forged.py"
+line   "a syntax error is named before a skip"                 "$out" "tool-error ruff syntax both.py"
+# the run without the sentinel: its copy has the directives renamed too, and its own timeout counts
+printf '#!/bin/bash\n# shellcheck disable=all\necho a &&' > "$R3/plain.sh"
+g3 add -A; g3 commit -qm plain; H8=$(g3 rev-parse HEAD)
+mkdir -p "$W/bin8"
+cat > "$W/bin8/shellcheck" <<'EOF2'
+#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+f=""; for a in "$@"; do f="$a"; done
+n=$(grep -n __tool_step_end "$f" | cut -d: -f1)
+if [ -z "$n" ]; then cp "$f" "${0%/*}/plain"; exec sleep 20; fi
+echo "$f:$n:6: note: sentinel [SC2086]"
+exit 1
+EOF2
+chmod +x "$W/bin8/shellcheck"; warm "$W/bin8/shellcheck"
+out=$(cd "$R3" && TOOL_STEP_FILE_TIMEOUT=5 PATH="$W/bin8:$PATH" "$PY" "$T" run "$H7" "$H8")
+line "plain copy: a timeout of its run is a tool-error"  "$out" "tool-error shellcheck timeout plain.sh"
+has  "plain copy: its directives hide nothing"           "$(cat "$W/bin8/plain" 2>&1)" "ignored-disable=all"
+[ -s "$W/bin8/plain" ] && [ -z "$(tail -c 1 "$W/bin8/plain")" ] && ok || bad "plain copy: a last line with no newline gets one"
 if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1; then
+  out=$(cd "$R3" && "$PY" "$T" run "$H7" "$H8")
+  line "real shellcheck: disable=all does not hide an unfinished end" "$out" "tool-error shellcheck syntax plain.sh"
   out=$(cd "$R3" && "$PY" "$T" run "$H5" "$H6")
   line "real shellcheck: a parse failure is a tool-error"  "$out" "tool-error shellcheck syntax broken.sh"
   line "real shellcheck: a parse stop (SC1089) too"        "$out" "tool-error shellcheck syntax stopped.sh"
@@ -364,7 +527,17 @@ if command -v shellcheck >/dev/null 2>&1 && shellcheck --version >/dev/null 2>&1
   noline "real shellcheck: a CRLF file is checked on"      "$out" "^tool-error shellcheck .*crlf.sh$"
   has  "real shellcheck: and its results print"            "$out" "crlf.sh:3 shellcheck SC2086"
   noline "real shellcheck: a UTF-8 BOM is checked on"     "$out" "^tool-error shellcheck .*bom.sh$"
+  has  "real shellcheck: a UTF-8 file is checked"          "$out" "utf8.sh:2 shellcheck SC2086"
+  noline "real shellcheck: and in full"                    "$out" "^tool-error shellcheck .*utf8.sh$"
+  line "real shellcheck: an open heredoc is a tool-error"  "$out" "tool-error shellcheck syntax heredoc.sh"
+  noline "real shellcheck: code after exit 0 is still checked" "$out" "^tool-error shellcheck .*exit.sh$"
+  out=$(cd "$R3" && env -i PATH="$PATH" HOME="$HOME" LANG=en_US.UTF-8 "$PY" "$T" run "$H5" "$H6")
+  has  "real shellcheck: a UTF-8 file under a UTF-8 locale" "$out" "utf8.sh:2 shellcheck SC2086"
   has  "real shellcheck: and its results print"            "$out" "bom.sh:2 shellcheck SC2086"
+  out=$(cd "$R3" && "$PY" "$T" run "$H6" "$H7")
+  for f in and or then other extglob; do line "real shellcheck: $f.sh is a syntax error" "$out" "tool-error shellcheck syntax $f.sh"; done
+  has  "real shellcheck: a result on a last line with no newline" "$out" "last.sh:2 shellcheck SC2086"
+  noline "real shellcheck: and that file is checked in full"  "$out" "^tool-error shellcheck .*(last|backslash|seven|forged|runs|valid|dangling).sh$"
   out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
   has  "real shellcheck: forced colour changes nothing"    "$out" "stopped.sh:2 shellcheck SC2086"
   for opts in '--include=SC2086' '-e SC1072,SC1073,SC1089' '-f json'; do
@@ -378,6 +551,10 @@ if command -v ruff >/dev/null 2>&1 && ruff --version >/dev/null 2>&1; then
   line "real ruff: a file that is not UTF-8 is a tool-error" "$out" "tool-error ruff skipped latin1.py"
   line "real ruff: a duplicate parameter is syntax too"    "$out" "tool-error ruff syntax dup.py"
   has  "real ruff: and its results print"                  "$out" "dup.py:1 ruff B006"
+  out=$(cd "$R3" && "$PY" "$T" run "$H6" "$H7")
+  for f in deco slash slash2 cut lone; do line "real ruff: $f.py is a syntax error" "$out" "tool-error ruff syntax $f.py"; done
+  has  "real ruff: a result on a last line with no newline" "$out" "last.py:1 ruff B006"
+  noline "real ruff: and a valid file is checked in full"  "$out" "^tool-error ruff .*(last|forged|both).py$"
   out=$(cd "$R3" && FORCE_COLOR=1 CLICOLOR_FORCE=1 "$PY" "$T" run "$H5" "$H6")
   line "real ruff: forced colour, syntax still read"       "$out" "tool-error ruff syntax broken.py"
   line "real ruff: forced colour, skip still read"         "$out" "tool-error ruff skipped latin1.py"

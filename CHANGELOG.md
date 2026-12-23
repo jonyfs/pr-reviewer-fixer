@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.39.1
+
+Closes the notes the PR 188 review declared as assumptions about later tool releases.
+
+- **A file counts as checked only when the tool reached its end** (PR 188 N1, N2). `tool-step.py run` appends a
+  sentinel line to its copy of each file, which the fixed rule set must flag (SC2086 for shellcheck, B006 for ruff).
+  Without that result the file is a `tool-error`: `unsupported`, `syntax`, `skipped`, or the new reason `incomplete`
+  when the tool stopped and said nothing. An SC1xxx error is still `syntax`; the codes that are not grammar
+  errors no longer decide whether the file was read, only the sentinel does. A file that ends in the middle of a
+  command (`a &&`, a decorator with nothing under it) is still `syntax`: the file is also read without the
+  sentinel (a shell file only when `bash -n`, which runs nothing, rejects it). `$a[0]` and `$10`, valid shell, are no longer `syntax`.
+- **The tools run with an allowlisted environment** (PR 188 N3): `PATH`, `HOME`, the temporary folders, the locale,
+  `XDG_DATA_HOME` and the settings of pyenv, asdf and mise. A setting a later release starts to read cannot change the output.
+
 ## 0.39.0
 
 - **The fixer cannot silence a linter to close a finding** (closes PR 186 N3). `push-guard.sh` has a check 7:
