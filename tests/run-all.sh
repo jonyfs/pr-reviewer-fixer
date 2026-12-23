@@ -527,6 +527,7 @@ for check in \
   "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"After a PASSED verdict\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
   "pr-reviewer/references/harness-loop.md|do not dispatch and do not ask the|a spent budget at a PASSED head stops instead of asking extend or halt (PR 174 W2)" \
   "pr-reviewer/references/harness-loop.md|without asking: the person who asked for the watch gave the go-ahead|the watch works a trusted comment without a question, inside the budget (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|issue alone is not enough: it may come from another pull request|an open issue from elsewhere never hides a check this pull request broke (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|dispatch in a watch, since anyone can write one|a comment by an author without write access never starts work in a watch (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|first, and stop unless it says \`OPEN\`|a merged pull request is never worked after its PASSED verdict (0.40.0)" \
   "pr-fixer/references/comment-triage.md|do not name its url in the closure|an item kept for an issue stays pending through a BLOCKED cycle (0.40.0)" \

@@ -392,8 +392,8 @@ outside the pull request; the person says yes to it knowingly or does not.
       "nothing to do".
    2. Run `triage-pr.sh <pr>` when `pr-fixer` is installed (without it, only report what the checks show).
       A `skip_reason` means wait. `conflict` in `lane_suggestions` goes to step 0, always first. `check`
-      dispatches the fixer on the CI lane for the failing checks only; `review-gate` never counts, and the
-      fixer re-runs a plausible flake once before it fixes anything.
+      dispatches the fixer on the CI lane for the failing checks only; `review-gate` never counts, a check
+      already filed at this head (step 3 of "After a PASSED verdict") is left out, and the fixer re-runs a plausible flake once before it fixes anything.
    3. Run `fetch-feedback.py <pr>` (it ships with `pr-fixer`; without that skill, skip this sub-step and say so in the
       report). When a `pending` item has the `action` `act`, run
       "After a PASSED verdict" (below) without asking: the person who asked for the watch gave the go-ahead, and its
@@ -434,9 +434,10 @@ open pull request only: `status` and `budget` also answer for a merged or closed
    What the skills post under the reviewer's login (inline finding comments, bannered overflow comments) is never
    pending. Exit 1: say the feedback could not be read, and go to step 6 with the checks alone. Without `pr-fixer`
    installed, say so and stop.
-3. **Nothing to work** (no failing check, an empty list): go to step 7. A failing check that already has an open issue
-   is not dispatched again (`close-feedback.py issue ... --check <name> --dry-run` says `exists`); one the closure only
-   names is, since its issue could not be filed before this verdict.
+3. **Nothing to work** (no failing check, an empty list): go to step 7. A failing check is
+   left out only when a trusted fixer closure at this head names it with its issue and that issue is still open. An open
+   issue alone is not enough: it may come from another pull request, and this one can have broken the same check. A
+   closure that names the check without an issue is not enough either, since the issue could not be filed before this verdict.
 4. **Gates**, as for the `fix` row: while `review:needs-human` stands, or the label read fails, stop and tell
    the person. When `B_DONE` from `budget` is not below `B_ALLOWED`, do not dispatch and do not ask the
    budget question (`extend` and `halt` both refuse at a PASSED head): tell the person the
