@@ -191,9 +191,9 @@ def _issues():
     return json.load(open(f)) if os.path.exists(f) else []
 if args[:1] == ["api"] and "/compare/" in _fpath:
     f = os.path.join(d, "compare.json")
-    sha, head = _fpath.split("/compare/")[1].split("...")
+    sha = _fpath.split("/compare/")[1].split("...")[0]
     known_shas = json.load(open(f)) if os.path.exists(f) else {}
-    if sha not in known_shas or head != load()["headRefOid"]:
+    if sha not in known_shas:
         print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
     _jq(_opt("--jq") or ".", {"status": known_shas[sha]}); sys.exit(0)
 if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/issues"):

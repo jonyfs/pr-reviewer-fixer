@@ -91,6 +91,10 @@ def f():
     return "a resolved thread is not listed", k.rc == 0 and k.out == [] and "mutation" not in k.calls(), (k.out, k.err)
 @row
 def f():
+    k = Case("r22", T(ask, fixed)).run("resolve", "7", "--dry-run")
+    return "the fix is compared with the reviewed head", "compare/abcdef1..." + H + " " in k.calls(), k.calls()[-300:]
+@row
+def f():
     k = Case("r21", T(ask, fixed)).run("resolve", "7", "--dry-run")
     return "--dry-run writes nothing", k.rc == 0 and k.out[0]["result"] == "would-resolve" and "mutation" not in k.calls(), (k.out, k.err)
 for flag in ("resolve-fail", "resolve-noop"):
@@ -225,7 +229,7 @@ for flag, code, n in (("issue-create-fail", 1, 0), ("issue-create-mute", 1, 1), 
     def f(flag=flag, code=code, n=n):
         k = Case("x-" + flag, files={flag: ""}).issue("--finding", "W2")
         return "%s -> exit %d, never reported as created" % (flag, code), k.rc == code and k.err.startswith("close-feedback: ") and k.out == [] and len(k.issues()) == n, (k.rc, k.out, k.err)
-for n, args in enumerate(([], ["resolve"], ["resolve", "x"], ["resolve", "7", "more"], ["other", "7"], ["issue", "7"],
+for n, args in enumerate(([], ["resolve"], ["resolve", "x"], ["resolve", "7", "more"], ["other", "7"], ["other", "7", "--kind", "bug", "--finding", "W2", "--title", "a", "--body-file", "/dev/null"], ["issue", "7"],
              ["issue", "7", "--kind", "chore", "--finding", "W2", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--finding", "C1", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--finding", "W2", "--check", "t", "--title", "a", "--body-file", "/dev/null"],

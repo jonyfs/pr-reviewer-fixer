@@ -289,7 +289,7 @@ def main(argv):
         return cmd_resolve(number, dry)
     opts = dict(zip(rest[::2], rest[1::2]))
     sources = [k for k in ("--comment", "--check", "--finding") if k in opts]
-    if (cmd != "issue" or len(rest) != 2 * len(opts) or len(sources) != 1
+    if (cmd != "issue" or len(rest) != 2 * len(opts) or not sources
             or set(opts) != {"--kind", "--title", "--body-file", sources[0]} or opts["--kind"] not in LABELS
             or not re.fullmatch(r"[WN][0-9]+", opts.get("--finding", "W1"), re.ASCII)):
         raise Stop(2, "usage: close-feedback.py resolve|issue <pr> ... (see the header)")

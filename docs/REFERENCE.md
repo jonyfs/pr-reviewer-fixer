@@ -491,8 +491,8 @@ request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script ref
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
-`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
-PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+`pr-fixer`, and so does a new comment from a trusted author, without a question. Every push voids the PASSED verdict,
+so it is reviewed again and counts against the cycle budget. A comment by anyone else never starts work in a watch. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
 It never merges.
 

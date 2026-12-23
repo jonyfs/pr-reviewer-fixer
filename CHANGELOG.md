@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   check the pull request does not fix, or for a WARNING left as debt. One issue per source, reused when it exists; at most
   `FIXER_MAX_ISSUES_PER_PR` (5) per pull request. Its text is screened for secrets, hidden content and `@name`. A security
   claim goes to the person, never into a public issue. New reply form: `Filed as #<issue> (`.
+- **The watch works a trusted author's new comment without asking first**, inside the cycle budget. A comment by anyone else
+  never starts work in a watch; it waits for the next dispatch or for a person's invocation.
 
 ## 0.39.1
 
