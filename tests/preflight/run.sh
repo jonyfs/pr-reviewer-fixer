@@ -2,6 +2,7 @@
 # preflight (review-cycle.sh) against scratch repositories: a clean commit passes, a commit with a hidden
 # comment is refused, and a base that is not fetched is refused. No network and no GitHub access.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 RC="$ROOT/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W"

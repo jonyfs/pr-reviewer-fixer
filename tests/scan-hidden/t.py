@@ -3,6 +3,7 @@
 # Every invisible character is built here from an escape, never written into this file, so the
 # repository's own diff stays clean for the scanner.
 import hashlib, json, os, shutil, subprocess, sys
+os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):

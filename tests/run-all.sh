@@ -2,6 +2,7 @@
 # Runs every test against fake `gh` binaries. No network and no GitHub access needed.
 # Needs: bash, python3, node, jq, git, curl, tar, sha256sum and GNU timeout.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
@@ -535,13 +536,13 @@ for check in \
   "pr-fixer/references/ci-failures.md|**A check that reports a security problem gets no issue, which is public**|a failing security check never becomes a public issue (PR 200 W12)" \
   "pr-fixer/references/ci-failures.md|unless it reports a security problem. Do not widen|the class table carries the security exception (PR 200 W12)" \
   "pr-fixer/references/ci-failures.md|also file the issue below, unless the check reports a security problem|the escalate list carries the security exception (PR 200 W12)" \
-  "pr-fixer/SKILL.md|security problem, which goes to a person with the run link only|the check bullet carries the security exception (PR 200 W12)" \
+  "pr-fixer/SKILL.md|in public only the check name, the run link and \`escalated to a person\`|the check bullet carries the security exception (PR 200 W12)" \
   "pr-fixer/references/progress-and-notifications.md|A check that reports a security problem gets no issue|the run table carries the security exception (PR 200 W12)" \
   "pr-reviewer/references/harness-loop.md|In a watch, \`verify\` items and what was already|a verify item alone never makes a watch dispatch (PR 200 N11)" \
   "pr-reviewer/references/harness-loop.md|In a watch a failing check can start a dispatch, and of the comments only|the closing rule fits a watch that starts from a check (PR 200 N11)" \
   "pr-reviewer/references/harness-loop.md|named again only when the gate's reason changes|a check a gate stopped is not reported at every wake-up (PR 200 N12)" \
   "pr-fixer/references/comment-triage.md|\`Escalated (issue mismatch): #<issue> is about something else\`|a reused issue about something else has its own reply (PR 200 N13)" \
-  "pr-reviewer/references/harness-loop.md|below, only when the reason changed since the last check|the gates step does not repeat itself in a watch (PR 203 N3)" \
+  "pr-reviewer/references/harness-loop.md|below, only an item not named yet, or all of them when the reason changed|the gates step does not repeat itself in a watch (PR 203 N3)" \
   "pr-fixer/references/ci-failures.md|the class and the action are said in the session only|the public stopped line gives no detail of a security problem (PR 203 N2)" \
   "pr-fixer/references/ci-failures.md|In every public text (the closure comment, the status comment|the security limit covers every public text (PR 200 N15)" \
   "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
@@ -565,6 +566,13 @@ for check in \
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
+# A suite that puts a fake `gh` on PATH sets a dummy GH_TOKEN itself, since a driver may run it without this file: when the
+# fake goes away under a process that still runs, the real gh must not write with the person's login (issues 191 to 202).
+while IFS= read -r f; do
+  grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")' "$f" \
+    || { echo "== $f puts a fake gh on PATH and sets no dummy GH_TOKEN"; fail=1; }
+done < <(find "$HERE" \( -name run.sh -o -name t.py -o -name selftest.sh \) -not -path '*/state*' -not -path '*/work*' \
+         -exec grep -lE 'fake-gh|bin/gh|/bin:\$PATH' {} +)
 # 0.25.2 execution rules. Each dispatch call in the skills passes its model, its effort and its profile, and never
 # inherits; the fixers name a dispatch call; every file that holds a dispatch call or a brief names the read-only
 # probe profile; the probe brief keeps writes inside the scratchpad; the matrix date is not older than its sources.

@@ -2082,7 +2082,8 @@ PY
 #
 # Prints one JSON object: `entries` (each finding's id and its file, line, severity, status,
 # scenario and repro fields, from the `findings:` list (a field the entry does not write is absent), plus the free-text fields claim, dimension,
-# failure_scenario, scenario_text (the `scenario:` value decoded like the others, beside the
+# owasp and cwe (close-feedback.py refuses to file a finding that has either), failure_scenario,
+# scenario_text (the `scenario:` value decoded like the others, beside the
 # quote-stripped `scenario`), suggested_fix, owner_proposed and refusal that `export-sarif` reads; a
 # double-quoted free-text value is decoded as a JSON string), `counts` ({critical, warning, note} or
 # null when the block has no `counts:` line), `mandatory_units` (a list of {unit, effort, status}, or

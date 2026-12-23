@@ -1,6 +1,7 @@
 # Drives `review-cycle.sh budget` and `extend` against the fake gh. No network, no model.
 # Usage: t.py <scripts dir>
 import json, os, shutil, subprocess, sys
+os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):

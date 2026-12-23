@@ -3,6 +3,7 @@
 # Both refusals come before any suite starts. The rows after them (PR 87 N3, N4) run a copy of the tree whose only
 # suite --only starts is a stub, so this suite never starts a real suite, itself included (no recursion).
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 # A nested call from this suite: run-all refuses to start any suite when RUN_ALL_NESTED is set, so even a
 # broken refusal cannot start this suite again.
 export RUN_ALL_NESTED=1

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Fake gh for review-metrics.sh: logs every call and answers from the files in $FAKE_DIR with the
 # fix-ledger suite's read-only fake (tests/fix-ledger/fakegh.py), which exits 1 on any write.
+# The dummy token must be set: when a fake is deleted under a process that still runs, `gh` on PATH is the real one, and
+# only that token keeps it from writing with the person's login (issues 191 to 202 came from such a run).
+[ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
 D="${FAKE_DIR:?}"
 printf '%s\n' "gh $*" >>"$D/calls.log"
 exec python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/fix-ledger/fakegh.py" "$D" "$@"

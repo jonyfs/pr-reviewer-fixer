@@ -58,7 +58,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
 MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
-OWN_FINDING = re.compile(r"\[[CWN][0-9]+\]|\U0001F916 \*\*Written by pr-reviewer", re.ASCII)
+FINDING_ID = re.compile(r"\[[CWN][0-9]+\]", re.ASCII)
+BANNER = re.compile(r"\U0001F916 \*\*Written by pr-reviewer")
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
@@ -191,8 +192,13 @@ def source_of(number, pr, authors, kind, value):
             if it["url"] == value:
                 if it["action"] not in ("act", "verify: author not trusted"):
                     raise Stop(1, "that comment is %s" % it["action"])
-                if (it["author"] or "").lower() in authors and OWN_FINDING.match(it["body"].lstrip()):
-                    raise Stop(1, "that comment is the reviewer's own; use --finding with the id")
+                # As in fetch-feedback.py: only a thread comment that opens with an id is a finding of the reviewer. The
+                # same words in an issue comment are a person's, who may share the reviewer's login.
+                text = it["body"].lstrip()
+                if (it["author"] or "").lower() in authors and (
+                        BANNER.match(text) or it["source"] == "review_thread" and FINDING_ID.match(text)):
+                    raise Stop(1, "that comment holds the reviewer's own findings: file a W or an N with --finding and its id "
+                                  "(a C is fixed, never filed)")
                 if it["thread_id"] and any(o["thread_id"] == it["thread_id"] and o["fixer_authored"]
                                            and o["body"].lstrip().startswith("Escalated") for o in items[n:]):
                     raise Stop(1, "the fixer escalated that comment to a person, so it is not filed in public")
@@ -232,12 +238,11 @@ def source_of(number, pr, authors, kind, value):
 
 def screen(text):
     # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
-    # Raw and decoded text are both read, since each can hide what stands beside the sign: decoding deletes an invalid
-    # entity, and an entity with no semicolon ends in a letter or a digit. An entity after the sign counts as a name,
-    # and a sign that is itself an entity is refused wherever it stands.
-    decoded = html.unescape(text)
-    if (re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]", text) or re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", decoded)
-            or decoded.count("@") != text.count("@")):
+    # An entity can hide what stands beside the sign, so none is trusted there: one after the sign counts as a name, one
+    # with no semicolon right before it (which ends in a letter or a digit) counts as no letter, and a sign that is
+    # itself an entity is refused wherever it stands. One with a semicolon before the sign ends in no letter anyway.
+    if (re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]|&#?[A-Za-z0-9]+@", text)
+            or html.unescape(text).count("@") != text.count("@")):
         raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")
@@ -297,13 +302,15 @@ def cmd_issue(number, opts, dry):
     elif not dry:
         same_head(pr, number)
         label = opts["--kind"]
+        # The repository of the pull request, never the one the current folder happens to be in.
+        target = "%s/%s" % (re.match(r"https?://([^/]+)/", pr["url"]).group(1), repo)
         # Without --force an existing label is left as the repository has it, and gh exits 1.
-        run(["gh", "label", "create", label, "--color", LABELS[label][0], "--description", LABELS[label][1]])
+        run(["gh", "label", "create", label, "--repo", target, "--color", LABELS[label][0], "--description", LABELS[label][1]])
         with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
             path = os.path.join(d, "issue.md")
             with open(path, "w", encoding="utf-8") as f:
                 f.write("<" "!-- pr-fixer-issue: pr=%s source=%s -->\n%s" % (number, source, shown))
-            r = run(["gh", "issue", "create", "--title", title, "--body-file", path, "--label", label])
+            r = run(["gh", "issue", "create", "--repo", target, "--title", title, "--body-file", path, "--label", label])
         m = re.search(r"https?://\S+/issues/([0-9]+)\s*\Z", r.stdout, re.ASCII) if r and r.returncode == 0 else None
         if not m:
             raise Stop(1, "gh did not confirm a new issue: %s" % ((r.stderr if r else "").strip()[:300] or "no url printed"))

@@ -25,6 +25,7 @@
 #   33  a not-applicable entry needs an earlier listing to be fixed (N13b): first listed n/a.
 #   34  blocking is read from the raising marker's block_at (N13c), not the newest marker's.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="$(cd "${1:-$T/../../.agents/skills/pr-reviewer/scripts}" && pwd)"

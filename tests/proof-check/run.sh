@@ -2,6 +2,7 @@
 # Drives proof-check.sh against a throwaway git repository and the fake gh. Prints a table.
 # Usage: bash tests/proof-check/run.sh [<scripts folder>]   (default: the pr-fixer copy)
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE PROOF_CHECK_ALLOW
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"

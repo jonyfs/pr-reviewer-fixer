@@ -3,6 +3,7 @@
 # standard library only: the schema is never fetched. No network, no model.
 # Usage: t.py <scripts dir>
 import base64, json, os, random, re, shutil, subprocess, sys, tempfile
+os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))

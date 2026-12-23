@@ -3,6 +3,7 @@
 # repository. No network, no GitHub.
 # Usage: run.sh [<release.sh>] [<release.yml>]   (defaults: this repository's copies)
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$T/../.." && pwd)"
@@ -44,7 +45,7 @@ reset() {
   printf '%s' "$1" >"$FAKE_DIR/releases.json"; printf '%s' "$2" >"$FAKE_DIR/refs.json"
   local f; shift 2; for f in "$@"; do printf '%s' "${f#*=}" >"$FAKE_DIR/${f%%=*}"; done
 }
-run() { (cd "$R" && env GITHUB_SHA="${GSHA:-$SHA}" GITHUB_REPOSITORY=o/r RUNNER_TEMP="$W/tmp" GH_TOKEN=x bash "$SCRIPT") >"$W/out" 2>&1; r=$?; }
+run() { (cd "$R" && env GITHUB_SHA="${GSHA:-$SHA}" GITHUB_REPOSITORY=o/r RUNNER_TEMP="$W/tmp" bash "$SCRIPT") >"$W/out" 2>&1; r=$?; }
 calls() { grep -c -- "$1" "$FAKE_DIR/calls.log"; }
 relq() { jq -r --arg t "${2:-v1.2.3}" ".[] | select(.tag_name == \$t) | $1" "$FAKE_DIR/releases.json"; }
 out_has() { grep -qF -- "$1" "$W/out"; }
