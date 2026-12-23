@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.39.1"
+  version: "0.40.0"
 ---
 
 # PR Reviewer
@@ -30,6 +30,8 @@ author reviewing themselves.
   [references/harness-loop.md](references/harness-loop.md) and
   [references/trigger-and-handoff.md](references/trigger-and-handoff.md)).
 - After `pr-fixer` pushes corrections: this skill runs the second pass.
+- On a pull request already PASSED at its head: no new pass. The loop works its failing checks and unanswered comments,
+  then resolves the fixed threads ([references/harness-loop.md](references/harness-loop.md), "After a PASSED verdict").
 - Invoked with no target at all (a bare `/pr-reviewer`: no PR number, branch, diff, paste, or words
   asking for the working tree): every open pull request. Uncommitted work is reviewed only when the
   person asks for the working tree. The session runs the sweep in

@@ -316,7 +316,8 @@ Optional fields: a security finding may carry `owasp:` (a category id such as `A
 `API3:2023`, `LLM01:2025` or `ASI02:2026`) and `cwe:` (such as `CWE-639`), as described in
 [security-checklist.md](security-checklist.md). `lint-report` and the fixer ignore them.
 
-Field rules: `line` is the line in the new version of `file`, counted from the hunk header's
+Field rules: an `id` names one finding for the life of the pull request: a later pass keeps it and never gives a used id to
+another finding, because the fixer files one issue per id. `line` is the line in the new version of `file`, counted from the hunk header's
 `+start` ([targets-and-context.md](targets-and-context.md)), never the line of a patch file.
 `severity` is one of CRITICAL, WARNING, NOTE. `failure_scenario` is mandatory for CRITICAL.
 `testable: no` is allowed only for a NOTE; a CRITICAL nobody can reproduce goes back to the

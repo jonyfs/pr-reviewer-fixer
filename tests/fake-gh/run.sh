@@ -391,6 +391,32 @@ PY
 "$RC" fix 7 >"$W/out" 2>&1; r=$?
 check "fix: a pull request with a 1.2 MB comment is still claimed (W1, 0.17.0)" eval '[ $r = 0 ] && has review:fixing && ! grep -q "Argument list too long" "$W/out"'
 
+# ---- fix --check and unfix (PR 200 W1, W6) --------------------------------------------------
+part
+FXP="$(mc github-actions "<!-- adversarial-review: sha=$A verdict=PASSED pass=1 critical=0 warning=0 note=0 -->")"
+FXB="$(mc github-actions "<!-- adversarial-review: sha=$A verdict=BLOCKED pass=1 critical=1 warning=0 note=0 -->")"
+reset "$(mk 7 $A '[{"name":"review:passed"}]' "[$FXP]" OPEN)"
+"$RC" fix 7 --check >"$W/out" 2>&1; r=$?
+check "fix --check: an allowed pull request -> exit 0, no label moved" eval '[ $r = 0 ] && [ "$(labels)" = review:passed ] && [ $(calls "pr edit") = 0 ]'
+"$RC" fix 7 --chek >"$W/out" 2>&1; r=$?
+check "fix: an unknown option -> refused, no label moved" eval '[ $r != 0 ] && grep -q usage "$W/out" && [ $(calls "pr edit") = 0 ]'
+"$RC" unfix 7 >"$W/out" 2>&1; r=$?
+check "unfix: not under review:fixing -> exit 0, nothing written" eval '[ $r = 0 ] && [ $(calls "pr edit") = 0 ]'
+"$RC" fix 7 >/dev/null 2>&1; has review:fixing; f=$?; "$RC" unfix 7 >"$W/out" 2>&1; r=$?
+check "unfix: PASSED at the head -> review:fixing back to review:passed" eval '[ $f = 0 ] && [ $r = 0 ] && [ "$(labels)" = review:passed ]'
+reset "$(mk 7 $A '[{"name":"review:fixing"}]' "[$FXB]" OPEN)"
+"$RC" unfix 7 >"$W/out" 2>&1; r=$?
+check "unfix: BLOCKED at the head -> refused" eval '[ $r != 0 ] && [ "$(labels)" = review:fixing ]'
+reset "$(mk 7 $B '[{"name":"review:fixing"}]' "[$FXP]" OPEN)"
+"$RC" unfix 7 >"$W/out" 2>&1; r=$?
+check "unfix: the head moved past the PASSED marker -> refused" eval '[ $r != 0 ] && [ "$(labels)" = review:fixing ]'
+reset "$(mk 7 $A '[{"name":"review:fixing"}]' "[$FXP]" MERGED)"
+"$RC" unfix 7 >"$W/out" 2>&1; r=$?
+check "unfix: a merged pull request -> refused" eval '[ $r != 0 ] && [ "$(labels)" = review:fixing ]'
+reset "$(mk 7 $A '[{"name":"review:passed"}]' "[$FXP]" OPEN | jq -c '.isCrossRepository = true')"
+"$RC" fix 7 --check >"$W/out" 2>&1; r=$?
+check "fix --check: a fork -> refused" eval '[ $r != 0 ] && grep -q fork "$W/out"'
+
 # ---- draft pull requests: PASSED marks ready for review -------------------------------------
 part
 reset "$(mk 7 $D '[{"name":"review:running"}]' '[]' OPEN true)"

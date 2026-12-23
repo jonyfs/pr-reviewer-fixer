@@ -63,6 +63,8 @@ Aider has no skills feature, so `install.sh` refuses it and tells you why.
 
 No label means "not reviewed", never "approved". Create the labels once with `ensure-labels`.
 
+An issue the fixer files carries `bug` or `tech-debt`. `close-feedback.py` creates a missing one and never changes yours.
+
 ## Comment markers
 
 Each agent comment starts with one marker line. The scripts read these markers, so keep them first.
@@ -73,6 +75,7 @@ Each agent comment starts with one marker line. The scripts read these markers, 
 | `<!-[-] pr-fixer-closure: cycle=… head=… -->` | fixer | Its work in one cycle |
 | `<!-[-] pr-merge-fixer-closure: head=… resolved=… escalated=… -->` | fixer | The conflicts it resolved or escalated |
 | `<!-[-] pr-skill-status: skill=… … -->` | any | The live status of one run, edited in place |
+| `<!-[-] pr-fixer-issue: pr=… source=… -->` | fixer | First line of an issue it filed, so the same source is not filed twice |
 | `<!-[-] pr-skill-extension: state=granted\|halted … -->` | `extend` or `halt` | Your answer to the cycle question |
 
 Only comments from a login in `REVIEW_MARKER_AUTHORS` count, and an edited comment does not count.
@@ -97,6 +100,7 @@ A critical finding must include a failing scenario. A warning that blocks must i
 | `MAX_REVIEW_CYCLES` | 5 | Automatic fix cycles before the agent asks you |
 | `MAX_REVIEW_CYCLES_HARD` | 10 | The ceiling no answer can pass |
 | `FIXER_TRUSTED_LOGINS` | none | Bot logins whose review comments the fixer may act on |
+| `FIXER_MAX_ISSUES_PER_PR` | 5 | Issues the fixer may file per pull request |
 | `PUSH_GUARD_ALLOW_SENSITIVE` | none | Lets the fixer touch a sensitive class of file, such as `skills`. Set it yourself, only when you mean to |
 | `PR_SKILLS_NO_UPDATE_CHECK` | unset | Set to `1` to stop the update notice |
 | `REVIEW_SUPPRESS_SINCE` | unset (off) | A date. The reviewer then shows findings of categories your trusted history mostly dismissed as NOTEs under `Suppressed by history`. Never a CRITICAL, security, a mandatory unit or a blocking warning |
@@ -113,6 +117,8 @@ All scripts live in each skill's `scripts/` folder.
 | `review-cycle.sh screen --staged` | Checks what you are about to commit for tokens and private keys |
 | `review-cycle.sh lint-report <pr> --report FILE` | Checks a report before it is published |
 | `review-cycle.sh publish …` | Publishes the verdict for the head (reviewer only) |
+| `review-cycle.sh fix <pr> --check` | Says whether the fixer may work on the pull request (not a fork, every author has write access); moves no label |
+| `review-cycle.sh unfix <pr>` | Gives `review:passed` back after a correction that pushed nothing |
 | `review-cycle.sh extend <pr> --n N` | Grants more cycles after your answer |
 | `review-cycle.sh halt <pr> --reason …` | Stops the loop and asks for a person |
 | `review-cycle.sh export-sarif <pr> [--out FILE]` | Writes the verdict's open findings as SARIF 2.1.0, for you to upload; uploads nothing |

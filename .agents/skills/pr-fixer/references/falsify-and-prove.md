@@ -224,8 +224,9 @@ Rules for the closure comment:
 - Status per finding is one of `closed`, `refused`, `escalated`, `open` (not reached). Only the
   reviewer turns `refused` into `refused-accepted` or `refused-rejected`.
 - Comments: one line per review or issue comment the cycle read from `fetch-feedback.py`, with its url
-  and outcome (`fixed in <sha7>`, `declined`, `escalated`, `not acted: author not trusted`). Naming the
-  url is what tells `fetch-feedback.py --pending` the comment was answered.
+  and outcome (`fixed in <sha7>`, `filed as #<issue>`, `declined`, `escalated`, `not acted: edited by another login`). Naming the
+  url is what tells `fetch-feedback.py --pending` the comment was answered, so leave out the url of an item kept for an
+  issue after the next PASSED verdict.
 - Debt is one table row per item, the same items as the `pr-debt` block of the PR body. A login is
   written without the `@`.
 - The `proofs` block comes last (see "Proof block" below). Avoid a `details` tag, HTML comments other

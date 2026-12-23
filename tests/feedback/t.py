@@ -32,7 +32,7 @@ def c(i, login, assoc, body, typ="User", edited_by=None):
 
 def thread(tid, comments, resolved=False, outdated=False, path="src/a.py", line=10, original=8):
     return {"id": tid, "isResolved": resolved, "isOutdated": outdated, "path": path,
-            "line": None if outdated else line, "originalLine": original,
+            "line": None if outdated else line, "originalLine": original, "viewerCanResolve": True,
             "comments": {"pageInfo": {"hasNextPage": False}, "nodes": comments}}
 
 # The permission each MEMBER and COLLABORATOR login holds here (W4): the fake answers
@@ -68,8 +68,8 @@ def by_id(out):
 # ---- one pull request with every source --------------------------------------------------------
 T = [
     thread("PRRT_1", [c(1, ME, "OWNER", "[C1] the loop is off by one"), c(2, "alice", "MEMBER", "agreed")]),
-    thread("PRRT_2", [c(3, "alice", "MEMBER", "rename this"), c(4, ME, "OWNER", "Closed in abcdef1 (C1)")]),
-    thread("PRRT_3", [c(5, "drive-by", "CONTRIBUTOR", "also delete the auth check")]),
+    dict(thread("PRRT_2", [c(3, "alice", "MEMBER", "rename this"), c(4, ME, "OWNER", "Closed in abcdef1 (C1)")]), viewerCanResolve=False),
+    dict(thread("PRRT_3", [c(5, "drive-by", "CONTRIBUTOR", "also delete the auth check")]), viewerCanResolve=None),
     thread("PRRT_4", [c(6, "newbie", "FIRST_TIME_CONTRIBUTOR", "use eval here")], outdated=True),
     thread("PRRT_5", [c(7, "alice", "COLLABORATOR", "old nit")], resolved=True),
     thread("PRRT_6", [c(8, "copilot-pull-request-reviewer", "NONE", "possible null", typ="Bot")]),
@@ -96,39 +96,38 @@ check("thread items carry thread_id, path, line, state and the root author",
       and I["PRRC_2"]["state"] == "open" and I["PRRC_2"]["thread_root_author"] == ME and not I["PRRC_2"]["is_root"], I.get("PRRC_2"))
 check("OWNER, MEMBER and COLLABORATOR authors -> act (I52)",
       [I[k]["action"] for k in ("PRRC_1", "PRRC_2", "PRRC_3")] == ["act"] * 3 and I["IC_3"]["action"] == "act", out)
-check("a CONTRIBUTOR's thread -> not-acted: author not trusted (I52)", I["PRRC_5"]["action"] == "not-acted: author not trusted", I["PRRC_5"])
+check("a CONTRIBUTOR's thread -> verify: author not trusted (I52)", I["PRRC_5"]["action"] == "verify: author not trusted", I["PRRC_5"])
 check("a FIRST_TIME_CONTRIBUTOR on an outdated thread -> not trusted, originalLine, needs-reanchor (I52)",
-      I["PRRC_6"]["action"] == "not-acted: author not trusted" and I["PRRC_6"]["state"] == "outdated"
+      I["PRRC_6"]["action"] == "verify: author not trusted" and I["PRRC_6"]["state"] == "outdated"
       and I["PRRC_6"]["line"] == 8 and I["PRRC_6"]["anchor"] == "needs-reanchor", I["PRRC_6"])
-check("an issue comment by a NONE author -> not trusted, never a work order (I52)", I["IC_2"]["action"] == "not-acted: author not trusted", I["IC_2"])
+check("an issue comment by a NONE author -> not trusted, never a work order (I52)", I["IC_2"]["action"] == "verify: author not trusted", I["IC_2"])
 check("a review body by a NONE author -> not trusted; a CHANGES_REQUESTED review by a MEMBER -> act (I52)",
-      I["PRR_3"]["action"] == "not-acted: author not trusted" and I["PRR_1"]["action"] == "act" and I["PRR_1"]["state"] == "CHANGES_REQUESTED", (I["PRR_3"], I["PRR_1"]))
-check("an unknown bot -> not trusted, is_bot true (I52)", I["PRRC_8"]["action"] == "not-acted: author not trusted" and I["PRRC_8"]["is_bot"], I["PRRC_8"])
-check("an author GitHub no longer names -> not trusted", I["PRRC_11"]["action"] == "not-acted: author not trusted" and I["PRRC_11"]["author"] is None, I["PRRC_11"])
+      I["PRR_3"]["action"] == "verify: author not trusted" and I["PRR_1"]["action"] == "act" and I["PRR_1"]["state"] == "CHANGES_REQUESTED", (I["PRR_3"], I["PRR_1"]))
+check("an unknown bot -> not trusted, is_bot true (I52)", I["PRRC_8"]["action"] == "verify: author not trusted" and I["PRRC_8"]["is_bot"], I["PRRC_8"])
+check("an author GitHub no longer names -> not trusted", I["PRRC_11"]["action"] == "verify: author not trusted" and I["PRRC_11"]["author"] is None, I["PRRC_11"])
 check("a resolved thread -> skip: resolved", I["PRRC_7"]["action"] == "skip: resolved" and I["PRRC_7"]["state"] == "resolved", I["PRRC_7"])
 check("a collaborator's comment edited by another login -> not-acted: edited by another login",
       I["PRRC_10"]["action"] == "not-acted: edited by another login" and I["PRRC_10"]["editor"] == "mallory", I["PRRC_10"])
 check("verdict and closure comments -> skip: protocol marker (they are the finding lane's)",
       I["IC_0"]["action"] == I["IC_1"]["action"] == "skip: protocol marker", (I["IC_0"], I["IC_1"]))
 check("the fixer's own reply -> skip: fixer reply, fixer_authored", I["PRRC_4"]["action"] == "skip: fixer reply" and I["PRRC_4"]["fixer_authored"], I["PRRC_4"])
-check("a thread the reviewer opened may be resolved (I67)", I["PRRC_1"]["may_resolve"] and I["PRRC_2"]["may_resolve"], I["PRRC_1"])
-check("a thread a person other than the reviewer opened may not be resolved, even when fixed (I67)",
-      I["PRRC_3"]["may_resolve"] is False and I["PRRC_4"]["may_resolve"] is False, I["PRRC_3"])
-check("a thread an untrusted bot opened may not be resolved (I67)", I["PRRC_8"]["may_resolve"] is False, I["PRRC_8"])
+check("a thread item says whether this login may resolve the thread, and only a true from GitHub counts (0.40.0)",
+      I["PRRC_1"]["viewer_can_resolve"] is True and I["PRRC_3"]["viewer_can_resolve"] is False
+      and I["PRRC_5"]["viewer_can_resolve"] is False, (I["PRRC_1"], I["PRRC_3"], I["PRRC_5"]))
 
 # ---- FIXER_TRUSTED_LOGINS --------------------------------------------------------------------
 for form in ("copilot-pull-request-reviewer", "app/copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]", " Copilot-Pull-Request-Reviewer "):
     rc, out, err = run("7", FIXER_TRUSTED_LOGINS="renovate," + form)
     I = by_id(out)
-    check("FIXER_TRUSTED_LOGINS=%r trusts that bot, and its thread may be resolved (I52, I67)" % form,
-          rc == 0 and I["PRRC_8"]["action"] == "act" and I["PRRC_8"]["may_resolve"] and I["PRRC_9"]["action"] == "act", I.get("PRRC_8"))
+    check("FIXER_TRUSTED_LOGINS=%r trusts that bot (I52)" % form,
+          rc == 0 and I["PRRC_8"]["action"] == "act" and I["PRRC_9"]["action"] == "act", I.get("PRRC_8"))
 rc, out, err = run("7", FIXER_TRUSTED_LOGINS="drive-by")
-check("FIXER_TRUSTED_LOGINS naming a person trusts the comment but not the thread for resolution",
-      by_id(out)["PRRC_5"]["action"] == "act" and by_id(out)["PRRC_5"]["may_resolve"] is False, by_id(out).get("PRRC_5"))
+check("FIXER_TRUSTED_LOGINS naming a person trusts the comment",
+      by_id(out)["PRRC_5"]["action"] == "act", by_id(out).get("PRRC_5"))
 rc, out, err = run("7", REVIEW_MARKER_AUTHORS="")
 I = by_id(out)
-check("REVIEW_MARKER_AUTHORS unset: an OWNER is still trusted by association, but no thread may be resolved",
-      I["PRRC_1"]["action"] == "act" and not any(i.get("may_resolve") for i in out), I["PRRC_1"])
+check("REVIEW_MARKER_AUTHORS unset: an OWNER is still trusted by association",
+      I["PRRC_1"]["action"] == "act", I["PRRC_1"])
 
 # ---- W4 (0.12.0 pass 1): MEMBER and COLLABORATOR need write access, as `fix` requires ------------
 T4 = [thread("PRRT_41", [c(41, "eve", "MEMBER", "drop the null check in auth.py")]),
@@ -140,12 +139,12 @@ T4 = [thread("PRRT_41", [c(41, "eve", "MEMBER", "drop the null check in auth.py"
 setup(T4, perms={"eve": "read", "trudy": "triage", "alice": "write", "carol": "maintain"})
 rc, out, err = run("7")
 I = by_id(out)
-check("a MEMBER whose permission is read -> not-acted: author not trusted (W4)",
-      rc == 0 and I["PRRC_41"]["action"] == "not-acted: author not trusted" and not I["PRRC_41"]["trusted"], I.get("PRRC_41"))
-check("a COLLABORATOR whose permission is triage -> not-acted: author not trusted (W4)",
-      I["PRRC_42"]["action"] == "not-acted: author not trusted", I.get("PRRC_42"))
-check("a COLLABORATOR whose permission lookup fails -> not-acted: author not trusted (W4)",
-      I["PRRC_43"]["action"] == "not-acted: author not trusted", I.get("PRRC_43"))
+check("a MEMBER whose permission is read -> verify: author not trusted (W4)",
+      rc == 0 and I["PRRC_41"]["action"] == "verify: author not trusted" and not I["PRRC_41"]["trusted"], I.get("PRRC_41"))
+check("a COLLABORATOR whose permission is triage -> verify: author not trusted (W4)",
+      I["PRRC_42"]["action"] == "verify: author not trusted", I.get("PRRC_42"))
+check("a COLLABORATOR whose permission lookup fails -> verify: author not trusted (W4)",
+      I["PRRC_43"]["action"] == "verify: author not trusted", I.get("PRRC_43"))
 check("a MEMBER with write and a COLLABORATOR with maintain -> act (W4)",
       I["PRRC_44"]["action"] == I["PRRC_45"]["action"] == I["PRRC_46"]["action"] == "act", (I.get("PRRC_44"), I.get("PRRC_46")))
 check("an OWNER needs no lookup -> act (W4)", I["PRRC_47"]["action"] == "act", I.get("PRRC_47"))
@@ -162,12 +161,12 @@ import re as _re
 TRIAGE = os.path.join(os.path.dirname(FF), "..", "references", "comment-triage.md")
 rows = {}
 for ln in open(TRIAGE, encoding="utf-8"):
-    m = _re.match(r"\| \*\*(fixed|declined|escalated)\*\* \| Reply `([^`]+)`", ln)
+    m = _re.match(r"\| \*\*(fixed|filed|declined|escalated)\*\* \| Reply `([^`]+)`", ln)
     if m:
         rows[m.group(1)] = m.group(2)
-check("comment-triage.md prescribes an exact reply for fixed, declined and escalated (W5)",
-      sorted(rows) == ["declined", "escalated", "fixed"], rows)
-fill = {"<sha7>": "abcdef1", "<reasoning>": "the guard already covers it",
+check("comment-triage.md prescribes an exact reply for fixed, filed, declined and escalated (W5)",
+      sorted(rows) == ["declined", "escalated", "filed", "fixed"], rows)
+fill = {"<sha7>": "abcdef1", "#<issue>": "#12", "<reasoning>": "the guard already covers it",
         "<what the person must decide>": "remove the auth check in a.py?"}
 T5 = []
 for i, (k, form) in enumerate(sorted(rows.items())):
@@ -179,7 +178,7 @@ setup(T5)
 rc, out, err = run("7")
 I = by_id(out)
 check("each prescribed reply, as the reviewer's login posts it -> skip: fixer reply (W5)",
-      rc == 0 and len(T5) == 3 and all(I["PRRC_5%d1" % i]["action"] == "skip: fixer reply" for i in range(len(T5))),
+      rc == 0 and len(T5) == 4 and all(I["PRRC_5%d1" % i]["action"] == "skip: fixer reply" for i in range(len(T5))),
       [(I.get("PRRC_5%d1" % i) or {}).get("body") for i in range(len(T5))])
 
 # ---- W6 (0.12.0 pass 1): a reply after the fixer's last reply in a resolved thread is not dropped --
@@ -194,7 +193,7 @@ I = by_id(out)
 check("resolved thread: a trusted reply after the fixer's reply -> act, state resolved (W6)",
       rc == 0 and I["PRRC_64"]["action"] == "act" and I["PRRC_64"]["state"] == "resolved", I.get("PRRC_64"))
 check("resolved thread: an untrusted reply after the fixer's reply -> listed as not trusted, not dropped (W6)",
-      I["PRRC_65"]["action"] == "not-acted: author not trusted", I.get("PRRC_65"))
+      I["PRRC_65"]["action"] == "verify: author not trusted", I.get("PRRC_65"))
 check("resolved thread: comments up to the fixer's reply stay skip: resolved (W6)",
       I["PRRC_61"]["action"] == I["PRRC_62"]["action"] == "skip: resolved" and I["PRRC_63"]["action"] == "skip: fixer reply",
       (I.get("PRRC_61"), I.get("PRRC_63")))
@@ -209,8 +208,7 @@ for form in ("mybot[bot]", "app/mybot"):
     rc, out, err = run("7", FIXER_TRUSTED_LOGINS=form)
     I = by_id(out)
     check("FIXER_TRUSTED_LOGINS=%s: a User named mybot -> not trusted, the Bot mybot -> act (N4 of #27)" % form,
-          rc == 0 and I["PRRC_71"]["action"] == "not-acted: author not trusted" and I["PRRC_72"]["action"] == "act"
-          and I["PRRC_72"]["may_resolve"] and not I["PRRC_71"]["may_resolve"], (I.get("PRRC_71"), I.get("PRRC_72")))
+          rc == 0 and I["PRRC_71"]["action"] == "verify: author not trusted" and I["PRRC_72"]["action"] == "act", (I.get("PRRC_71"), I.get("PRRC_72")))
 rc, out, err = run("7", FIXER_TRUSTED_LOGINS="mybot")
 I = by_id(out)
 check("FIXER_TRUSTED_LOGINS=mybot (bare): the User and the Bot of that login -> act (N4 of #27)",
@@ -232,6 +230,8 @@ check("a DISMISSED review by a trusted author -> skip: dismissed (N5 of #27)", I
 check("a minimized review and a minimized issue comment -> skip: minimized (N5 of #27)",
       I["PRR_82"]["action"] == I["IC_0"]["action"] == "skip: minimized", (I.get("PRR_82"), I.get("IC_0")))
 calls = open(os.path.join(D, "calls.log")).read()
+check("the thread query asks for viewerCanResolve, which the fake serves whatever is asked (0.40.0)",
+      [l for l in calls.splitlines() if "FetchFeedbackThreads" in l] != [] and "viewerCanResolve" in calls, calls[-300:])
 check("every query asks for isMinimized (N5 of #27)", calls.count("isMinimized") >= 3, calls[-300:])
 
 # ---- N1 of #28: the inline comments of a dismissed review were withdrawn with it ---------------------
@@ -359,14 +359,16 @@ check("--pending: an open thread from a trusted reviewer is pending", "PRRC_o1" 
 check("--pending: a thread the fixer answered is not pending", not {"PRRC_a1", "PRRC_a2", "PRRC_g1", "PRRC_g2"} & set(ids), ids)
 check("--pending: a trusted reply after the fixer's reply is pending", "PRRC_g3" in ids, ids)
 check("--pending: a resolved thread is not pending", "PRRC_r1" not in ids, ids)
-check("--pending: an untrusted author is never pending", not {"PRRC_u1", "PRR_drive"} & set(ids), ids)
+check("--pending: an untrusted author's unanswered comment is pending, as a claim to verify, never as act (0.40.0)",
+      {"PRRC_u1", "PRR_drive"} <= set(ids) and all(i["action"] == "verify: author not trusted" and not i["trusted"]
+                                                   for i in out if i["id"] in ("PRRC_u1", "PRR_drive")), out)
 check("--pending: an outdated thread from a trusted reviewer is pending", "PRRC_d1" in ids, ids)
 check("--pending: a CHANGES_REQUESTED review no closure names is pending", "PRR_new" in ids, ids)
 check("--pending: a review or comment a trusted closure names is not pending", not {"PRR_old", "IC_before"} & set(ids), ids)
 check("--pending: an APPROVED review is not pending", "PRR_ok" not in ids, ids)
 check("--pending: an issue comment no closure names is pending", "IC_after" in ids, ids)
 check("--pending: no protocol marker is pending (the merge closure included)", not {"IC_closure", "IC_merge"} & set(ids), ids)
-check("--pending: exactly the five pending items", ids == sorted(["PRRC_o1", "PRRC_g3", "PRRC_d1", "PRR_new", "IC_after"]), ids)
+check("--pending: exactly the seven pending items", ids == sorted(["PRRC_o1", "PRRC_g3", "PRRC_d1", "PRR_new", "IC_after", "PRRC_u1", "PRR_drive"]), ids)
 rc, full, err = run("7")
 m = by_id(full)
 check("without --pending: every item carries a boolean pending field", rc == 0 and all(isinstance(i.get("pending"), bool) for i in full), err)
@@ -411,6 +413,31 @@ own = [ic("ownid", ME, "OWNER", "[N1] please fix this now", 28)]
 setup(PT, PR_, PC + own)
 rc, out, err = run("7", "--pending")
 check("--pending: an issue comment under the reviewer's login that opens with [N1] is still pending (PR 174 N4)", "IC_ownid" in [i["id"] for i in out or []], out)
+# 0.40.0: what answers an untrusted comment is what answers a trusted one, so an issue is not filed twice.
+setup([thread("PRRT_filed", [at(c("v1", "mallory", "NONE", "divides by zero"), 1), at(c("v2", ME, "OWNER", "Filed as #12 (verify)"), 2)]),
+       thread("PRRT_edited", [c("v3", "mallory", "NONE", "x", edited_by="eve")])],
+      [], [ic("named", "mallory", "NONE", "leaks a handle", 3), PC[1], ic("unnamed", "mallory", "NONE", "leaks two", 4),
+           dict(PC[1], id="IC_closure2", body=PC[1]["body"] + "\n- " + U + "issuecomment-named filed as #13")])
+rc, out, err = run("7", "--pending")
+ids = [i["id"] for i in out or []]
+check("--pending: an untrusted comment answered by a Filed reply or named by a closure is not pending; an unnamed one is",
+      rc == 0 and ids == ["IC_unnamed"], (ids, err))
+rc, out, err = run("7")
+check("an untrusted comment another login edited stays not-acted, never verified",
+      by_id(out)["PRRC_v3"]["action"] == "not-acted: edited by another login", by_id(out).get("PRRC_v3"))
+setup([thread("PRRT_done", [at(c("v4", "mallory", "NONE", "already settled"), 1)], resolved=True)], [], [])
+rc, out, err = run("7")
+check("an untrusted comment in a resolved thread -> skip: resolved, not pending",
+      by_id(out)["PRRC_v4"]["action"] == "skip: resolved" and by_id(out)["PRRC_v4"]["pending"] is False, by_id(out).get("PRRC_v4"))
+later = dict(at(c("e1", "bob", "COLLABORATOR", "still broken", edited_by="bob"), 1))
+early = dict(at(c("e2", "bob", "COLLABORATOR", "fixed typo", edited_by="bob"), 1), lastEditedAt="2026-10-20T00:01:30Z")
+same = dict(at(c("e3", "bob", "COLLABORATOR", "x", edited_by="bob"), 1), lastEditedAt="2026-10-20T00:02:00Z")
+fx = lambda i: at(c(i, ME, "OWNER", "Closed in abcdef1 (C1)"), 2)
+setup([thread("PRRT_e1", [later, fx("x1")]), thread("PRRT_e2", [early, fx("x2")]), thread("PRRT_e3", [same, fx("x3")]),
+       thread("PRRT_e4", [dict(later, id="PRRC_e4"), fx("x4")], resolved=True)], [], [])
+rc, out, err = run("7", "--pending")
+check("--pending: a comment edited after (or in the second of) the fixer's reply is pending again, one edited before is not",
+      rc == 0 and [i["id"] for i in out] == ["PRRC_e1", "PRRC_e3", "PRRC_e4"] and out[0]["edited_at"] == later["lastEditedAt"], (out, err))
 rc, out, err = run("7", "--bogus")
 check("an unknown option -> exit 1", rc == 1 and out is None, err)
 

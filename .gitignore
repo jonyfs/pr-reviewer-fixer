@@ -18,6 +18,7 @@ tests/budget/state-*/
 tests/fix-ledger/work-*/
 tests/scan-hidden/work-*/
 tests/feedback/state-*/
+tests/close-feedback/state-*/
 tests/behaviour-diff/work-*/
 tests/fake-gh/triage/state-*/
 tests/sweep/state-*/

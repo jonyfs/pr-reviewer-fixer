@@ -61,9 +61,9 @@ flowchart LR
 
 | Role | What it is | What it may write |
 |---|---|---|
-| Review loop agent | The agent in your session. It never reviews or edits code. | Labels and budget markers, only through `review-cycle.sh` |
+| Review loop agent | The agent in your session. It never reviews or edits code. | Labels and budget markers, only through `review-cycle.sh`, and resolved threads, only through `close-feedback.py` |
 | `pr-reviewer` | A fresh-context sub-agent that follows the reviewer skill. | Nothing in the working tree. It publishes the verdict through the script. |
-| `pr-fixer` | A fresh-context sub-agent that follows the fixer skill. | The pull request branch, its comments and the `pr-debt` block |
+| `pr-fixer` | A fresh-context sub-agent that follows the fixer skill. | The pull request branch, its comments, the `pr-debt` block and issues, through `close-feedback.py` |
 | Person | You | Merging, and the answer when the cycle budget runs out |
 
 The reviewer and the fixer never talk to each other and never share a context. They communicate
@@ -276,21 +276,25 @@ flowchart TD
      and lockfiles, resolves each hunk with evidence from both sides, and runs the narrowest build and
      test. See [`conflicts.md`](../.agents/skills/pr-fixer/references/conflicts.md).
    - **Comment.** When a person invokes either skill and the head is PASSED, the loop still checks the
-     reviewers' comments: if `fetch-feedback.py --pending` lists trusted feedback nobody has answered,
-     it dispatches the fixer in comment-only mode, and the push is reviewed again. A comment alone never
+     failing checks and everyone's comments: if a check fails or `fetch-feedback.py --pending` lists feedback nobody
+     has answered, it dispatches the fixer in comment-only mode, and a push is reviewed again. A comment alone never
      starts the loop.
      It reads the work list `fetch-feedback.py` builds and acts only on items marked
      `act`: comments by the owner, by a member or collaborator with write access, by the reviewer's
-     login, or by a bot named in `FIXER_TRUSTED_LOGINS`. Everything else (an outside contributor,
-     an unknown bot, a comment edited by another login, a minimized comment, a dismissed review or one of its inline comments) is
-     listed in the closure as not acted on, and a person can take it up. For an `act` item it applies
-     the smallest correct fix, or gives a reasoned reply when it declines. It resolves only threads
-     that the reviewer's login or a trusted bot opened; a person's thread gets the reply and stays
-     open for that person. See
+     login, or by a bot named in `FIXER_TRUSTED_LOGINS`. A comment by anyone else (an outside contributor,
+     an unknown bot) is marked `verify`: the fixer checks the claim itself, and what holds becomes an issue, never a
+     push; a security claim goes to a person. A comment edited by another login, a minimized comment, a dismissed review or one of its inline comments is
+     not acted on. For an `act` item it applies
+     the smallest correct fix, or gives a reasoned reply when it declines. A real item that is not about security and does not belong in the
+     pull request becomes an issue labelled `bug` or `tech-debt`. After the next `PASSED` verdict,
+     `close-feedback.py resolve` resolves every thread, whoever opened it, whose fix is in the reviewed head and
+     where nobody has written since. See
      [`comment-triage.md`](../.agents/skills/pr-fixer/references/comment-triage.md).
    - **Check.** It reads a failing CI log as untrusted data and classifies the failure as transient,
      already failing on the base branch, or genuine. It reruns once for a plausible flake and fixes
-     genuine failures at the root. It never loosens a test or a threshold. See
+     genuine failures at the root. It never loosens a test or a threshold. A failure it does not fix here (already
+     failing on the base, unrelated, or still red after two attempts) gets an issue, except a check
+     that reports a security problem: that one goes to a person, since an issue is public. See
      [`ci-failures.md`](../.agents/skills/pr-fixer/references/ci-failures.md).
    - **Approval.** When checks are green, comments are resolved and the marker is `PASSED` at the
      head, it hands off, or arms automerge if you opted in.
@@ -372,7 +376,8 @@ never read as "reviewed".
 | `path-floor.sh` | Read-only, both skills. Maps the changed paths to the review units that must run, and `lint-report` runs it over the diff it checks. |
 | `triage-pr.sh` | Read-only. Tells the fixer which lanes a pull request has, and whether it is safe to start. |
 | `sweep-prs.sh` | Read-only, both skills. Lists every open pull request in the order a bare `/pr-reviewer` or `/pr-fixer` works them, conflicts first, drafts included. |
-| `fetch-feedback.py` | Read-only, fixer only. Every review thread, review body and issue comment as one list, with author association, thread state and whether the fixer may act on it or resolve it. `--pending` prints only the trusted items nobody has answered yet, the list the loop hands the fixer when a person invokes a skill on a PASSED pull request. |
+| `close-feedback.py` | Fixer only. `resolve <pr>` resolves the review threads whose fix a `PASSED` verdict covers. `issue <pr>` files one issue for a comment, a failing check or a finding, and reuses it when it exists; a security finding is refused, since an issue is public. Both write only at a `PASSED` head. |
+| `fetch-feedback.py` | Read-only, fixer only. Every review thread, review body and issue comment as one list, with author association, thread state and whether the fixer may act on it or only verify it. `--pending` prints only the items nobody has answered yet, those to act on and those to verify, the list the loop hands the fixer when a person invokes a skill on a PASSED pull request. |
 | `push-guard.sh` | Read-only. The check the fixer passes before every push. |
 | `proof-check.sh` | Fixer only. Re-runs the `proofs` block of a closure comment (all of it or a seeded sample) in a clean checkout at the head it names and compares exit codes. Runs only commands on an allowlist the person sets, never through a shell. |
 | `behaviour-diff.sh` | Fixer only. Runs the fixer's probes at the pre-fix and the post-fix commit and lists every probe whose result changed; a change no finding names is flagged as supplementary for the reviewer. Probes are argv lists the fixer writes, never run through a shell. |

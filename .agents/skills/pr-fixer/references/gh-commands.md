@@ -66,13 +66,13 @@ Write the debt block with the read-modify-write recipe there, which screens the 
 
 ```bash
 scripts/fetch-feedback.py <n> > feedback.json      # every thread, review and issue comment, one list
-jq '[.[] | select(.action == "act")]' feedback.json # the items the lane may work
+jq '[.[] | select(.action == "act")]' feedback.json # the items that may change this pull request
+jq '[.[] | select(.action | startswith("verify"))]' feedback.json  # claims to check: an issue or a decline, never a push
 jq -r '.[] | select(.action | startswith("not-acted")) | "\(.url) \(.action)"' feedback.json  # for the closure
 ```
 
 It exits 1 and prints nothing when gh fails or a page is truncated; then the lane does not run.
-Each item names its `thread_id` (for resolution), `author_association`, `path`, `line`, `state`
-and `may_resolve`. The trust rules are in [comment-triage.md](comment-triage.md).
+Each item names its `thread_id` (for resolution), `author_association`, `path`, `line` and `state`. The trust rules are in [comment-triage.md](comment-triage.md).
 
 Reply to a specific inline comment. A reviewer's inline comment starts with its finding id, `[C1]`;
 the reply names the same id:
@@ -81,12 +81,14 @@ the reply names the same id:
 gh api repos/{owner}/{repo}/pulls/<n>/comments/<comment_id>/replies \
   -f body="Closed in <sha7> (C1)"
 gh api repos/{owner}/{repo}/pulls/<n>/comments/<comment_id>/replies \
+  -f body="Filed as #<issue> (C1)"
+gh api repos/{owner}/{repo}/pulls/<n>/comments/<comment_id>/replies \
   -f body="Declined (C1): <reasoning>"
 gh api repos/{owner}/{repo}/pulls/<n>/comments/<comment_id>/replies \
   -f body="Escalated (C1): <what the person must decide>"
 ```
 
-Use these three forms exactly. `fetch-feedback.py` knows the fixer's own replies only by their
+Use these four forms exactly. `fetch-feedback.py` knows the fixer's own replies only by their
 prefix, and any other wording comes back on the next cycle as a comment to act on.
 
 `gh api` is not in the automatic run's allowlist. There, the closure comment carries the same lines
@@ -130,13 +132,22 @@ looked (gh missing or offline), never "nothing to do".
 ## Resolving Review Threads
 
 ```bash
-gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -F t=<thread_id>
+scripts/close-feedback.py resolve <n> --dry-run   # what would be resolved, and why the rest stays open
+scripts/close-feedback.py resolve <n>             # the review loop runs it after a PASSED verdict
 ```
 
-`thread_id` comes from `fetch-feedback.py`. Resolve a thread only when its item says
-`may_resolve: true` (opened by the reviewer's login or by a bot in `FIXER_TRUSTED_LOGINS`) and the
-comment has a recorded `fixed` outcome. A thread a person opened gets the reply and stays open for
-that person to resolve.
+It resolves a thread, whoever opened it, only when the fixer answered it with `Closed in <sha7> (`, that commit is in the
+head the PASSED verdict covers, and nobody has written, or edited a comment, since. Never send the mutation by hand.
+
+## Filing Issues
+
+```bash
+scripts/close-feedback.py issue <n> --kind bug|tech-debt \
+  (--comment <url> | --check '<name>' | --finding W2) --title '<one line>' --body-file issue.md
+```
+
+At a PASSED head only, and never for a security problem, a failing security check included. When to file one: [comment-triage.md](comment-triage.md), section 4, and
+[ci-failures.md](ci-failures.md). Never call `gh issue create` directly.
 
 ## Approval Lane
 

@@ -212,6 +212,7 @@ sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guar
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "tool-step.py"                             env TEST_TAG="${P}run" bash "$HERE/tool-step/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "fetch-feedback.py"                        env TEST_TAG="${P}run" python3 "$HERE/feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
+start "close-feedback.py"                       env TEST_TAG="${P}run" python3 "$HERE/close-feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "behaviour-diff.sh"                        env TEST_TAG="${P}run" bash "$HERE/behaviour-diff/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "review eval scorer"                       env TEST_TAG="${P}run" bash "$HERE/eval/selftest.sh"
 start "lens eval cases well formed"              python3 -I "$HERE/eval/lens_check.py" "$HERE/eval/lens/cases"
@@ -517,11 +518,32 @@ for check in \
   "pr-reviewer/references/report-contract.md|a \`binding\` file (instruction files, the constitution, contributing guides) can justify|a blocking finding that cites a rule needs a binding file (slice 2)" \
   "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
   "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
-  "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered trusted reviewer feedback to the fixer at a PASSED head" \
+  "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered feedback to the fixer at a PASSED head" \
+  "pr-reviewer/references/harness-loop.md|Exit 0 means no review is owed: go to step 5|a PASSED head invoked by a person still reaches its checks and comments (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|issue, never a push.|a comment by an author without write access never causes a push (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|by hand, and never before the verdict|a thread is resolved only after the PASSED verdict (0.40.0)" \
+  "pr-fixer/references/comment-triage.md|A security claim that holds is not filed, since an issue is public|a security claim is never filed as a public issue (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|A comment never starts the loop. Only the person's invocation does|a comment alone never starts the loop" \
-  "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"Pending reviewer feedback\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
+  "pr-reviewer/references/harness-loop.md|When \`B_WHY\` is exactly \`verdict at the head is PASSED\`, run \"After a PASSED verdict\"|pending feedback runs only at a PASSED verdict, never past a deleted marker (PR 174 W1)" \
   "pr-reviewer/references/harness-loop.md|do not dispatch and do not ask the|a spent budget at a PASSED head stops instead of asking extend or halt (PR 174 W2)" \
-  "pr-reviewer/references/harness-loop.md|is not dispatched on its own: every push voids the PASSED verdict, so ask the person|a comment during the watch is put to the person first (Claude Ship idea 2)" \
+  "pr-reviewer/references/harness-loop.md|without asking: the person who asked for the watch gave the go-ahead|the watch works a trusted comment without a question, inside the budget (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|issue alone is not enough: it may come from another pull request|an open issue from elsewhere never hides a check this pull request broke (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|First run \`review-cycle.sh fix <pr> --check\`|no code of a fork runs after a PASSED verdict (PR 200 W1)" \
+  "pr-fixer/SKILL.md|scripts/review-cycle.sh fix <pr> --check|the fixer runs the guard before it reproduces anything (PR 200 W1)" \
+  "pr-reviewer/references/harness-loop.md|go to step 3 with an empty list: the gates still run|unreadable feedback never skips the gates (PR 200 W2)" \
+  "pr-fixer/SKILL.md|A security finding never becomes an issue, which is public|a security finding never becomes a public issue (PR 200 W5)" \
+  "pr-fixer/references/ci-failures.md|**A check that reports a security problem gets no issue, which is public**|a failing security check never becomes a public issue (PR 200 W12)" \
+  "pr-fixer/references/ci-failures.md|unless it reports a security problem. Do not widen|the class table carries the security exception (PR 200 W12)" \
+  "pr-fixer/references/ci-failures.md|also file the issue below, unless the check reports a security problem|the escalate list carries the security exception (PR 200 W12)" \
+  "pr-fixer/SKILL.md|security problem, which goes to a person with the run link only|the check bullet carries the security exception (PR 200 W12)" \
+  "pr-fixer/references/progress-and-notifications.md|A check that reports a security problem gets no issue|the run table carries the security exception (PR 200 W12)" \
+  "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
+  "pr-reviewer/references/harness-loop.md|run \`review-cycle.sh unfix <pr>\`|a correction that pushed nothing gives review:passed back (PR 200 W6)" \
+  "pr-reviewer/references/harness-loop.md|posted after this head's PASSED marker names it|a check is worked once per head (PR 200 W7)" \
+  "pr-reviewer/references/harness-loop.md|dispatched again in this watch, answered or not|a watch dispatches an item once per head (PR 200 W8)" \
+  "pr-reviewer/references/harness-loop.md|dispatch in a watch, since anyone can write one|a comment by an author without write access never starts work in a watch (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|first, and stop unless it says \`OPEN\`|a merged pull request is never worked after its PASSED verdict (0.40.0)" \
+  "pr-fixer/references/comment-triage.md|do not name its url in the closure|an item kept for an issue stays pending through a BLOCKED cycle (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|Exit 2 (it could not see) ends it too|a watch that cannot see stops (Claude Ship idea 2)" \
   "pr-reviewer/scripts/review-cycle.sh|watch [pr]           read-only, whether a PASSED head|the header documents watch (Claude Ship idea 2)" \
   "pr-reviewer/references/harness-loop.md|Never \`git add -A\`, \`git add .\` or \`git commit -a\`|the delivery stages by name and never sweeps the tree (Claude Ship idea 3)" \

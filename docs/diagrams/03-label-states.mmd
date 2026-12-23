@@ -6,6 +6,7 @@ stateDiagram-v2
     blocked --> fixing: pr-fixer takes the cycle
     fixing --> pending: push moves the head
     passed --> pending: new push moves the head
+    passed --> fixing: a comment or a failing check needs a change
     blocked --> needs_human: loop paused or halted, a person decides
     needs_human --> pending: a push moves the head
     needs_human --> blocked: person grants cycles (extend)

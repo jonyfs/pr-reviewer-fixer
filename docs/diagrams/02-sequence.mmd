@@ -26,6 +26,12 @@ sequenceDiagram
         L->>R: Pass 2 on the new head
         R->>GH: Pass 2 verdict
     end
+    alt PASSED, with failing checks or unanswered comments
+        L->>F: Dispatch in comment-only mode
+        F->>GH: Push a fix, file an issue or reply
+        L->>R: Next pass, when the fixer pushed
+    end
+    L->>GH: Resolve the threads whose fix PASSED
     alt Budget spent, blocking finding still open
         L->>P: Question in the session, with a suggestion
         P-->>L: continue N or stop

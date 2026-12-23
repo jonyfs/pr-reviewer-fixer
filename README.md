@@ -32,7 +32,9 @@ flowchart LR
     M -- resolved --> R
     M -- needs a decision --> P1([👤 You decide])
     B -- no --> R[🔍 reviewer]
-    R -- ✅ PASSED --> D([👤 You merge])
+    R -- ✅ PASSED --> C{Failing checks<br/>or comments?}
+    C -- to fix --> F
+    C -- none left --> D([👤 You merge])
     R -- ⛔ BLOCKED --> F[🔧 fixer]
     F --> R
     R -. 5 cycles spent .-> P2([👤 You decide])

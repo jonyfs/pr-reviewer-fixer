@@ -65,7 +65,12 @@ flowchart TD
     B --> C{Any CRITICAL<br/>finding?}
     C -- No --> D[Verdict PASSED<br/>label review:passed<br/>draft marked ready]
     C -- Yes --> E[Verdict BLOCKED<br/>label review:blocked]
-    D --> F{Warnings or notes<br/>left?}
+    D --> U{Failing checks or<br/>unanswered comments?}
+    U -- Yes --> V[pr-fixer in comment-only mode<br/>fixes, files an issue or replies]
+    V -- pushed --> K
+    V -- pushed nothing --> W[Threads whose fix passed<br/>are resolved]
+    U -- No --> W
+    W --> F{Warnings or notes<br/>left?}
     D -. base moved, conflicts again .-> X
     F -- Yes --> G[pr-fixer in debt-only mode<br/>writes an owner for each item]
     F -- No --> H([A person merges])
@@ -118,6 +123,12 @@ sequenceDiagram
         L->>R: Pass 2 on the new head
         R->>GH: Pass 2 verdict
     end
+    alt PASSED, with failing checks or unanswered comments
+        L->>F: Dispatch in comment-only mode
+        F->>GH: Push a fix, file an issue or reply
+        L->>R: Next pass, when the fixer pushed
+    end
+    L->>GH: Resolve the threads whose fix PASSED
     alt Budget spent, blocking finding still open
         L->>P: Question in the session, with a suggestion
         P-->>L: continue N or stop
@@ -266,12 +277,16 @@ sequenceDiagram
   branch name is trusted as much as `baseRefOid`: a retarget of the pull request moves both.
 - Reads review comments through `scripts/fetch-feedback.py`, which lists every thread, review and
   comment with its author association. When a person invokes either skill on a PASSED pull request,
-  the loop runs `fetch-feedback.py <n> --pending` and, when it lists trusted feedback nobody has
-  answered, dispatches the fixer in comment-only mode; a comment alone never starts it. It acts only on comments from an OWNER, a MEMBER or
-  COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; anything else is listed as
-  `not acted: author not trusted`. A minimized comment, a dismissed review and the inline comments of a dismissed review are skipped. It
-  scans that list for hidden text with `scan-hidden.py --feedback-json`. It resolves only threads the reviewer or a trusted bot opened; a
-  person's thread gets a reply and stays open.
+  the loop reads the failing checks and `fetch-feedback.py <n> --pending` and, when a check fails or feedback has no
+  answer, dispatches the fixer in comment-only mode; a comment alone never starts it. It acts only on comments from an OWNER, a MEMBER or
+  COLLABORATOR with write access, the reviewer's login or a bot in `FIXER_TRUSTED_LOGINS`; a comment by anyone else
+  is a claim it verifies (`verify: author not trusted`), which can become an issue and never a push. A minimized comment, a dismissed review and the inline comments of a dismissed review are skipped. It
+  scans that list for hidden text with `scan-hidden.py --feedback-json`. It never resolves a thread itself.
+- Closes feedback through `scripts/close-feedback.py`, only at a PASSED head. `resolve <n>` resolves every thread, whoever
+  opened it, that the fixer answered with `Closed in <sha> (`, whose commit is in the reviewed head and where nobody has
+  written since. `issue <n>` files an issue (`bug` or `tech-debt`) for a comment, a failing check the pull request does
+  not fix, or a WARNING left as debt. It reuses the issue it filed for the same source, refuses a security finding and text with a secret,
+  hidden content or an `@name`, and files at most `FIXER_MAX_ISSUES_PER_PR` (5) per pull request.
 - Writes an owner next to every warning and note in a `pr-debt` block in the PR body.
 
 ```mermaid
@@ -305,6 +320,8 @@ flowchart LR
 | `findings` block at the end of the verdict | reviewer | The fixer's work list |
 | Closure comment with `<!-[-] pr-fixer-closure: ... -->` | fixer, after `review-cycle.sh screen` passes it | Reproduction, test, red, fix, green, suite counts per finding |
 | `pr-debt` block in the PR body | fixer, after `review-cycle.sh screen` passes it | Owner for every warning and note |
+| Thread reply (`Closed in`, `Filed as`, `Declined`, `Escalated`) | fixer | The outcome of one comment. A fixed thread is resolved after the next PASSED verdict |
+| Issue with `<!-[-] pr-fixer-issue: ... -->`, label `bug` or `tech-debt` | fixer, through `close-feedback.py issue` | A real problem this pull request does not fix |
 | Extension answer (`state=granted` or `state=halted`) | `review-cycle.sh extend` or `halt`, after a person answered in the session | Continue or stop after the cycle budget |
 
 The full list, with the exact `gh` command to find each one, is in
@@ -322,6 +339,7 @@ stateDiagram-v2
     blocked --> fixing: pr-fixer takes the cycle
     fixing --> pending: push moves the head
     passed --> pending: new push moves the head
+    passed --> fixing: a comment or a failing check needs a change
     blocked --> needs_human: loop paused or halted, a person decides
     needs_human --> pending: a push moves the head
     needs_human --> blocked: person grants cycles (extend)
@@ -473,8 +491,8 @@ request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script ref
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
-`pr-fixer`, and a new comment from a trusted author is put to you first, because every push voids the
-PASSED verdict. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+`pr-fixer`, and so does a new comment from a trusted author, without a question. Every push voids the PASSED verdict,
+so it is reviewed again and counts against the cycle budget. A comment by anyone else never starts work in a watch. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
 It never merges.
 
@@ -888,7 +906,7 @@ The suite needs no network, only bash, python3, node, jq, git, curl, tar, `sha25
 the refusals (a `BLOCKED` with no CRITICAL, a stale commit, an oversized report, a report that holds a
 token, a forged marker),
 triage decisions, the cycle-budget logic (`budget`, `extend`, `halt`), the comment-edit and allowlist
-checks, the `fix` guard, `export-audit`, `export-sarif`, `lint-report`, `screen`, `path-floor.sh`, `push-guard.sh`, `proof-check.sh`, `behaviour-diff.sh`, `scan-hidden.py`, `fetch-feedback.py`, `fix-ledger.sh`, `review-metrics.sh`, `tool-step.py`, `repro-sandbox.sh`, `install.sh`, the review
+checks, the `fix` guard, `export-audit`, `export-sarif`, `lint-report`, `screen`, `path-floor.sh`, `push-guard.sh`, `proof-check.sh`, `behaviour-diff.sh`, `scan-hidden.py`, `fetch-feedback.py`, `close-feedback.py`, `fix-ledger.sh`, `review-metrics.sh`, `tool-step.py`, `repro-sandbox.sh`, `install.sh`, the review
 eval scorer, the version check, the update script (`tests/update/run.sh`, against a fake release served from local files) and the release script (`tests/release/run.sh`, which drives
 `.github/scripts/release.sh` through every state a release can be in). The suites run at the same time,
 each in its own scratch directory (`TEST_TAG` names it; `work-*/` and `state-*/` are gitignored), so
