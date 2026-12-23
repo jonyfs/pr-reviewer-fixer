@@ -16,7 +16,7 @@ The fixer starts when any of these holds at the **current head**:
    asked in the session (see Termination).
 2. A trusted marker says `verdict=PASSED` with `warning+note > 0`: **debt-only mode**. No code
    edits, no commits, no label change, no `review-cycle.sh fix <pr>`; only the owners into the `pr-debt`
-   block, an issue for each WARNING (`close-feedback.py issue --finding`) and one closure comment.
+   block, an issue for each WARNING that is not about security (`close-feedback.py issue --finding`) and one closure comment.
 3. A report carries WARNINGS the owner asked to close, with a `findings` block.
 4. A human or bot comment or a failing required check appears and the user named the PR. Or a person
    invoked either skill, the verdict at the head is PASSED, and `scripts/fetch-feedback.py <pr> --pending` lists feedback nobody

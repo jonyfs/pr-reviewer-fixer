@@ -12,7 +12,7 @@ REVIEW_MARKER_AUTHORS and refuse when gh is signed in to a login that is not on 
 RESOLVE. A thread anyone opened is resolved once its fix was reviewed, never at the push. All of these hold:
   - the pull request carries the label review:passed (no correction is in flight);
   - the last comment of the thread that is not minimized is the fixer's, unedited by another login, so
-    nobody has written since;
+    nobody has written since, and nobody edited an earlier comment since that reply;
   - the fixer's newest reply other than `Declined (ack)` is `Closed in <sha> (`: a thread it declined,
     escalated or filed as an issue stays open for a person;
   - that commit is the head or an ancestor of it (GitHub's compare), so the PASSED verdict covers it;
@@ -23,12 +23,14 @@ left-open or failed) and reason.
 ISSUE. One issue per source, written by the fixer in its own words:
   --comment URL   a review comment, review body or issue comment of this pull request that
                   fetch-feedback.py lists as `act` or `verify` (never one another login edited, a
-                  resolved, a minimized or a withdrawn one)
-  --check NAME    a check triage-pr.sh lists as failing
-  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head
-The title and the body are refused when the secret screen or scan-hidden.py reports them, or when they
-hold an `@name` outside code, which would notify someone. The first line of the issue is a marker with a
-hash of the source. An issue by a login in REVIEW_MARKER_AUTHORS that carries the same marker is reused
+                  resolved, a minimized or a withdrawn one, or one the fixer escalated to a person)
+  --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
+                  workflows have a failing check of that name
+  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
+                  security dimension is refused: an issue is public
+The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
+anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
+hash of the source. An issue by a login in REVIEW_MARKER_AUTHORS that has the same marker at the start of a line is reused
 (result `exists`), and one by anyone else is not looked at, so nobody can pre-empt an issue. For a
 comment or a finding an issue in any state counts; for a check only an open one, from any pull request,
 since a check that fails again after its issue was closed is a new problem. At most
@@ -39,6 +41,7 @@ EXIT CODES: 0 done (nothing to do included), 1 refused or a write failed, 2 usag
 be read (nothing was written), 3 the issue cap is reached. Exit 2 never means "nothing to do".
 """
 import hashlib
+import html
 import json
 import os
 import re
@@ -50,7 +53,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
-MARKER = re.compile(r"\A<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII)
+MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
@@ -132,6 +135,8 @@ def why_open(items, repo, head):
     seen = [i for i in items if not i["minimized"]]
     if not seen or not seen[-1]["fixer_authored"]:
         return "the last word is not the fixer's"
+    if any((i["edited_at"] or "") >= seen[-1]["created_at"] for i in seen if not i["fixer_authored"]):
+        return "a comment was edited after the fixer's last reply"
     replies = [i for i in seen if i["fixer_authored"]]
     if any(i["edited"] and (i["editor"] or "").lower() != (i["author"] or "").lower() for i in replies):
         return "another login edited a fixer reply"
@@ -176,34 +181,48 @@ def cmd_resolve(number, dry):
 def source_of(number, pr, authors, kind, value):
     """(text for the issue, the key that is hashed, whether it is a thread). Refuses an unknown source."""
     if kind == "comment":
-        for it in read_json(script("fetch-feedback.py", number), "the feedback", list):
+        items = read_json(script("fetch-feedback.py", number), "the feedback", list)
+        for n, it in enumerate(items):
             if it["url"] == value:
                 if it["action"] not in ("act", "verify: author not trusted"):
                     raise Stop(1, "that comment is %s" % it["action"])
+                if it["thread_id"] and any(o["thread_id"] == it["thread_id"] and o["fixer_authored"]
+                                           and o["body"].lstrip().startswith("Escalated") for o in items[n:]):
+                    raise Stop(1, "the fixer escalated that comment to a person, so it is not filed in public")
                 note = "" if it["trusted"] else ", by an account without write access; the claim was checked against the code"
                 return value + note, value, it["source"] == "review_thread"
         raise Stop(1, "no feedback on pull request #%s has that url" % number)
     if kind == "check":
         triage = read_json(script("triage-pr.sh", number), "the checks", dict)
-        for c in triage["failing_checks"]:
-            if c["name"] == value:
-                text = "a failing check, run %s" % c["url"] if c["url"] else "a failing check"
-                return text, "%s/%s" % (c["workflow"] or "", c["name"]), False
-        raise Stop(1, "no failing check of pull request #%s has that name" % number)
+        full = {"%s/%s" % (c["workflow"] or "", c["name"]): c for c in triage["failing_checks"]}
+        keys = [k for k in full if k == value] or [k for k, c in full.items() if c["name"] == value]
+        if len(keys) > 1:
+            raise Stop(1, "more than one failing check has that name; say which: %s" % ", ".join(sorted(keys)))
+        if not keys:
+            raise Stop(1, "no failing check of pull request #%s has that name" % number)
+        url = full[keys[0]]["url"]
+        return "a failing check, run %s" % url if url else "a failing check", keys[0], False
     head = pr["headRefOid"].lower()
     opener = "<" "!-- adversarial-review: sha=" + head
-    for c in pr.get("comments") or []:
-        login = ((c.get("author") or {}).get("login") or "").lower()
-        if login in authors and c["body"].startswith(opener) and re.search(r"\b%s\b" % value, c["body"]):
-            return "review finding %s, %s" % (value, c["url"]), "%s#%s" % (number, value), False
-    raise Stop(1, "the verdict at the head names no finding %s" % value)
+    newest = [c for c in pr["comments"] if ((c.get("author") or {}).get("login") or "").lower() in authors
+              and c["body"].startswith(opener)][-1]
+    with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
+        path = os.path.join(d, "report.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(newest["body"])
+        block = read_json(script("review-cycle.sh", "findings-block", "--report", path), "the findings block", dict)
+    entry = next((e for e in block["entries"] if e["id"] == value), None)
+    if entry is None:
+        raise Stop(1, "the verdict at the head names no finding %s" % value)
+    if "security" in entry.get("dimension", "").lower():
+        raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
+    return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 
-def screen(title, body):
-    text = title + "\n\n" + body
-    prose = re.sub(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$|(`+)(?!`).+?(?<!`)\2(?!`)", "", text, flags=re.M | re.S)
-    if re.search(r"(?<![\w/.])@[A-Za-z0-9]", prose):
-        raise Stop(1, "the text holds an @name outside code, which would notify someone")
+def screen(text):
+    # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
+    if re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", html.unescape(text)):
+        raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")
         with open(path, "w", encoding="utf-8") as f:
@@ -228,7 +247,7 @@ def known_issues(repo, authors):
                 i = json.loads(line)
             except ValueError:
                 raise Stop(2, "the issue list came in an unexpected shape")
-            m = MARKER.match(i["body"])
+            m = MARKER.search(i["body"])
             if m:
                 out.append((i["number"], i["state"] == "open", i["url"], m.group(1), m.group(2)))
     return out
@@ -249,7 +268,8 @@ def cmd_issue(number, opts, dry):
     kind = next(k for k in ("comment", "check", "finding") if "--" + k in opts)
     pr, repo, authors = passed_pr(number)
     text, key, is_thread = source_of(number, pr, authors, kind, opts["--" + kind])
-    screen(title, body)
+    shown = "\U0001F527 **Written by pr-fixer** · found on #%s\n\n%s\n\n**Source:** %s\n" % (number, body, text)
+    screen(title + "\n\n" + shown)
     source = "%s:%s" % (kind, hashlib.sha256(key.encode("utf-8")).hexdigest()[:16])
     known = known_issues(repo, authors)
     out = {"result": "would-create", "number": None, "url": None, "reply": None}
@@ -266,8 +286,7 @@ def cmd_issue(number, opts, dry):
         with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
             path = os.path.join(d, "issue.md")
             with open(path, "w", encoding="utf-8") as f:
-                f.write("<" "!-- pr-fixer-issue: pr=%s source=%s -->\n\U0001F527 **Written by pr-fixer** · found on #%s\n\n%s\n\n**Source:** %s\n"
-                        % (number, source, number, body, text))
+                f.write("<" "!-- pr-fixer-issue: pr=%s source=%s -->\n%s" % (number, source, shown))
             r = run(["gh", "issue", "create", "--title", title, "--body-file", path, "--label", label])
         m = re.search(r"https?://\S+/issues/([0-9]+)\s*\Z", r.stdout, re.ASCII) if r and r.returncode == 0 else None
         if not m:

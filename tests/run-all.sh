@@ -528,6 +528,13 @@ for check in \
   "pr-reviewer/references/harness-loop.md|do not dispatch and do not ask the|a spent budget at a PASSED head stops instead of asking extend or halt (PR 174 W2)" \
   "pr-reviewer/references/harness-loop.md|without asking: the person who asked for the watch gave the go-ahead|the watch works a trusted comment without a question, inside the budget (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|issue alone is not enough: it may come from another pull request|an open issue from elsewhere never hides a check this pull request broke (0.40.0)" \
+  "pr-reviewer/references/harness-loop.md|First run \`review-cycle.sh fix <pr> --check\`|no code of a fork runs after a PASSED verdict (PR 200 W1)" \
+  "pr-fixer/SKILL.md|scripts/review-cycle.sh fix <pr> --check|the fixer runs the guard before it reproduces anything (PR 200 W1)" \
+  "pr-reviewer/references/harness-loop.md|go to step 3 with an empty list: the gates still run|unreadable feedback never skips the gates (PR 200 W2)" \
+  "pr-fixer/SKILL.md|A security finding never becomes an issue, which is public|a security finding never becomes a public issue (PR 200 W5)" \
+  "pr-reviewer/references/harness-loop.md|run \`review-cycle.sh unfix <pr>\`|a correction that pushed nothing gives review:passed back (PR 200 W6)" \
+  "pr-reviewer/references/harness-loop.md|posted after this head's PASSED marker names it|a check is worked once per head (PR 200 W7)" \
+  "pr-reviewer/references/harness-loop.md|dispatched again in this watch, answered or not|a watch dispatches an item once per head (PR 200 W8)" \
   "pr-reviewer/references/harness-loop.md|dispatch in a watch, since anyone can write one|a comment by an author without write access never starts work in a watch (0.40.0)" \
   "pr-reviewer/references/harness-loop.md|first, and stop unless it says \`OPEN\`|a merged pull request is never worked after its PASSED verdict (0.40.0)" \
   "pr-fixer/references/comment-triage.md|do not name its url in the closure|an item kept for an issue stays pending through a BLOCKED cycle (0.40.0)" \

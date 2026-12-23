@@ -31,7 +31,8 @@ issue comment, oldest first within each source:
                       review_thread only. `viewer_can_resolve` is GitHub's `viewerCanResolve`: whether
                       the login gh is signed in to may resolve the thread. Whether it should be
                       resolved is decided by close-feedback.py, after the next PASSED verdict
-  edited, editor      whether the comment was edited after it was created, and by whom
+  edited, edited_at, editor
+                      whether the comment was edited after it was created, when, and by whom
   trusted             whether the author may steer a change (see below)
   fixer_authored      the comment is one of the fixer's own replies (Closed in / Filed as /
                       Declined / Escalated)
@@ -49,8 +50,8 @@ issue comment, oldest first within each source:
 
 PENDING. The review loop dispatches the fixer on the comment lane when a person invoked a skill and
 this list is not empty, so it holds only feedback nobody has answered: an item whose action
-is `act` or `verify` and that is either a review-thread comment after the fixer's last reply in its thread (or
-in a thread the fixer never replied to), or a review (CHANGES_REQUESTED or COMMENTED, never
+is `act` or `verify` and that is either a review-thread comment written or edited after the fixer's last reply in its
+thread (or in a thread the fixer never replied to), or a review (CHANGES_REQUESTED or COMMENTED, never
 APPROVED) or an issue comment whose url (or node id) no `pr-fixer-closure` comment names. Only a
 closure posted by a login in REVIEW_MARKER_AUTHORS and not edited by another login answers: a
 closure marker typed by anyone else answers nothing. Naming, not time, is what answers, so a comment
@@ -277,7 +278,7 @@ def main():
         it = {"source": source, "id": node["id"], "url": node.get("url"),
               "created_at": node.get("createdAt") or node.get("submittedAt"),
               "author": login, "author_association": assoc, "is_bot": is_bot,
-              "edited": bool(node.get("lastEditedAt")), "editor": editor,
+              "edited": bool(node.get("lastEditedAt")), "edited_at": node.get("lastEditedAt"), "editor": editor,
               "trusted": trusted, "fixer_authored": fixer_authored,
               "minimized": node.get("isMinimized") is True, "body": body}
         if body.lstrip().startswith(MARKER_PREFIXES):
@@ -340,8 +341,10 @@ def main():
                        "anchor": "head" if t.get("line") is not None else "needs-reanchor",
                        "state": state, "is_root": i == 0, "thread_root_author": root_login,
                        "viewer_can_resolve": t.get("viewerCanResolve") is True})
-            reopened = last_fixer is not None and i > last_fixer
-            it["_after_fixer"] = last_fixer is None or i > last_fixer
+            # A comment edited after that reply says something the reply never answered.
+            reopened = last_fixer is not None and (
+                i > last_fixer or (it["edited_at"] or "") >= (built[last_fixer]["created_at"] or "~"))
+            it["_after_fixer"] = last_fixer is None or reopened
             if state == "resolved" and not reopened and it["action"] in (
                     "act", "verify: author not trusted", "not-acted: edited by another login"):
                 it["action"] = "skip: resolved"

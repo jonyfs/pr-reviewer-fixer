@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   check the pull request does not fix, or for a WARNING left as debt. One issue per source, reused when it exists; at most
   `FIXER_MAX_ISSUES_PER_PR` (5) per pull request. Its text is screened for secrets, hidden content and `@name`. A security
   claim goes to the person, never into a public issue. New reply form: `Filed as #<issue> (`.
+- `review-cycle.sh fix <pr> --check` runs the fork and author refusals and moves no label; the loop and the fixer run it before
+  any code of a PASSED pull request. `review-cycle.sh unfix <pr>` gives `review:passed` back when a correction pushed nothing.
+- `fetch-feedback.py` prints `edited_at`, and a thread comment edited after the fixer's reply is pending again.
 - **The watch works a trusted author's new comment without asking first**, inside the cycle budget. A comment by anyone else
   never starts work in a watch; it waits for the next dispatch or for a person's invocation.
 

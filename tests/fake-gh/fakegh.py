@@ -200,6 +200,7 @@ if args[:1] == ["api"] and _fpath.split("?")[0].endswith("/issues"):
     if os.path.exists(os.path.join(d, "issues-fail")): sys.exit(1)
     q = dict(kv.split("=") for kv in _fpath.split("?")[1].split("&"))
     got = [i for i in _issues() if i["user"]["login"].lower() == q["creator"].lower() and q["state"] in ("all", i["state"])]
+    if "--paginate" not in args: got = got[:int(q["per_page"])]
     # gh prints an object a --jq filter yields on one line.
     import subprocess
     out = subprocess.run(["jq", "-c", _opt("--jq")], input=json.dumps(got), capture_output=True, text=True)

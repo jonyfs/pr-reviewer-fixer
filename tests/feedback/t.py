@@ -429,6 +429,15 @@ setup([thread("PRRT_done", [at(c("v4", "mallory", "NONE", "already settled"), 1)
 rc, out, err = run("7")
 check("an untrusted comment in a resolved thread -> skip: resolved, not pending",
       by_id(out)["PRRC_v4"]["action"] == "skip: resolved" and by_id(out)["PRRC_v4"]["pending"] is False, by_id(out).get("PRRC_v4"))
+later = dict(at(c("e1", "bob", "COLLABORATOR", "still broken", edited_by="bob"), 1))
+early = dict(at(c("e2", "bob", "COLLABORATOR", "fixed typo", edited_by="bob"), 1), lastEditedAt="2026-10-20T00:01:30Z")
+same = dict(at(c("e3", "bob", "COLLABORATOR", "x", edited_by="bob"), 1), lastEditedAt="2026-10-20T00:02:00Z")
+fx = lambda i: at(c(i, ME, "OWNER", "Closed in abcdef1 (C1)"), 2)
+setup([thread("PRRT_e1", [later, fx("x1")]), thread("PRRT_e2", [early, fx("x2")]), thread("PRRT_e3", [same, fx("x3")]),
+       thread("PRRT_e4", [dict(later, id="PRRC_e4"), fx("x4")], resolved=True)], [], [])
+rc, out, err = run("7", "--pending")
+check("--pending: a comment edited after (or in the second of) the fixer's reply is pending again, one edited before is not",
+      rc == 0 and [i["id"] for i in out] == ["PRRC_e1", "PRRC_e3", "PRRC_e4"] and out[0]["edited_at"] == later["lastEditedAt"], (out, err))
 rc, out, err = run("7", "--bogus")
 check("an unknown option -> exit 1", rc == 1 and out is None, err)
 

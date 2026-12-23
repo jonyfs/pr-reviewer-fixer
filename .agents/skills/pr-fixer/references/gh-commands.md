@@ -137,13 +137,13 @@ scripts/close-feedback.py resolve <n>             # the review loop runs it afte
 ```
 
 It resolves a thread, whoever opened it, only when the fixer answered it with `Closed in <sha7> (`, that commit is in the
-head the PASSED verdict covers, and nobody has written since. Never send the mutation by hand.
+head the PASSED verdict covers, and nobody has written, or edited a comment, since. Never send the mutation by hand.
 
 ## Filing Issues
 
 ```bash
 scripts/close-feedback.py issue <n> --kind bug|tech-debt \
-  (--comment <url> | --check <name> | --finding W2) --title "<one line>" --body-file issue.md
+  (--comment <url> | --check '<name>' | --finding W2) --title "<one line>" --body-file issue.md
 ```
 
 At a PASSED head only. When to file one: [comment-triage.md](comment-triage.md), section 4, and

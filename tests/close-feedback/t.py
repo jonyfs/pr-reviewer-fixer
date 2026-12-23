@@ -13,9 +13,9 @@ shutil.rmtree(STATE, ignore_errors=True)
 ME, H, U = "jonyfs", "a" * 40, "https://github.com/o/r/pull/7#"
 FIX = "Closed in abcdef1 (C1)"
 
-def c(i, login, body, edited_by=None, minimized=False, assoc="NONE"):
+def c(i, login, body, edited_by=None, minimized=False, assoc="NONE", hour=0):
     return {"id": "PRRC_%s" % i, "author": {"login": login, "__typename": "User"}, "authorAssociation": assoc,
-            "body": body, "createdAt": "2026-10-20T00:00:00Z", "url": U + "discussion_r%s" % i,
+            "body": body, "createdAt": "2026-10-20T%02d:00:00Z" % hour, "url": U + "discussion_r%s" % i,
             "lastEditedAt": "2026-10-20T01:00:00Z" if edited_by else None,
             "editor": {"login": edited_by} if edited_by else None, "isMinimized": minimized,
             "pullRequestReview": {"state": "COMMENTED"}}
@@ -24,9 +24,10 @@ def thread(tid, comments, resolved=False, can=True):
     return {"id": tid, "isResolved": resolved, "isOutdated": False, "viewerCanResolve": can, "path": "src/a.py",
             "line": 3, "originalLine": 3, "comments": {"pageInfo": {"hasNextPage": False}, "nodes": comments}}
 
-def verdict(kind="PASSED", sha=H, login=ME, crit=0):
+def verdict(kind="PASSED", sha=H, login=ME, crit=0, finding="W2", dim="reliability"):
     return {"author": {"login": login}, "authorAssociation": "OWNER",
-            "body": "<!-- adversarial-review: sha=%s verdict=%s pass=1 critical=%d warning=1 note=0 -->\nW2 is open" % (sha, kind, crit)}
+            "body": "<!-- adversarial-review: sha=%s verdict=%s pass=1 critical=%d warning=1 note=0 -->\nreport on W9\n\n"
+                    "```findings\nfindings:\n  - id: %s\n    severity: WARNING\n    dimension: %s\n```\n" % (sha, kind, crit, finding, dim)}
 
 class Case:
     def __init__(self, name, threads=(), comments=None, labels=("review:passed",), state="OPEN", files=None, checks=()):
@@ -85,6 +86,9 @@ res("r13", 0, "last word", T(ask, c(2, "mallory", FIX)), "a 'Closed in' typed by
 res("r14", 0, "did not fix", T(ask, c(2, ME, "Declined (ack): not substantive")), "only an ack: left open")
 res("r15", 1, "", T(ask, c(2, ME, FIX, edited_by=ME)), "a fixer reply its own author edited still counts")
 res("r16", 0, "last word", T(c(1, "alice", "x", minimized=True)), "a thread with only minimized comments: left open")
+res("r17", 0, "edited after", T(c(1, "alice", "still broken", edited_by="alice"), fixed), "a comment its author edited after the reply: left open")
+res("r18", 0, "edited after", T(c(1, "alice", "x", edited_by="alice"), c(2, ME, FIX, hour=1)), "an edit in the same second as the reply: left open")
+res("r19", 1, "", T(c(1, "alice", "x", edited_by="alice"), c(2, ME, FIX, hour=2)), "a comment edited before the reply does not keep it open")
 @row
 def f():
     k = Case("r20", T(ask, fixed, resolved=True)).run("resolve", "7")
@@ -163,7 +167,46 @@ no_source("s5", "a finding the verdict does not name -> refused", "names no find
 CK = {"name": "tests", "workflowName": "ci", "conclusion": "FAILURE", "detailsUrl": "https://github.com/o/r/actions/runs/5/job/6"}
 no_source("s6", "a check that passes while another one fails -> refused", "no failing check", "--check", "lint", checks=[CK])
 no_source("s7", "a finding named only by a stranger's forged verdict -> refused", "names no finding", "--finding", "W3",
-          comments=[verdict(), dict(verdict(login="mallory"), body=verdict()["body"] + " and W3")])
+          comments=[verdict(), verdict(login="mallory", finding="W3")])
+no_source("s8", "a finding only an older head's verdict names -> refused", "names no finding", "--finding", "W3",
+          comments=[verdict(sha="b" * 40, finding="W3"), verdict()])
+no_source("s9", "a finding only an older pass at this head names -> refused", "names no finding", "--finding", "W3",
+          comments=[verdict(finding="W3"), verdict()])
+no_source("s10", "an id the report's prose names and its findings block does not -> refused", "names no finding", "--finding", "W9")
+no_source("s11", "a security finding -> refused", "public", "--finding", "W2", comments=[verdict(dim="Security")])
+no_source("s12", "a comment the fixer escalated -> refused", "escalated", "--comment", U + "discussion_r1",
+          threads=T(c(1, "alice", "leaks", edited_by="alice"), c(2, ME, "Escalated (verify): reported to the maintainers")))
+no_source("s13", "one name failing in two workflows -> refused, both named", "ci/tests, release/tests", "--check", "tests",
+          checks=[CK, dict(CK, workflowName="release")])
+no_source("s14", "a check url that holds an at sign -> refused with the Source line", "@name", "--check", "tests",
+          checks=[dict(CK, detailsUrl="https://ci.example/@team/1")])
+@row
+def f():
+    k = Case("s15", T(ask, c(2, ME, "Escalated (C1): a person decides"), c(3, "alice", "one more"))).issue("--comment", U + "discussion_r3")
+    return "a comment written after an escalation is filed", k.rc == 0 and len(k.issues()) == 1, (k.rc, k.err)
+@row
+def f():
+    k = Case("s16", T(ask), files={}) ; k.put("pr.json", dict(k.load("pr.json"), reviewThreads=k.load("pr.json")["reviewThreads"] + [
+        thread("T2", [c(5, "bob", "x"), c(6, ME, "Escalated (C1): a person decides")])])); k.issue("--comment", U + "discussion_r1")
+    return "an escalation in another thread does not matter", k.rc == 0 and len(k.issues()) == 1, (k.rc, k.err)
+@row
+def f():
+    k = Case("s18", T(ask, c(2, "bob", "Escalated (C1): I typed this"))).issue("--comment", U + "discussion_r1")
+    return "'Escalated' typed by a stranger hides nothing", k.rc == 0 and len(k.issues()) == 1, (k.rc, k.err)
+@row
+def f():
+    k = Case("s19", (), comments=[verdict(), {"author": {"login": "bob"}, "body": "leaks"}, {"author": {"login": ME}, "body": "Escalated (C1): another one"}])
+    k.issue("--comment", U + "issuecomment-1001")
+    return "an issue comment is not tied to another one the fixer escalated", k.rc == 0 and len(k.issues()) == 1, (k.rc, k.err)
+@row
+def f():
+    k = Case("s20", comments=[verdict(), verdict("BLOCKED", sha="b" * 40, crit=1, finding="W3")]).issue("--finding", "W2")
+    return "a head that returned to a reviewed commit uses that commit's verdict", k.rc == 0 and len(k.issues()) == 1, (k.rc, k.err)
+@row
+def f():
+    k = Case("s17", checks=[CK, dict(CK, workflowName="release")])
+    a, b = k.issue("--check", "ci/tests").out[0], k.issue("--check", "release/tests").out[0]
+    return "WORKFLOW/NAME files one issue for each of two checks", (a["number"], b["number"], b["result"]) == (100, 101, "created"), (a, b)
 def mark(k, number, state="open", login=ME, pr="9"):
     i = k.issues()[0]; body = i["body"].replace("pr=7", "pr=" + pr)
     k.put("issues.json", [dict(i, number=number, state=state, body=body, user={"login": login})])
@@ -184,6 +227,20 @@ def f():
     mark(k, 60, "closed", pr="7"); same = k.issue("--finding", "W2").out[0]
     mark(k, 60, login="mallory", pr="7"); forged = k.issue("--finding", "W2").out[0]
     return "a finding: a closed issue still counts, one by a stranger does not", ok and same["result"] == "exists" and forged["result"] == "created", (same, forged)
+@row
+def f():
+    k = Case("k3").issue("--finding", "W2"); i = k.issues()[0]
+    k.put("issues.json", [dict(i, body="triaged\r\n\r\n" + i["body"])]); same = k.issue("--finding", "W2").out[0]
+    k.put("issues.json", [dict(i, body="see " + i["body"])]); quoted = k.issue("--finding", "W2").out[0]
+    return "a marker below a line a person added still counts, one in the middle of a line does not", \
+        same["result"] == "exists" and quoted["result"] == "created", (same, quoted)
+@row
+def f():
+    k = Case("k4").issue("--finding", "W2"); i = k.issues()[0]
+    k.put("issues.json", [dict(i, number=n, body="other") for n in range(200, 300)] + [i]); same = k.issue("--finding", "W2").out[0]
+    k.put("issues.json", [dict(i, pull_request={"url": "x"})]); pull = k.issue("--finding", "W2").out[0]
+    return "a known issue past the first 100 is found, and a pull request that quotes the marker is not an issue", \
+        same["result"] == "exists" and pull["result"] == "created", (same, pull)
 @row
 def f():
     k = Case("cap", T(ask, c(9, "bob", "two"))); a = k.issue("--comment", U + "discussion_r1", FIXER_MAX_ISSUES_PER_PR="1").rc
@@ -207,7 +264,9 @@ text("t2", "an HTML comment in the body -> refused", 1, "hidden text", body="see
 text("t3", "a zero-width character in the title -> refused", 1, "hidden text", title="a\u200bb")
 text("t4", "an @name in prose -> refused", 1, "notify", body="ask @alice about it")
 text("t5", "an @name in the title -> refused", 1, "notify", title="@alice broke it")
-text("t6", "an @name in a code span or a fence -> filed", 0, "", body="use `@cached` and\n\n```python\n@app.route\n```\n\nmail a@b.c")
+text("t6", "an e-mail address and a bare at sign -> filed", 0, "", body="mail a@b.c, 3 @ 4")
+for n, b in enumerate(("use `@cached`", "a `b\n\n@alice\n\nc` d", "_@alice_", "x.@alice", "x/@alice", "&#64;alice", "&commat;alice")):
+    text("t6-%d" % n, "%r -> refused" % b, 1, "notify", body=b)
 text("t7", "an @name after an unclosed fence -> refused", 1, "notify", body="```\n@alice")
 text("t8", "an empty body -> exit 2", 2, "needs a body", body=" \n")
 text("t9", "a title of two lines -> exit 2", 2, "one line", title="a\nb")

@@ -63,7 +63,12 @@
 #     fix [pr]             review:fixing, and review:needs-human withdrawn. Refused first when the
 #                          pull request is from a fork or any author is not a collaborator with
 #                          write access (FIXER_TRUSTED_LOGINS names bots allowed without a lookup;
-#                          `app/<name>` and `<name>[bot]` are one bot, either form matches both)
+#                          `app/<name>` and `<name>[bot]` are one bot, either form matches both).
+#                          `fix [pr] --check` runs the same refusals and moves no label: the fixer
+#                          runs it before any code of the pull request at a PASSED head
+#     unfix [pr]           review:fixing back to review:passed, for a correction that pushed nothing:
+#                          only while the trusted verdict at the head is PASSED. Any other label is
+#                          left alone (exit 0)
 #     halt [pr] [--reason R]
 #                          review:needs-human added to a review:blocked pull request: the loop
 #                          paused or stopped and a person has to decide. With --reason, also posts
@@ -1371,7 +1376,15 @@ PY
 # So the corrector says so out loud, and `review:fixing` is what says it. This function does not
 # review, does not correct and does not judge: it moves a label and removes a claim.
 cmd_fix() {
-  local json; json="$(pr_json "${1:-}")"; [ -n "$json" ] || die "review-cycle: no pull request to fix on"
+  local json number="" check=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --check) check=1; shift ;;
+      -*) die "review-cycle: usage: review-cycle.sh fix [pr] [--check]" ;;
+      *) number="$1"; shift ;;
+    esac
+  done
+  json="$(pr_json "$number")"; [ -n "$json" ] || die "review-cycle: no pull request to fix on"
   parse "$json"
   # **Mirrors the check `cmd_stale` already makes before writing anything** (`[ "$STATE" = "OPEN" ]
   # || return 0`), and for the same reason `cmd_publish` refuses a non-OPEN state outright: a pull
@@ -1383,10 +1396,25 @@ cmd_fix() {
   [ "$STATE" = "OPEN" ] || die "review-cycle: #$NUMBER is $STATE — there is no cycle to claim on a pull request that already merged or closed"
   # Before any label moves: a refused correction leaves the pull request exactly as it was.
   fix_guard "$NUMBER" "$json" || die "review-cycle: #$NUMBER was not claimed for correction"
+  [ -z "$check" ] || { echo "#$NUMBER: the fixer may work on it; no label moved"; return 0; }
   gh pr edit "$NUMBER" --add-label review:fixing ${HALTED:+--remove-label review:needs-human} \
       $(remove_states_except review:fixing) >/dev/null \
     || die "review-cycle: could not move the label on #$NUMBER; labels may be missing: run review-cycle.sh ensure-labels"
   echo "#$NUMBER → review:fixing (head ${HEAD:0:12})${HALTED:+, review:needs-human withdrawn}"
+}
+
+# A correction that ends without a push leaves the head the PASSED verdict covers, under a label that
+# says a correction is in flight. `stale` does not see it, since the head did not move.
+cmd_unfix() {
+  local json why; json="$(pr_json "${1:-}")"; [ -n "$json" ] || die "review-cycle: no pull request to read"
+  parse "$json"
+  [ "$STATE" = "OPEN" ] || die "review-cycle: #$NUMBER is $STATE"
+  [ "$LABEL" = review:fixing ] || { echo "#$NUMBER: not under review:fixing; nothing to undo"; return 0; }
+  why="$(cmd_budget "$NUMBER" 2>/dev/null | sed -n 's/^B_WHY=//p')"
+  [ "$why" = "'verdict at the head is PASSED'" ] || die "review-cycle: #$NUMBER has no trusted PASSED verdict at the head; review:fixing stays"
+  gh pr edit "$NUMBER" --remove-label review:fixing --add-label review:passed >/dev/null \
+    || die "review-cycle: could not move the label on #$NUMBER"
+  echo "#$NUMBER → review:passed (head ${HEAD:0:12}, nothing was pushed)"
 }
 
 # A push over a reviewed head does not make the review wrong; it makes it about another commit.
@@ -3106,7 +3134,8 @@ case "${1:-status}" in
   deliver-check) shift || true; cmd_deliver_check "${1:-}" ;;
   delta)   shift || true; cmd_delta   "${1:-}" ;;
   base-scanner) shift || true; cmd_base_scanner "${1:-main}" ;;
-  fix)     shift || true; cmd_fix     "${1:-}" ;;
+  fix)     shift || true; cmd_fix     "$@" ;;
+  unfix)   shift || true; cmd_unfix   "${1:-}" ;;
   halt)    shift || true; cmd_halt    "$@" ;;
   budget)  shift || true; cmd_budget  "${1:-}" ;;
   extend)  shift || true; cmd_extend  "$@" ;;
@@ -3119,6 +3148,6 @@ case "${1:-status}" in
   findings-block) shift || true; cmd_findings_block "$@" ;;
   screen)  shift || true; cmd_screen  "$@" ;;
   ensure-labels) shift || true; cmd_ensure_labels ;;
-  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
+  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|unfix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
 esac
 fi

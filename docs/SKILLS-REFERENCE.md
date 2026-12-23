@@ -117,6 +117,8 @@ All scripts live in each skill's `scripts/` folder.
 | `review-cycle.sh screen --staged` | Checks what you are about to commit for tokens and private keys |
 | `review-cycle.sh lint-report <pr> --report FILE` | Checks a report before it is published |
 | `review-cycle.sh publish …` | Publishes the verdict for the head (reviewer only) |
+| `review-cycle.sh fix <pr> --check` | Says whether the fixer may work on the pull request (not a fork, every author has write access); moves no label |
+| `review-cycle.sh unfix <pr>` | Gives `review:passed` back after a correction that pushed nothing |
 | `review-cycle.sh extend <pr> --n N` | Grants more cycles after your answer |
 | `review-cycle.sh halt <pr> --reason …` | Stops the loop and asks for a person |
 | `review-cycle.sh export-sarif <pr> [--out FILE]` | Writes the verdict's open findings as SARIF 2.1.0, for you to upload; uploads nothing |

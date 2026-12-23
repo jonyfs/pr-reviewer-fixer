@@ -59,7 +59,7 @@ Announce the result: `pr-fixer: check <name> failed on PR #N, classified <class>
 - Secrets or permission errors (missing secret, `403`, token scope): the fix is configuration
   only a person can change.
 - Infrastructure outages: the runner, registry or external service is down. Re-run later.
-- Failures outside the PR's files, with no link to the change.
+- Failures outside the PR's files, with no link to the change (at a PASSED head, also file the issue below).
 - A failure that survives two attempts (`max_attempts_per_concern`).
 
 Escalation means no push and a stopped line naming the check, the class, the shortest safe
@@ -73,9 +73,12 @@ After two failed attempts the pushes have voided the verdict: say so in the clos
 loop dispatches after the next PASSED. A transient failure that passed on the re-run, an outage and a missing secret get none.
 
 ```bash
-scripts/close-feedback.py issue <pr> --kind bug --check "<check name>" --title "<one line>" --body-file issue.md
+scripts/close-feedback.py issue <pr> --kind bug --check '<check name>' --title "<one line>" --body-file issue.md
 ```
 
 The body says the class, the evidence that it fails on the base (the base run's link), the command that reproduces it
-and what is known of the cause; no pasted log. An open issue for the same workflow and check is reused, also from
-another pull request. Name the issue in the closure comment beside the check.
+and what is known of the cause; no pasted log. Copy the check name in single quotes, since the pull request chose it and a shell expands `$(...)` inside
+double ones; a name that holds a single quote goes to a person. When two workflows have a failing check of that name, pass
+`<workflow>/<name>`. An open issue for the same workflow and check is reused, also from
+another pull request. Name every check you worked in the closure comment, with its issue, or with why there is none: that
+is what keeps a watch from dispatching it again at this head.

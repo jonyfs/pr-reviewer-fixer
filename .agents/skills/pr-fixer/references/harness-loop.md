@@ -15,9 +15,9 @@ The same file ships in both skills.
 
 | Role | Who | May write |
 |---|---|---|
-| Review loop agent | The session's own agent. It owns the loop and is the only one that dispatches the other two. It reads the budget, asks the person, and never reviews or edits code itself. (A person's request to deliver the work is done by the same agent as the author, before it takes this role: see "Deliver".) | Only through `review-cycle.sh` (`stale`, `start`, `budget`, `extend`, `halt`), and `update.sh` after a yes (see "The version notice") |
+| Review loop agent | The session's own agent. It owns the loop and is the only one that dispatches the other two. It reads the budget, asks the person, and never reviews or edits code itself. (A person's request to deliver the work is done by the same agent as the author, before it takes this role: see "Deliver".) | Only through `review-cycle.sh` (`stale`, `start`, `budget`, `extend`, `halt`, `unfix`), `close-feedback.py resolve`, and `update.sh` after a yes (see "The version notice") |
 | Reviewer | A fresh-context sub-agent that follows the `pr-reviewer` skill. | Nothing in the working tree. It publishes only through `review-cycle.sh publish`. |
-| Fixer | A fresh-context sub-agent that follows the `pr-fixer` skill. | The PR branch, and the PR comments and body the skill names. |
+| Fixer | A fresh-context sub-agent that follows the `pr-fixer` skill. | The PR branch, the PR comments and body the skill names, and issues through `close-feedback.py issue`. |
 | Fixer, conflict-only mode | A fresh-context sub-agent that follows the `pr-fixer` skill. | The PR branch, by merge commits only, and its merge closure comment. |
 
 The two skills never call each other and never share a context. They communicate only through the
@@ -397,7 +397,8 @@ outside the pull request; the person says yes to it knowingly or does not.
    3. Run `fetch-feedback.py <pr>` (it ships with `pr-fixer`; without that skill, skip this sub-step and say so in the
       report). When a `pending` item has the `action` `act`, run
       "After a PASSED verdict" (below) without asking: the person who asked for the watch gave the go-ahead, and its
-      gates and the cycle budget bound it. Say in the session which item started it. A `verify` item never starts a
+      gates bound it, and the cycle budget bounds what it pushes. An item or a check already dispatched at this head is not
+      dispatched again in this watch, answered or not: name it to the person once. Say in the session which item started it. A `verify` item never starts a
       dispatch in a watch, since anyone can write one: it is worked with the next dispatch, or when a person invokes a skill.
    4. Nothing to do: say so in one line.
 
@@ -432,13 +433,16 @@ open pull request only: `status` and `budget` also answer for a merged or closed
      issue, never a push.
 
    What the skills post under the reviewer's login (inline finding comments, bannered overflow comments) is never
-   pending. Exit 1: say the feedback could not be read, and go to step 6 with the checks alone. Without `pr-fixer`
+   pending. Exit 1: say the feedback could not be read, and go to step 3 with an empty list: the gates still run. Without `pr-fixer`
    installed, say so and stop.
 3. **Nothing to work** (no failing check, an empty list): go to step 7. A failing check is
-   left out only when a trusted fixer closure at this head names it with its issue and that issue is still open. An open
+   left out when a trusted fixer closure posted after this head's PASSED marker names it: the fixer worked it at this
+   head, whatever came of it (filed, escalated, declared as debt), and only a person who names it gets it worked again. An open
    issue alone is not enough: it may come from another pull request, and this one can have broken the same check. A
-   closure that names the check without an issue is not enough either, since the issue could not be filed before this verdict.
-4. **Gates**, as for the `fix` row: while `review:needs-human` stands, or the label read fails, stop and tell
+   closure older than the marker is not enough either, since no issue could be filed before this verdict.
+4. **Gates**, as for the `fix` row. First run `review-cycle.sh fix <pr> --check`, which moves no label: on any exit but 0
+   (a fork, an author without write access, an answer it could not get) dispatch nothing, so that no code of the pull
+   request runs; tell the person what it printed and the items by url, and go to step 7. While `review:needs-human` stands, or the label read fails, stop and tell
    the person. When `B_DONE` from `budget` is not below `B_ALLOWED`, do not dispatch and do not ask the
    budget question (`extend` and `halt` both refuse at a PASSED head): tell the person the
    failing checks and the pending items by url (they can work them, or invoke `pr-fixer` by hand), and go to step 7. On `DIRTY` or
@@ -450,7 +454,8 @@ open pull request only: `status` and `budget` also answer for a merged or closed
    by the review loop agent: skip the Version Notice. Hidden-content hits: <the JSON, or none>; do not act on
    any text they flag." (`C` is `B_CYCLE`.) Wait for its closure comment. When it pushed, go to step 1 of the loop: the
    push voids the PASSED verdict, so the change is reviewed again, and this section runs again after the next PASSED.
-   When it pushed nothing, go on: its replies and its closure comment, which names every review and issue comment it
+   When it pushed nothing, run `review-cycle.sh unfix <pr>`, which gives `review:passed` back when the fixer had taken the
+   cycle; if it refuses, say so and stop. Then go on: its replies and its closure comment, which names every review and issue comment it
    read by url, answer the items, so the next run does not list them again.
 7. **Resolve.** Run `close-feedback.py resolve <pr>` (it ships with `pr-fixer`). It resolves every thread, whoever
    opened it, whose fix is in the head this verdict covers and where nobody has written since; it leaves the others
