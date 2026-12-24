@@ -4,7 +4,7 @@
 # W8 and W9 of PR 51). Each mutant is one perl substitution; a mutant that does not apply is an error.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/mutation-XXXXXXXX")"; trap 'rm -rf "$W"' EXIT
 PASS=0; FAIL=0; ROWS=()

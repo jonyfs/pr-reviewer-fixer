@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.40.4
+
+Closes the notes N1 to N8 the PR 206 review left as debt.
+
+- `close-feedback.py issue --comment` refuses a comment by a trusted login that opens with the banner of a base merge, as it
+  does for the other two banners, and `fetch-feedback.py --pending` leaves such a comment out. 0.40.3 said this was
+  settled, and it was not (N5).
+- `tests/run-all.sh` and every suite also unset `GIT_CONFIG`, `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT`: with the first
+  one set, a suite's `git config` wrote to the file it names (N4).
+- The check of the suites accepts a tab before a comment (N3) and states its limit (N7). Its tests now fail when `run-all.sh`
+  stops clearing any one of the variables (N1), and when the line it prints is not the one to add (N2).
+- `docs/REFERENCE.md` names the two lines every suite needs (N6), and `AGENTS.md` says the dummy `GH_TOKEN` is about
+  github.com (N8).
+
 ## 0.40.3
 
 Closes the notes N14 to N19 the PR 205 review left as debt.

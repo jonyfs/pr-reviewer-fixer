@@ -8,7 +8,7 @@
 # Usage: run.sh   (no arguments; TEST_TAG names the scratch directory)
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$T/../.." && pwd)"
@@ -35,6 +35,7 @@ mkfix() {
 # scan <dir> [env...]: run the scan alone in a fixture; sets r and writes $W/out.
 scan() { local d="$1"; shift; r=0; env "$@" bash "$d/tests/run-all.sh" --scan-only >"$W/out" 2>&1 || r=$?; }
 has() { grep -qF -- "$1" "$W/out"; }
+has_whole() { grep -qxF -- "$1" "$W/out"; }
 
 # The real work tree's status, before and after, over the paths this suite plants (the scanned trees, install.sh,
 # .github, .gitignore and tests/run-all.sh) and the instruction and skill paths no run may change (AGENTS.md, CLAUDE.md
@@ -197,7 +198,7 @@ check "the fixture is clean again at the end" eval '[ $r = 0 ]'
 # tests/scan/work-*/, a folder name an earlier version of the check left out together with every suite below it.
 tok() { r=0; bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?; }
 tok; check "token check: no suite listed -> exit 1" eval '[ $r = 1 ] && has "read nothing"'
-GV="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES"
+GV="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT"
 sh_ok() { printf 'export GH_TOKEN=fake-gh  # x\nunset %s  # x\n' "$GV"; }
 py_ok() { printf 'os.environ["GH_TOKEN"] = "fake-gh"\nfor _v in "%s".split(): os.environ.pop(_v, None)\n' "$GV"; }
 mkdir -p "$F/tests/a/b"; sh_ok >"$F/tests/a/run.sh"; py_ok >"$F/tests/a/t.py"
@@ -205,17 +206,27 @@ git -C "$F" add tests/a/run.sh  # one suite is tracked and one is not: both are 
 tok; check "token check: both spellings, under a work-* folder -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
 for s in a/b/run.sh a/b/t.py a/selftest.sh a/lens_selftest.sh; do
   echo "# export GH_TOKEN=fake-gh in a comment" >"$F/tests/$s"
-  tok; check "token check: $s without the line -> exit 1, named" eval '[ $r = 1 ] && has "tests/$s sets no dummy"'
+  # The whole printed line is compared, so the advice is the line this kind of suite needs (PR 206 N2).
+  case "$s" in
+    *.py) tl='os.environ["GH_TOKEN"] = "fake-gh"'; gl="for _v in \"$GV\".split(): os.environ.pop(_v, None)" ;;
+    *) tl='export GH_TOKEN=fake-gh'; gl="unset $GV" ;;
+  esac
+  tok; check "token check: $s without the line -> exit 1, named, with the line to add" \
+    eval '[ $r = 1 ] && has_whole "== tests/$s sets no dummy GH_TOKEN; add the line: $tl"'
   case "$s" in *.py) py_ok ;; *) sh_ok ;; esac | grep -v GIT_DIR >"$F/tests/$s"
   tok; check "git check: $s keeps the variables -> exit 1, named, with the line to add (PR 205 N18, N19)" \
-    eval '[ $r = 1 ] && has "tests/$s keeps git" && has "$GV" && ! has "sets no dummy"'
+    eval '[ $r = 1 ] && has_whole "== tests/$s keeps git'\''s repository variables; add the line: $gl" && ! has "sets no dummy"'
   rm -f "$F/tests/$s"
 done
+# PR 206 N3: a tab may come before the comment, as a space may; any other character makes it another line.
+sh_ok | awk '{ sub(/  #/, "\t#"); print }' >"$F/tests/a/b/run.sh"
+tok; check "both checks: a tab before the comment -> exit 0" eval '[ $r = 0 ] && has "read 3 suites" && [ "$(grep -c "[^ ]$(printf "\\t")# x$" "$F/tests/a/b/run.sh")" = 2 ]'
+rm -f "$F/tests/a/b/run.sh"
 # PR 205 N11: git quotes a path that is not ASCII unless it is asked for -z, and the value has an end.
 mkdir -p "$F/tests/ação"; echo "echo no token" >"$F/tests/ação/run.sh"
 tok; check "token check: a non-ASCII folder, no line -> exit 1, named" eval '[ $r = 1 ] && has "tests/ação/run.sh sets no dummy"'
 rm -rf "$F/tests/ação"
-sh_ok | sed 's/ GIT_ALTERNATE_OBJECT_DIRECTORIES//' >"$F/tests/a/b/run.sh"
+sh_ok | sed 's/ GIT_CONFIG_COUNT//' >"$F/tests/a/b/run.sh"
 tok; check "git check: one variable missing -> exit 1, named" eval '[ $r = 1 ] && has "tests/a/b/run.sh keeps git"'
 rm -f "$F/tests/a/b/run.sh"; ln -s nowhere "$F/tests/a/b/run.sh"
 tok; check "token check: a link that leads nowhere -> exit 1, named (PR 205 N15)" eval '[ $r = 1 ] && has "tests/a/b/run.sh sets no dummy"'
@@ -225,8 +236,9 @@ tok; check "token check: a longer value -> exit 1, named" eval '[ $r = 1 ] && ha
 git -C "$F" add tests/a/b/run.sh; rm -f "$F/tests/a/b/run.sh"
 tok; check "token check: a suite deleted but still in the index is left out -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
 # A run started by a git hook has GIT_DIR and GIT_INDEX_FILE set: the scans still read the fixture's files (PR 205 N18).
+# GIT_WORK_TREE makes git list the other repository's files, untracked ones included, unless it is unset (PR 206 N1).
 H="$W/hook"; git init -q "$H"
-r=0; GIT_DIR="$H/.git" GIT_INDEX_FILE="$H/.git/index" bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?
+r=0; GIT_DIR="$H/.git" GIT_WORK_TREE="$H" GIT_INDEX_FILE="$H/.git/index" bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?
 check "token check: GIT_DIR of another repository -> the fixture's suites are read" eval '[ $r = 0 ] && has "read 2 suites"'
 git -C "$F" rm -q -r --cached tests/a
 rm -rf "$F/tests/a"

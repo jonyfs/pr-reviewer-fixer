@@ -4,9 +4,10 @@
 set -u
 # A dummy of its own, not the one the fakes ask for: a suite that does not set GH_TOKEN itself is refused by them here too.
 export GH_TOKEN=run-all-dummy
-# git's own variables that name a repository. A git hook sets them, and git then works in that repository whatever the
-# folder or -C says: a suite's `git init` and `git add` would replace its index (PR 205 N18).
-GITVARS="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES"
+# git's own variables that name a repository, or a configuration on top of its own. A git hook or a caller sets them, and
+# git then works in that repository whatever the folder or -C says: a suite's `git init` and `git add` would replace its
+# index (PR 205 N18), and with GIT_CONFIG a `git config` would write to the file it names (PR 206 N4).
+GITVARS="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT"
 unset $GITVARS
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
@@ -82,12 +83,13 @@ model_key_scan() {
 }
 # token_scan: every suite sets a dummy GH_TOKEN itself, whether or not it uses a fake gh, since a mutant or a person may run
 # it without this file. When a fake goes away under a process that still runs, the next `gh` is the real one, and it must not
-# write with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the root, so the
-# folder of the checkout does not matter; no file at all is a failure. A suite is a run.sh, a *selftest.sh or a t.py: a file of
+# write to github.com with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the
+# root, so the folder of the checkout does not matter; no file at all is a failure. A suite is a run.sh, a *selftest.sh or a t.py: a file of
 # another name is not read. One that git still lists but that is gone from the work tree is left out; a link that leads
-# nowhere is not. The same check asks for the line that unsets GITVARS, for the same reason.
-# has_line <text> <file>: a line of the file is the text, alone or with a space after it (a comment, for example).
-has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
+# nowhere is not. The same check asks for the line that unsets GITVARS, for the same reason. Its limit: it proves that the
+# line is in the file, not that it runs, or that it runs before the first git or gh call (PR 206 N7).
+# has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
+has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
 token_scan() {
   local f n=0 tok git
   while IFS= read -r -d '' f; do

@@ -112,7 +112,7 @@ MARKER_PREFIXES = ("<!-- adversarial-review:", "<!-- pr-fixer-closure:", "<!-- p
                    "<!-- pr-skill-status:", "<!-- pr-skill-extension:")
 CLOSURE_PREFIX = "<!-- pr-fixer-closure:"
 FINDING_ID = re.compile(r"\[[CWN][0-9]+\]")
-BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|[\U0001F527\U0001F500] \*\*Written by pr-fixer\*\*)")
 FIXER_REPLY = re.compile(r"(?:Closed in [0-9a-f]{7,40} \(|Filed as #[0-9]+ \(|Declined \(|Escalated \()", re.ASCII)
 AUTHOR = "author{login __typename} authorAssociation isMinimized"
 QUERIES = {

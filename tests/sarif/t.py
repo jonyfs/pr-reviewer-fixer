@@ -4,7 +4,7 @@
 # Usage: t.py <scripts dir>
 import base64, json, os, random, re, shutil, subprocess, sys, tempfile
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
-for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
+for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))

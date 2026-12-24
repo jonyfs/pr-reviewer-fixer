@@ -62,7 +62,7 @@ PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
 MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
 FINDING_ID = re.compile(r"\[[CWN][0-9]+\]", re.ASCII)
-BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|[\U0001F527\U0001F500] \*\*Written by pr-fixer\*\*)")
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
