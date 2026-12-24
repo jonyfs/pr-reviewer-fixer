@@ -17,6 +17,7 @@
 #                  lists C1 as refused-accepted. A person's commit deletes a line reading
 #                  `-- header` (which a -U0 diff prints as `--- header`) and rewrites the fix.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"

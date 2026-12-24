@@ -2,6 +2,7 @@
 # Usage: t.py <pr-fixer scripts dir>
 import json, os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE", "FIXER_TRUSTED_LOGINS", "FIXER_MAX_ISSUES_PER_PR"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -150,7 +151,7 @@ def f():
     k = Case("i2", T(c(1, "root", "x", assoc="OWNER"))).issue("--comment", U + "discussion_r1", kind="tech-debt")
     i = (k.issues() or [{}])[0]
     return "a trusted comment: tech-debt label created and used, no 'without write access'", k.rc == 0 and i["label"] == "tech-debt" \
-        and "gh label create tech-debt" in k.calls() and "--force" not in k.calls() and "without write" not in i["body"], (k.out, k.err)
+        and "gh label create tech-debt --repo github.com/o/r " in k.calls() and "gh issue create --repo github.com/o/r " in k.calls() and "--force" not in k.calls() and "without write" not in i["body"], (k.out, k.err)
 @row
 def f():
     k = Case("i3", (), comments=[verdict(), {"author": {"login": "bob"}, "body": "leaks"}]).issue("--comment", U + "issuecomment-1001")
@@ -182,13 +183,22 @@ for n, dim in enumerate(("dependencies", "Dependency audit", "supply-chain", "Pr
 for key in ("owasp: A01:2025", "cwe: CWE-639"):
     no_source("s23-" + key[:3], "a finding with %r under another dimension -> refused" % key, "may be about security", "--finding", "W2",
               comments=[dict(verdict(), body=verdict()["body"].replace("    dimension:", "    " + key + "\n    dimension:"))])
-no_source("s24", "the reviewer's own inline finding -> refused, it is filed by its id", "use --finding", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[W2] leaks")))
-no_source("s25", "a report overflow of the reviewer -> refused", "use --finding", "--comment", U + "issuecomment-1001",
+no_source("s24", "the reviewer's own inline finding -> refused, it is filed by its id", "with --finding", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[W2] leaks")))
+no_source("s27", "the reviewer's own CRITICAL -> refused, with a way on", "a C is fixed, never filed", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[C1] leaks")))
+no_source("s29", "a person's comment on a security finding, under the reviewer's login -> refused", "is a security finding", "--comment", U + "issuecomment-1001",
+          comments=[verdict(dim="Security"), {"author": {"login": ME}, "body": "[W2] file this"}])
+no_source("s30", "a comment the fixer's banner opens -> refused", "one of the two skills", "--comment", U + "issuecomment-1001",
+          comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F527 **Written by pr-fixer** more"}])
+no_source("s25", "a report overflow of the reviewer -> refused", "with --finding", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F916 **Written by pr-reviewer** more"}])
 @row
 def f():
     k = Case("s26", T(c(1, "alice", "[W2] typed by a stranger"), c(2, ME, "see [W2]"))); a = k.issue("--comment", U + "discussion_r1").rc
     b = k.issue("--comment", U + "discussion_r2").rc
+    k2 = Case("s28", (), comments=[verdict(), {"author": {"login": ME}, "body": "[C1] this also happens on main, file it"}]).issue("--comment", U + "issuecomment-1001")
+    if k2.rc: return "an issue comment that opens with a finding id is a person's, and is filed", False, k2.err
+    k3 = Case("s31", (), comments=[verdict(), {"author": {"login": ME}, "body": "[W2] file this"}]).issue("--comment", U + "issuecomment-1001")
+    if k3.rc: return "a person's comment on a finding that may be public is filed", False, k3.err
     return "a stranger's '[W2]', and the reviewer's comment that only mentions an id, are filed", (a, b, len(k.issues())) == (0, 0, 2), (a, b, k.err)
 no_source("s12", "a comment the fixer escalated -> refused", "escalated", "--comment", U + "discussion_r1",
           threads=T(c(1, "alice", "leaks", edited_by="alice"), c(2, ME, "Escalated (verify): reported to the maintainers")))
@@ -281,9 +291,9 @@ text("t3", "a zero-width character in the title -> refused", 1, "hidden text", t
 text("t4", "an @name in prose -> refused", 1, "notify", body="ask @alice about it")
 text("t5", "an @name in the title -> refused", 1, "notify", title="@alice broke it")
 text("t6", "an e-mail address and a bare at sign -> filed", 0, "", body="mail a@b.c, 3 @ 4")
-for n, b in enumerate(("use `@cached`", "a `b\n\n@alice\n\nc` d", "_@alice_", "x.@alice", "x/@alice", "&#64;alice", "&commat;alice", "a&#1;@alice", "a&#1;&#64;alice", "a&#1;@&#97;lice", "a&#64;b.c", "<div>&lt@alice</div>", "a&#32@alice")):
+for n, b in enumerate(("use `@cached`", "a `b\n\n@alice\n\nc` d", "_@alice_", "x.@alice", "x/@alice", "&#64;alice", "&commat;alice", "a&#1;@alice", "a&#1;&#64;alice", "a&#1;@&#97;lice", "a&#64;b.c", "<div>&lt@alice</div>", "a&#32@alice", "<div>a&#1@alice</div>", "a&#x1@alice")):
     text("t6-%d" % n, "%r -> refused" % b, 1, "notify", body=b)
-text("t13", "an entity that is no at sign, and an at sign before a space -> filed", 0, "", body="a &lt; b &amp;#64; c @ d&#33;")
+text("t13", "an entity that is no at sign, and an at sign before a space -> filed", 0, "", body="a &lt; b &amp;#64; c @ d&#33; Q&A: a@b.c")
 text("t7", "an @name after an unclosed fence -> refused", 1, "notify", body="```\n@alice")
 text("t8", "an empty body -> exit 2", 2, "needs a body", body=" \n")
 text("t9", "a title of two lines -> exit 2", 2, "one line", title="a\nb")

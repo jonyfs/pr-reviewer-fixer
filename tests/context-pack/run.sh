@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Drives context-pack.py against fixture repositories built on disk. Prints pass/fail and exits non-zero on failure.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/context-pack-test.XXXXXXXX")"; trap 'rm -rf "$W"' EXIT
 PASS=0; FAIL=0; ROWS=()

@@ -4,6 +4,7 @@
 # hold whatever shellcheck or ruff is installed.
 # usage: run.sh <scripts dir>
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 S="$(cd "${1:?usage: run.sh <scripts dir>}" && pwd)"
 T="$S/tool-step.py"
 pass=0; fail=0
@@ -21,6 +22,11 @@ trap 'rm -rf "$W"' EXIT
 # stall for many seconds while the system checks it, and tool-step.py's 30 s probe of `<tool> --version`
 # then reads the fake as a missing tool. Warming moves that stall out of the timed call.
 warm() { local f; for f in "$@"; do "$f" --version >/dev/null 2>&1 || true; done; }
+# says NAME FILE TEXT FAKE [VAR=value...]: a fake run by hand on FILE prints exactly TEXT (stdout and stderr, FILE as F).
+# A row that expects `incomplete` passes with a mute fake too, so what the fake says is a row of its own (PR 190 N11).
+says() { local n="$1" f="$2" want="$3" fake="$4" got; shift 4
+  got="$(env "$@" "$fake" "$f" 2>&1)"; got="${got//"$f"/F}"
+  [ "$got" = "$want" ] && ok || bad "fake: $n: expected [$want], got [$got]"; }
 R="$W/repo"; mkdir -p "$R" "$W/bin" "$W/nobin"
 g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 g init -q
@@ -233,6 +239,9 @@ echo "All checks passed!"
 exit 0
 EOF2
 chmod +x "$W/bin4/shellcheck" "$W/bin4/ruff"; warm "$W/bin4/shellcheck" "$W/bin4/ruff"
+printf 'a\n__tool_step_end\n' > "$W/other"; printf 'new line\n__tool_step_end\n' > "$W/keep"
+says "bin4 shellcheck" "$W/other" "F:1:10: error: Literal carriage return. [SC1017]" "$W/bin4/shellcheck" LC_ALL=C.UTF-8
+says "bin4 ruff" "$W/other" "All checks passed!" "$W/bin4/ruff" PYENV_VERSION=fake
 out=$(TOOL_STEP_PROBE=1 LC_ALL=C.UTF-8 PYENV_VERSION=fake PATH="$W/bin4:$PATH" "$PY" "$T" run "$BASE" "$HEAD")
 line  "sentinel: a silent stop is incomplete"   "$out" "tool-error shellcheck incomplete keep.sh"
 [ -e "$W/bin4/silent" ] && ok || bad "sentinel: the fake did stop in silence"
@@ -259,6 +268,9 @@ echo "$f:$(grep -n __tool_step_end "$f" | cut -d: -f1):1: E722 other rule"
 exit 1
 EOF2
 chmod +x "$W/bin5/shellcheck" "$W/bin5/ruff"; warm "$W/bin5/shellcheck" "$W/bin5/ruff"
+says "bin5 shellcheck, keep.sh" "$W/keep" $'F:2:1: warning: a result [SC2086]\nF:2:1: warning: other rule [SC2154]' "$W/bin5/shellcheck"
+says "bin5 shellcheck, another file" "$W/other" $'F:1:1: warning: unknown key [SC1107]\nF:1:1: error: no shebang [SC2148]' "$W/bin5/shellcheck"
+says "bin5 ruff" "$W/other" "F:2:1: E722 other rule" "$W/bin5/ruff"
 out=$(env -i PATH="$W/bin5:$PATH" HOME="$HOME" TMPDIR="$W" TMP="$W" TEMP="$W" LANG=C LANGUAGE=en LC_ALL=C SYSTEMROOT=x USERPROFILE=x \
   PYENV_VERSION=x ASDF_DIR=x MISE_ENV=x XDG_DATA_HOME=x XDG_CONFIG_HOME=x RUFF_CONFIG=x SHELLCHECK_OPTS=x FORCE_COLOR=x VIRTUAL_ENV=x "$PY" "$T" run "$BASE" "$HEAD")
 line  "sentinel: another rule on its line is no proof"        "$out" "tool-error shellcheck incomplete keep.sh"
@@ -475,6 +487,8 @@ exit 1
 EOF2
 sed -i.bak "s|\"\$REAL_PY\"|\"$PY\"|" "$W/bin6/ruff"
 chmod +x "$W/bin6/shellcheck" "$W/bin6/ruff"; warm "$W/bin6/shellcheck" "$W/bin6/ruff"
+printf 'x = "SKIPPED"\n__tool_step_end = 1\n' > "$W/skip"
+says "bin6 ruff, a skip" "$W/skip" $'warning: Failed to lint x\nF:1:1: error[invalid-syntax] x\nF:2:21: B006 sentinel' "$W/bin6/ruff"
 out=$(cd "$R3" && PATH="$W/bin6:$PATH" "$PY" "$T" run "$H6" "$H7")
 line   "ends: a shell file that ends in && is unfinished"      "$out" "tool-error shellcheck syntax and.sh"
 line   "ends: one that ends in || before a heredoc and a comment" "$out" "tool-error shellcheck syntax or.sh"

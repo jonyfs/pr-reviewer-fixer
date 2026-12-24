@@ -4,6 +4,25 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.40.2
+
+- **An issue is filed in the pull request's own repository.** `close-feedback.py issue` read the issues of that repository
+  but left the target of `gh issue create` and `gh label create` to the folder it ran in. Both now get `--repo`.
+- **A test can no longer write to GitHub.** Mutation runs of `tests/close-feedback` deleted the fake `gh` while processes
+  still used it, and the real one on PATH filed eleven test issues (191 to 199, 201 and 202, all closed). Every suite
+  now sets a dummy `GH_TOKEN`, the five shared fakes refuse to serve without it, and `tests/run-all.sh` checks for it.
+- The mention screen refuses an at sign right after an entity with no semicolon, whatever the entity (PR 203 N7).
+- An issue comment that opens with a finding id is a person's and can be filed; only a review-thread comment that does is
+  the reviewer's own (PR 203 N6). One by a login in `REVIEW_MARKER_AUTHORS` that opens with the id, as in `[W2]`, of a
+  finding `--finding` refuses at that head is refused too; another spelling, login or an older verdict's id is not looked
+  at. A comment by such a login with the fixer's banner is refused as a source.
+- `push-guard.sh` check 7 also reads `rustfmt.toml`, `.rustfmt.toml` and `.scalafmt.conf` as linter configuration (PR 189 N14),
+  and its tests cover the six linters of the table that had no row (PR 189 N13).
+- `tests/tool-step` checks what the fakes of three of its sections print (PR 190 N11), and `tool-step.py` says what its two limits bound and
+  why the sentinel is two lines past the data (PR 190 N12 and N13).
+- Texts that were behind the code or each other: who owns a security finding, what a watch names, the public stopped line,
+  the `owasp` and `cwe` fields (PR 203 N8 to N11; PR 204 N1 and N2).
+
 ## 0.40.1
 
 Closes the notes N11 to N17 the PR 200 review left as debt.

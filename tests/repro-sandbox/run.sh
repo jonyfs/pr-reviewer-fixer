@@ -8,6 +8,7 @@
 # only one platform can show (LaunchServices, the pasteboard and the keychain on macOS; the masked
 # /run and /home under bwrap) print SKIP on the other one.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE REVIEW_REPRO REPRO_SANDBOX
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="$(cd "${1:-$T/../../.agents/skills/pr-reviewer/scripts}" && pwd)"

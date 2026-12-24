@@ -2,6 +2,8 @@
 # Runs every test against fake `gh` binaries. No network and no GitHub access needed.
 # Needs: bash, python3, node, jq, git, curl, tar, sha256sum and GNU timeout.
 set -u
+# A dummy of its own, not the one the fakes ask for: a suite that does not set GH_TOKEN itself is refused by them here too.
+export GH_TOKEN=run-all-dummy
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
@@ -74,7 +76,25 @@ model_key_scan() {
   fi
   [ "$bad" -eq 0 ] || fail=1
 }
-# `run-all.sh --scan-only` runs this scan alone, without the suites.
+# token_scan: every suite sets a dummy GH_TOKEN itself, whether or not it uses a fake gh, since a mutant or a person may run
+# it without this file. When a fake goes away under a process that still runs, the next `gh` is the real one, and it must not
+# write with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the root, so the
+# folder of the checkout does not matter; no file at all is a failure. A suite is a run.sh, a *selftest.sh or a t.py: a file of
+# another name is not read. One that git still lists but that is gone from the work tree is left out.
+token_scan() {
+  local f n=0
+  while IFS= read -r -d '' f; do
+    case "$f" in */run.sh|*selftest.sh|*/t.py) ;; *) continue ;; esac
+    [ -f "$ROOT/$f" ] || continue
+    n=$((n + 1))
+    grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")([[:space:]]|$)' "$ROOT/$f" \
+      || { echo "== $f sets no dummy GH_TOKEN"; fail=1; }
+  done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
+  if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
+  else echo "== the GH_TOKEN check read $n suites"; fi
+}
+# `run-all.sh --token-scan-only` and `run-all.sh --scan-only` each run one scan alone, without the suites.
+if [ "${1:-}" = "--token-scan-only" ]; then token_scan; exit $fail; fi
 if [ "${1:-}" = "--scan-only" ]; then model_key_scan; exit $fail; fi
 # The independent suites run at the same time, each with its own scratch directory (TEST_TAG), and
 # print in a fixed order afterwards.
@@ -535,13 +555,13 @@ for check in \
   "pr-fixer/references/ci-failures.md|**A check that reports a security problem gets no issue, which is public**|a failing security check never becomes a public issue (PR 200 W12)" \
   "pr-fixer/references/ci-failures.md|unless it reports a security problem. Do not widen|the class table carries the security exception (PR 200 W12)" \
   "pr-fixer/references/ci-failures.md|also file the issue below, unless the check reports a security problem|the escalate list carries the security exception (PR 200 W12)" \
-  "pr-fixer/SKILL.md|security problem, which goes to a person with the run link only|the check bullet carries the security exception (PR 200 W12)" \
+  "pr-fixer/SKILL.md|in public only the check name, the run link and \`escalated to a person\`|the check bullet carries the security exception (PR 200 W12)" \
   "pr-fixer/references/progress-and-notifications.md|A check that reports a security problem gets no issue|the run table carries the security exception (PR 200 W12)" \
   "pr-reviewer/references/harness-loop.md|In a watch, \`verify\` items and what was already|a verify item alone never makes a watch dispatch (PR 200 N11)" \
   "pr-reviewer/references/harness-loop.md|In a watch a failing check can start a dispatch, and of the comments only|the closing rule fits a watch that starts from a check (PR 200 N11)" \
   "pr-reviewer/references/harness-loop.md|named again only when the gate's reason changes|a check a gate stopped is not reported at every wake-up (PR 200 N12)" \
   "pr-fixer/references/comment-triage.md|\`Escalated (issue mismatch): #<issue> is about something else\`|a reused issue about something else has its own reply (PR 200 N13)" \
-  "pr-reviewer/references/harness-loop.md|below, only when the reason changed since the last check|the gates step does not repeat itself in a watch (PR 203 N3)" \
+  "pr-reviewer/references/harness-loop.md|below, only an item not named yet, or all of them when the reason changed|the gates step does not repeat itself in a watch (PR 203 N3)" \
   "pr-fixer/references/ci-failures.md|the class and the action are said in the session only|the public stopped line gives no detail of a security problem (PR 203 N2)" \
   "pr-fixer/references/ci-failures.md|In every public text (the closure comment, the status comment|the security limit covers every public text (PR 200 N15)" \
   "pr-reviewer/references/harness-loop.md|once for this sub-step and the next, so that its gates, the budget and \`unfix\`|a failing check in a watch goes through the gates (PR 200 N10)" \
@@ -565,6 +585,7 @@ for check in \
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
+token_scan
 # 0.25.2 execution rules. Each dispatch call in the skills passes its model, its effort and its profile, and never
 # inherits; the fixers name a dispatch call; every file that holds a dispatch call or a brief names the read-only
 # probe profile; the probe brief keeps writes inside the scratchpad; the matrix date is not older than its sources.

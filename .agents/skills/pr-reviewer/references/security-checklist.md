@@ -61,7 +61,8 @@ edition.
 
 A security finding may carry `owasp:` (the category id, such as `A01:2025`, `API3:2023`,
 `LLM01:2025`, `ASI02:2026`) and `cwe:` (such as `CWE-639`). Both are optional and free text to
-`lint-report`; they help a reader find the reference. A suggested fix may link the matching
+`lint-report`; they help a reader find the reference, and `close-feedback.py issue` refuses to file a finding that
+carries either, since an issue is public. A suggested fix may link the matching
 [OWASP Cheat Sheet](https://cheatsheetseries.owasp.org/).
 
 ## CI, Workflow and Agent Configuration

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Drives push-guard.sh against a throwaway git repository and the triage fake gh. Prints a table.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
@@ -1000,6 +1001,16 @@ no7 "an indented [flake8] header" "setup.cfg$LC" setup.cfg '[a]\n' '[a]\n [flake
 ok7 "a version bump in a package.json with a byte order mark" $J '\0357\0273\0277{"version": "1"}\n' '\0357\0273\0277{"version": "2"}\n'
 no7 "a package.json that parses neither before nor after" "$J$LC" $J '{"a": 1,}\n' '{"a": 2,}\n'
 no7 "a lint section under a folder with a quote in its name" "a\"b/$P$LC" "a\"b/$P" '[tool.ruff]\nx = 1\n' '[tool.ruff]\nx = 2\n'
+for c in rustfmt.toml .rustfmt.toml .scalafmt.conf; do
+  no7 "a change to $c (N14 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
+done
+ok7 "a directive word is never a rule id, and shellcheck is none (N13 of #189)" src/a.go 'x() // nolint:shellcheck,errcheck\n' 'x() // nolint:shellcheck\n'
+# N13 of #189: the six linters of the table that had no row, in both file kinds, and an inline table over more than one line.
+for c in pylint pyright bandit black pycodestyle pydocstyle; do
+  no7 "a [tool.$c] section (N13 of #189)" "$P$LC" $P "[tool.$c]\nx = 1\n" "[tool.$c]\nx = 2\n"
+  no7 "a [$c] section of setup.cfg (N13 of #189)" "setup.cfg$LC" setup.cfg "[$c]\nx = 1\n" "[$c]\nx = 2\n"
+done
+no7 "a nested inline table over three lines (N13 of #189)" "$P$LC" $P 'tool = { a = {\n b = 1 },\n ruff = { x = 1 } }\n' 'tool = { a = {\n b = 1 },\n ruff = { x = 2 } }\n'
 for c in .clang-tidy clippy.toml .oxlintrc.json .isort.cfg .swiftlint.yml checkstyle.xml; do
   no7 "a change to $c (N8 of #189)" "$c$LC" "$c" 'a\n' 'b\n'
 done

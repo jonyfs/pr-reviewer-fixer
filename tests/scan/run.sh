@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Drives the model-key scan of tests/run-all.sh (`run-all.sh --scan-only`) against planted trees.
+# Drives the model-key scan of tests/run-all.sh (`run-all.sh --scan-only`) and its GH_TOKEN check (`--token-scan-only`)
+# against planted trees, and the refusal of the five fakes of gh.
 # Every planted file lives in a scratch copy under tests/scan/work-*/ (gitignored), never in the
 # work tree, and the scratch copy is its own git repository because the scan asks git which files
 # to read (the tracked ones and the untracked ones .gitignore does not hide). The keys are built
 # from pieces at run time, so this file does not match the scan.
 # Usage: run.sh   (no arguments; TEST_TAG names the scratch directory)
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$T/../.." && pwd)"
@@ -190,6 +192,33 @@ if [ "$(id -u)" != 0 ]; then
 fi
 scan "$F"
 check "the fixture is clean again at the end" eval '[ $r = 0 ]'
+# token_scan (`run-all.sh --token-scan-only`): every suite sets a dummy GH_TOKEN. The fixture's own path goes through
+# tests/scan/work-*/, a folder name an earlier version of the check left out together with every suite below it.
+tok() { r=0; bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?; }
+tok; check "token check: no suite listed -> exit 1" eval '[ $r = 1 ] && has "read nothing"'
+mkdir -p "$F/tests/a/b"; echo "export GH_TOKEN=fake-gh  # x" >"$F/tests/a/run.sh"; echo 'os.environ["GH_TOKEN"] = "fake-gh"' >"$F/tests/a/t.py"
+tok; check "token check: both spellings, under a work-* folder -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
+for s in a/b/run.sh a/b/t.py a/selftest.sh a/lens_selftest.sh; do
+  echo "# export GH_TOKEN=fake-gh in a comment" >"$F/tests/$s"
+  tok; check "token check: $s without the line -> exit 1, named" eval '[ $r = 1 ] && has "tests/$s sets no dummy"'
+  rm -f "$F/tests/$s"
+done
+# PR 205 N11: git quotes a path that is not ASCII unless it is asked for -z, and the value has an end.
+mkdir -p "$F/tests/ação"; echo "echo no token" >"$F/tests/ação/run.sh"
+tok; check "token check: a non-ASCII folder, no line -> exit 1, named" eval '[ $r = 1 ] && has "tests/ação/run.sh sets no dummy"'
+rm -rf "$F/tests/ação"
+echo "export GH_TOKEN=fake-gh-other" >"$F/tests/a/b/run.sh"
+tok; check "token check: a longer value -> exit 1, named" eval '[ $r = 1 ] && has "tests/a/b/run.sh sets no dummy"'
+git -C "$F" add tests/a/b/run.sh; rm -f "$F/tests/a/b/run.sh"
+tok; check "token check: a suite deleted but still in the index is left out -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
+git -C "$F" rm -q --cached tests/a/b/run.sh
+rm -rf "$F/tests/a"
+# The fakes of gh refuse to serve without the suite's own token.
+for f in fake-gh/bin/gh fake-gh/triage/bin/gh fix-ledger/bin/gh review-metrics/bin/gh sweep/bin/gh; do
+  mkdir -p "$W/fgh"; r=0; FAKE_DIR="$W/fgh" GH_TOKEN=run-all-dummy bash "$ROOT/tests/$f" pr list >"$W/out" 2>&1 || r=$?
+  check "tests/$f: another GH_TOKEN -> 97, nothing logged" eval '[ $r = 97 ] && [ ! -e "$W/fgh/calls.log" ]'
+done
+check "every fake gh git lists has its row above" eval '[ "$(git -C "$ROOT" ls-files "tests/**/bin/gh" | wc -l | tr -d " ")" = 5 ]'
 S1="$(real_status)"; printf 'before:\n%s\nafter:\n%s\n' "$S0" "$S1" >"$W/out"
 check "nothing was planted in the work tree (the paths this suite plants, AGENTS.md, CLAUDE.md, .agents)" eval '[ "$S1" = "$S0" ]'
 

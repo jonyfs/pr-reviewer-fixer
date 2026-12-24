@@ -2,6 +2,7 @@
 # Drives sweep-prs.sh against a fake gh. Prints a pass/fail table.
 # Usage: run.sh <scripts-dir>
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 T="$(cd "$(dirname "$0")" && pwd)"
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"
 SW="$SRC/sweep-prs.sh"

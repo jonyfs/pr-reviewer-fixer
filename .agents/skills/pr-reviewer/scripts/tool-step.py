@@ -347,7 +347,9 @@ def is_shell(path, data):
     return bool(re.match(rb"#!\s*(/usr/bin/env\s+)?(/\S*/)?(ba)?sh\b", first))
 
 
-# per-file and whole-step limits, in seconds: a crafted file can make a tool run for minutes
+# Limits in seconds, since a crafted file can make a tool run for minutes. TOOL_STEP_FILE_TIMEOUT (the name is older than
+# the second run) bounds one run of one tool, and a file takes up to three: the copy with the sentinel, `bash -n`, and the
+# plain copy. TOOL_STEP_BUDGET bounds the whole step and is read before each file, so one file can pass it by those runs.
 FILE_TIMEOUT = int(os.environ.get("TOOL_STEP_FILE_TIMEOUT") or 60)
 STEP_BUDGET = int(os.environ.get("TOOL_STEP_BUDGET") or 300)
 
@@ -490,6 +492,8 @@ def cmd_run(base, head):
                 f.write(data)
             with open(local, "wb") as f:
                 f.write(data + SENTINEL[ext])
+            # The sentinel's line: data now ends in one newline, SENTINEL opens with an empty line
+            # and holds the name on its second, so that is the last line of data + 2. SENTINEL has to keep that shape.
             (pys if ext == ".py" else shells).append((path, local, data.count(b"\n") + 2))
         # Each file's results print as soon as its tool returns, so a later timeout loses nothing.
         deadline = time.monotonic() + STEP_BUDGET

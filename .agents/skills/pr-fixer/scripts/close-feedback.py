@@ -24,7 +24,9 @@ ISSUE. One issue per source, written by the fixer in its own words:
   --comment URL   a review comment, review body or issue comment of this pull request that
                   fetch-feedback.py lists as `act` or `verify` (never one another login edited, a
                   resolved, a minimized or a withdrawn one, one the fixer escalated to a person, or one that
-                  holds the reviewer's own findings, which --finding files)
+                  holds the reviewer's own findings, which --finding files). Refused too: a comment by a login in
+                  REVIEW_MARKER_AUTHORS with either skill's banner, and one that opens with the id, as in [W2], of a
+                  finding of the verdict at the head that --finding refuses. No other spelling or login is looked at
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
@@ -58,7 +60,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PASSED = "verdict at the head is PASSED"
 CLOSED_IN = re.compile(r"Closed in ([0-9a-f]{7,40}) \(", re.ASCII)
 MARKER = re.compile(r"^<" r"!-- pr-fixer-issue: pr=([0-9]+) source=([a-z]+:[0-9a-f]{16}) -->", re.ASCII | re.M)
-OWN_FINDING = re.compile(r"\[[CWN][0-9]+\]|\U0001F916 \*\*Written by pr-reviewer", re.ASCII)
+FINDING_ID = re.compile(r"\[[CWN][0-9]+\]", re.ASCII)
+BANNER = re.compile(r"(?:\U0001F916 \*\*Written by pr-reviewer\*\*|\U0001F527 \*\*Written by pr-fixer\*\*)")
 MUTATION = ("mutation CloseFeedbackResolve($thread:ID!){resolveReviewThread(input:{threadId:$thread})"
             "{thread{id isResolved}}}")
 LABELS = {"bug": ("d73a4a", "Something isn't working"),
@@ -183,6 +186,31 @@ def cmd_resolve(number, dry):
 
 
 # ---- issue -----------------------------------------------------------------------------------------
+def finding(pr, authors, value):
+    """(the verdict comment at the head, the entry of its findings block with that id, or None)."""
+    head = pr["headRefOid"].lower()
+    opener = "<" "!-- adversarial-review: sha=" + head
+    newest = [c for c in pr["comments"] if ((c.get("author") or {}).get("login") or "").lower() in authors
+              and c["body"].startswith(opener)][-1]
+    with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
+        path = os.path.join(d, "report.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(newest["body"])
+        block = read_json(script("review-cycle.sh", "findings-block", "--report", path), "the findings block", dict)
+    entry = next((e for e in block["entries"] if e["id"] == value), None)
+    return newest, entry
+
+
+def may_be_public(value, entry):
+    """Refuses a finding that is, or may be, about security: an issue is public."""
+    if not entry.get("dimension"):
+        raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
+    if "security" in entry["dimension"].lower():
+        raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
+    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
+        raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
+
+
 def source_of(number, pr, authors, kind, value):
     """(text for the issue, the key that is hashed, whether it is a thread). Refuses an unknown source."""
     if kind == "comment":
@@ -191,8 +219,18 @@ def source_of(number, pr, authors, kind, value):
             if it["url"] == value:
                 if it["action"] not in ("act", "verify: author not trusted"):
                     raise Stop(1, "that comment is %s" % it["action"])
-                if (it["author"] or "").lower() in authors and OWN_FINDING.match(it["body"].lstrip()):
-                    raise Stop(1, "that comment is the reviewer's own; use --finding with the id")
+                # As in fetch-feedback.py: only a thread comment that opens with an id is a finding of the reviewer. The
+                # same words in an issue comment are a person's, who may share the reviewer's login; when they name a finding
+                # of the verdict, what holds for that finding holds for them.
+                text = it["body"].lstrip()
+                if (it["author"] or "").lower() in authors:
+                    named = FINDING_ID.match(text)
+                    if BANNER.match(text) or named and it["source"] == "review_thread":
+                        raise Stop(1, "one of the two skills wrote that comment: file a finding, a W or an N, with --finding and "
+                                      "its id (a C is fixed, never filed)")
+                    entry = finding(pr, authors, named.group()[1:-1])[1] if named else None
+                    if entry:
+                        may_be_public(entry["id"], entry)
                 if it["thread_id"] and any(o["thread_id"] == it["thread_id"] and o["fixer_authored"]
                                            and o["body"].lstrip().startswith("Escalated") for o in items[n:]):
                     raise Stop(1, "the fixer escalated that comment to a person, so it is not filed in public")
@@ -209,35 +247,20 @@ def source_of(number, pr, authors, kind, value):
             raise Stop(1, "no failing check of pull request #%s has that name" % number)
         url = full[keys[0]]["url"]
         return "a failing check, run %s" % url if url else "a failing check", keys[0], False
-    head = pr["headRefOid"].lower()
-    opener = "<" "!-- adversarial-review: sha=" + head
-    newest = [c for c in pr["comments"] if ((c.get("author") or {}).get("login") or "").lower() in authors
-              and c["body"].startswith(opener)][-1]
-    with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
-        path = os.path.join(d, "report.md")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(newest["body"])
-        block = read_json(script("review-cycle.sh", "findings-block", "--report", path), "the findings block", dict)
-    entry = next((e for e in block["entries"] if e["id"] == value), None)
+    newest, entry = finding(pr, authors, value)
     if entry is None:
         raise Stop(1, "the verdict at the head names no finding %s" % value)
-    if not entry.get("dimension"):
-        raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
-    if "security" in entry["dimension"].lower():
-        raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
-        raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
+    may_be_public(value, entry)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
 
 def screen(text):
     # An e-mail address has a letter or a digit before the at sign, and GitHub reads no mention there.
-    # Raw and decoded text are both read, since each can hide what stands beside the sign: decoding deletes an invalid
-    # entity, and an entity with no semicolon ends in a letter or a digit. An entity after the sign counts as a name,
-    # and a sign that is itself an entity is refused wherever it stands.
-    decoded = html.unescape(text)
-    if (re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]", text) or re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9]", decoded)
-            or decoded.count("@") != text.count("@")):
+    # An entity can hide what stands beside the sign, so none is trusted there: one after the sign counts as a name, one
+    # with no semicolon right before it (which ends in a letter or a digit) counts as no letter, and a sign that is
+    # itself an entity is refused wherever it stands. One with a semicolon before the sign ends in no letter anyway.
+    if (re.search(r"(?<![A-Za-z0-9])@[A-Za-z0-9&]|&#?[A-Za-z0-9]+@", text)
+            or html.unescape(text).count("@") != text.count("@")):
         raise Stop(1, "the text holds an @name, which could notify someone; write it without the at sign")
     with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
         path = os.path.join(d, "issue.md")
@@ -297,13 +320,15 @@ def cmd_issue(number, opts, dry):
     elif not dry:
         same_head(pr, number)
         label = opts["--kind"]
+        # The repository of the pull request, never the one the current folder happens to be in.
+        target = "%s/%s" % (re.match(r"https?://([^/]+)/", pr["url"]).group(1), repo)
         # Without --force an existing label is left as the repository has it, and gh exits 1.
-        run(["gh", "label", "create", label, "--color", LABELS[label][0], "--description", LABELS[label][1]])
+        run(["gh", "label", "create", label, "--repo", target, "--color", LABELS[label][0], "--description", LABELS[label][1]])
         with tempfile.TemporaryDirectory(prefix="close-feedback.") as d:
             path = os.path.join(d, "issue.md")
             with open(path, "w", encoding="utf-8") as f:
                 f.write("<" "!-- pr-fixer-issue: pr=%s source=%s -->\n%s" % (number, source, shown))
-            r = run(["gh", "issue", "create", "--title", title, "--body-file", path, "--label", label])
+            r = run(["gh", "issue", "create", "--repo", target, "--title", title, "--body-file", path, "--label", label])
         m = re.search(r"https?://\S+/issues/([0-9]+)\s*\Z", r.stdout, re.ASCII) if r and r.returncode == 0 else None
         if not m:
             raise Stop(1, "gh did not confirm a new issue: %s" % ((r.stderr if r else "").strip()[:300] or "no url printed"))

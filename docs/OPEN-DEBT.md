@@ -107,15 +107,25 @@ Checked against `main` after release 0.31.1.
 
 ## Notes from pull request 189 (2026-12-21)
 
-- Open, owner jonyfs: PR 189 N1. `push-guard.sh` check 7 pairs an added line with the removed line at the same place
+- Accepted by design on 2026-12-23: PR 189 N1. `push-guard.sh` check 7 pairs an added line with the removed line at the same place
   in the change block, so a kept directive is refused when the fix also inserts or deletes a line above it in that
   block, or resolves a conflict on that line by combining both sides. It fails closed, to a person; pairing with any
   removed line would let a directive move to other code.
-- Open, owner jonyfs: PR 189 N5. A commit that only repairs the JSON syntax of `package.json` is refused as
+- Accepted by design on 2026-12-23: PR 189 N5. A commit that only repairs the JSON syntax of `package.json` is refused as
   `lint-config`, since the file before it cannot be parsed and compared. It fails closed.
-- Open, owner jonyfs: PR 189 N7. A directive still reads as quoted when an apostrophe stands on both sides of it and
+- Accepted by design on 2026-12-23: PR 189 N7, the one of the three that lets a suppression through. A directive still reads as quoted when an apostrophe stands on both sides of it and
   the first one sits in a JavaScript regex, a `--` comment or the inner line of a block comment. The reviewer's
-  `tool-step.py suppressions` still lists the line.
+  `tool-step.py suppressions` still lists the line. Closing it needs a parser for each language.
+- Closed in 0.40.2: PR 189 N13 (rows for the six linter names and the nested inline table; and a row that holds `shellcheck`
+  out of the directive words) and N14 (`rustfmt.toml`, `.rustfmt.toml` and `.scalafmt.conf`). The list of names stays exact:
+  a linter file it does not name passes, and a name is added when one is found.
+
+## Notes from pull requests 190, 200, 203 and 204 (2026-12-23)
+
+- Closed in 0.40.2: PR 190 N11, N12 and N13; PR 203 N6 to N11; PR 204 N1 and N2. The notes of PR 200 were closed in 0.40.1.
+- Accepted by design: PR 190 N2 (it fails closed).
+- Issues 191 to 199, 201 and 202 were not debt: mutation runs of `tests/close-feedback` filed them by accident (see 0.40.2 in
+  `CHANGELOG.md`). The label `tech-debt` came from the same runs and stays, since `close-feedback.py issue` uses it.
 
 ## How to use this list
 

@@ -17,7 +17,7 @@ run says when it starts, what it is working, and when it is done or why it stopp
 | Push | `pr-fixer: pushed <sha7> to <branch> (<n> commits).` | Session output |
 | Finish | `pr-fixer: finished PR #N cycle C: closed <a>, refused with evidence <b>, debt declared <d> with owners. Head <sha7>. Next: <reviewer pass C+1 \| escalated \| ready for human review>.` | Session output, first visible line of the closure comment, the status comment (edited to `state=finished`), push notification if available |
 | Nothing to do | `pr-fixer: PR #N has no work at <sha7> (marker <verdict>).` | Session output |
-| Stopped or escalated | `pr-fixer: stopped on PR #N: <reason>. Open: <list>. Next action: <one action>.` | Session output, the closure comment if one is due, the status comment (edited in place), and a push notification |
+| Stopped or escalated | `pr-fixer: stopped on PR #N: <reason>. Open: <list>. Next action: <one action>.` | Session output, the closure comment if one is due, the status comment (edited in place), and a push notification. For a security problem the public copies hold only what [ci-failures.md](ci-failures.md) allows ("Escalate instead of fixing") |
 | Extension granted | `pr-skill: extension granted on PR #N: <n> more cycles (cycle <c+1> to <c+n>, hard ceiling <h>). The loop continues.` | Session output, the answer comment |
 | Halted | `pr-skill: halted on PR #N. <reason sentence>` | Session output, push notification, always; the answer comment (marker first, then a `[!CAUTION]` alert naming the pull request and the label a person reads) carries the reason |
 

@@ -3,6 +3,7 @@
 # network: gh and curl on PATH are stubs that record any call, and a row checks that none was made.
 # Prints a pass/fail table.
 set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/bin"
