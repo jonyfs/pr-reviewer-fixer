@@ -3,7 +3,7 @@
 import json, os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
-for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
+for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE", "FIXER_TRUSTED_LOGINS", "FIXER_MAX_ISSUES_PER_PR"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -190,6 +190,8 @@ no_source("s29", "a person's comment on a security finding, under the reviewer's
           comments=[verdict(dim="Security"), {"author": {"login": ME}, "body": "[W2] file this"}])
 no_source("s30", "a comment the fixer's banner opens -> refused", "one of the two skills", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F527 **Written by pr-fixer** more"}])
+no_source("s30m", "a comment the fixer's base-merge banner opens -> refused", "one of the two skills", "--comment", U + "issuecomment-1001",
+          comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F500 **Written by pr-fixer** more"}])
 no_source("s25", "a report overflow of the reviewer -> refused", "with --finding", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F916 **Written by pr-reviewer** more"}])
 @row

@@ -912,7 +912,9 @@ eval scorer, the version check, the update script (`tests/update/run.sh`, agains
 each in its own scratch directory (`TEST_TAG` names it; `work-*/` and `state-*/` are gitignored), so
 start two runs of one suite with different `TEST_TAG` values. `run-all.sh` puts your `TEST_TAG` in
 front of each suite's own tag. Every suite unsets `REVIEW_BLOCK_AT` and `PUSH_GUARD_ALLOW_SENSITIVE`
-when it starts, so a value exported in your shell does not change the results. It also
+when it starts, so a value exported in your shell does not change the results. Every suite also
+sets a dummy `GH_TOKEN` and unsets git's repository variables (`GIT_DIR` and eight more); `run-all.sh`
+refuses a suite without these two lines and prints them. It also
 fails if a file under `.github/` (workflows, scripts, actions), the root
 `install.sh`, a skill's `templates/` or `scripts/`, or `tests/` names a model action or a provider
 API key. The scan reads the files git lists in those places: the tracked ones and the untracked
