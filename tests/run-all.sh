@@ -4,6 +4,10 @@
 set -u
 # A dummy of its own, not the one the fakes ask for: a suite that does not set GH_TOKEN itself is refused by them here too.
 export GH_TOKEN=run-all-dummy
+# git's own variables that name a repository. A git hook sets them, and git then works in that repository whatever the
+# folder or -C says: a suite's `git init` and `git add` would replace its index (PR 205 N18).
+GITVARS="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES"
+unset $GITVARS
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
@@ -80,15 +84,22 @@ model_key_scan() {
 # it without this file. When a fake goes away under a process that still runs, the next `gh` is the real one, and it must not
 # write with the person's login (issues 191 to 199, 201 and 202). git lists the files, with paths below the root, so the
 # folder of the checkout does not matter; no file at all is a failure. A suite is a run.sh, a *selftest.sh or a t.py: a file of
-# another name is not read. One that git still lists but that is gone from the work tree is left out.
+# another name is not read. One that git still lists but that is gone from the work tree is left out; a link that leads
+# nowhere is not. The same check asks for the line that unsets GITVARS, for the same reason.
+# has_line <text> <file>: a line of the file is the text, alone or with a space after it (a comment, for example).
+has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
 token_scan() {
-  local f n=0
+  local f n=0 tok git
   while IFS= read -r -d '' f; do
-    case "$f" in */run.sh|*selftest.sh|*/t.py) ;; *) continue ;; esac
-    [ -f "$ROOT/$f" ] || continue
+    case "$f" in
+      */run.sh|*selftest.sh) tok='export GH_TOKEN=fake-gh'; git="unset $GITVARS" ;;
+      */t.py) tok='os.environ["GH_TOKEN"] = "fake-gh"'; git="for _v in \"$GITVARS\".split(): os.environ.pop(_v, None)" ;;
+      *) continue ;;
+    esac
+    [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
     n=$((n + 1))
-    grep -qE '^(export GH_TOKEN=fake-gh|os\.environ\["GH_TOKEN"\] = "fake-gh")([[:space:]]|$)' "$ROOT/$f" \
-      || { echo "== $f sets no dummy GH_TOKEN"; fail=1; }
+    has_line "$tok" "$ROOT/$f" || { echo "== $f sets no dummy GH_TOKEN; add the line: $tok"; fail=1; }
+    has_line "$git" "$ROOT/$f" || { echo "== $f keeps git's repository variables; add the line: $git"; fail=1; }
   done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
   if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
   else echo "== the GH_TOKEN check read $n suites"; fi

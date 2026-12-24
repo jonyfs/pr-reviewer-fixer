@@ -25,8 +25,9 @@ ISSUE. One issue per source, written by the fixer in its own words:
                   fetch-feedback.py lists as `act` or `verify` (never one another login edited, a
                   resolved, a minimized or a withdrawn one, one the fixer escalated to a person, or one that
                   holds the reviewer's own findings, which --finding files). Refused too: a comment by a login in
-                  REVIEW_MARKER_AUTHORS with either skill's banner, and one that opens with the id, as in [W2], of a
-                  finding of the verdict at the head that --finding refuses. No other spelling or login is looked at
+                  REVIEW_MARKER_AUTHORS that opens with the banner of pr-reviewer or pr-fixer, or with the id, as in
+                  [W2], of a finding of the verdict at the head that is, or may be, about security. No other
+                  spelling, place or login is looked at
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the

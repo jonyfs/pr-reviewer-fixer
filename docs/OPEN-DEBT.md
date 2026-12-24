@@ -123,6 +123,7 @@ Checked against `main` after release 0.31.1.
 ## Notes from pull requests 190, 200, 203 and 204 (2026-12-23)
 
 - Closed in 0.40.2: PR 190 N11, N12 and N13; PR 203 N6 to N11; PR 204 N1 and N2. The notes of PR 200 were closed in 0.40.1.
+- Closed in 0.40.3: PR 205 N14 to N19.
 - Accepted by design: PR 190 N2 (it fails closed).
 - Issues 191 to 199, 201 and 202 were not debt: mutation runs of `tests/close-feedback` filed them by accident (see 0.40.2 in
   `CHANGELOG.md`). The label `tech-debt` came from the same runs and stays, since `close-feedback.py issue` uses it.
