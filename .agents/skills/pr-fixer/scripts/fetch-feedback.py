@@ -59,7 +59,8 @@ posted while the fixer works, or a review started before a closure and submitted
 pending until a closure names it. Never pending either: what the skills write under the reviewer's
 login, an inline finding comment (a review-thread comment that opens `[C1] ...`) or a comment that
 opens with a skill banner
-(`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**`), such as a report overflow.
+(`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**` or, for a base merge, `🔀 **Written by pr-fixer**`),
+such as a report overflow.
 
 TRUST. A comment is acted on only when its author is the repository OWNER, a MEMBER or
 COLLABORATOR whose permission on the repository is admin, maintain or write (looked up once per

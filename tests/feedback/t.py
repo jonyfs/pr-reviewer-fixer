@@ -2,12 +2,13 @@
 # Usage: t.py <pr-fixer scripts dir>
 import json, os, shutil, subprocess, sys
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
-for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
+for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["GIT_CEILING_DIRECTORIES"] = HERE  # a failed `git init` must not send git up into this checkout
 FF = os.path.join(os.path.abspath(sys.argv[1]), "fetch-feedback.py")
 FAKE = os.path.join(HERE, "..", "fake-gh")
 D = os.path.join(HERE, "state-" + os.environ.get("TEST_TAG", "main"))
@@ -403,6 +404,7 @@ check("--pending: a COMMENTED review is pending", "PRR_note" in ids, ids)
 skills = [thread("PRRT_finding", [at(c("f1", ME, "OWNER", "[N1] consider renaming"), 1)])]
 over = [ic("overflow", ME, "OWNER", "\U0001F916 **Written by pr-reviewer** · pass 2 · head abc1234 (continued)", 25),
         ic("mergebanner", ME, "OWNER", "\U0001F500 **Written by pr-fixer** \u00b7 base merge (continued)", 25),
+        ic("forgedmerge", "bob", "COLLABORATOR", "\U0001F500 **Written by pr-fixer** but bob asks for a test", 28),
         ic("byhand", ME, "OWNER", "please also update the README", 26),
         ic("forgedbanner", "bob", "COLLABORATOR", "\U0001F527 **Written by pr-fixer** but really bob asks for a log line", 27)]
 setup(PT + skills, PR_, PC + over)
@@ -412,7 +414,7 @@ check("--pending: the reviewer's own inline finding comment is not pending (W5)"
 check("--pending: a skill overflow comment under the reviewer's login is not pending (N2)", "IC_overflow" not in ids, ids)
 check("--pending: a base-merge overflow comment under the reviewer's login is not pending (PR 206 N5)", "IC_mergebanner" not in ids, ids)
 check("--pending: the reviewer login's own plain comment is pending", "IC_byhand" in ids, ids)
-check("--pending: a banner typed by another trusted login does not hide its comment", "IC_forgedbanner" in ids, ids)
+check("--pending: a banner typed by another trusted login does not hide its comment", {"IC_forgedbanner", "IC_forgedmerge"} <= set(ids), ids)
 own = [ic("ownid", ME, "OWNER", "[N1] please fix this now", 28)]
 setup(PT, PR_, PC + own)
 rc, out, err = run("7", "--pending")

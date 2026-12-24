@@ -8,9 +8,10 @@
 # Usage: run.sh   (no arguments; TEST_TAG names the scratch directory)
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 ROOT="$(cd "$T/../.." && pwd)"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W"
 PASS=0; FAIL=0; ROWS=()
@@ -198,7 +199,7 @@ check "the fixture is clean again at the end" eval '[ $r = 0 ]'
 # tests/scan/work-*/, a folder name an earlier version of the check left out together with every suite below it.
 tok() { r=0; bash "$F/tests/run-all.sh" --token-scan-only >"$W/out" 2>&1 || r=$?; }
 tok; check "token check: no suite listed -> exit 1" eval '[ $r = 1 ] && has "read nothing"'
-GV="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT"
+GV="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND"
 sh_ok() { printf 'export GH_TOKEN=fake-gh  # x\nunset %s  # x\n' "$GV"; }
 py_ok() { printf 'os.environ["GH_TOKEN"] = "fake-gh"\nfor _v in "%s".split(): os.environ.pop(_v, None)\n' "$GV"; }
 mkdir -p "$F/tests/a/b"; sh_ok >"$F/tests/a/run.sh"; py_ok >"$F/tests/a/t.py"
@@ -222,11 +223,30 @@ done
 sh_ok | awk '{ sub(/  #/, "\t#"); print }' >"$F/tests/a/b/run.sh"
 tok; check "both checks: a tab before the comment -> exit 0" eval '[ $r = 0 ] && has "read 3 suites" && [ "$(grep -c "[^ ]$(printf "\\t")# x$" "$F/tests/a/b/run.sh")" = 2 ]'
 rm -f "$F/tests/a/b/run.sh"
+# PR 207 N5: the text has to open the line, before a tab as before a space.
+sh_ok | awk '{ sub(/  # x$/, ""); print "# " $0 "\t# x" }' >"$F/tests/a/b/run.sh"
+tok; check "both checks: a commented line with a tab after the text -> exit 1, both named" \
+  eval '[ $r = 1 ] && has "tests/a/b/run.sh sets no dummy" && has "tests/a/b/run.sh keeps git"'
+rm -f "$F/tests/a/b/run.sh"
+# PR 207 N1: a suite whose scratch folder is in the checkout needs a ceiling; one that uses mktemp does not (above).
+for s in a/b/run.sh a/b/selftest.sh a/b/t.py; do
+  for k in work state; do
+    case "$s" in
+      *.py) py_ok >"$F/tests/$s"; echo "W = os.path.join(HERE, \"$k-\" + x)" >>"$F/tests/$s"; cl='os.environ["GIT_CEILING_DIRECTORIES"] = HERE' ;;
+      *) sh_ok >"$F/tests/$s"; echo "W=\"\$T/$k-x\"" >>"$F/tests/$s"; cl='export GIT_CEILING_DIRECTORIES="$T"' ;;
+    esac
+    tok; check "ceiling check: $s, a $k- folder, no ceiling -> exit 1, named, with the line to add" \
+      eval '[ $r = 1 ] && has_whole "== tests/$s lets git go up into the checkout; add the line: $cl" && ! has "keeps git"'
+    echo "$cl  # x" >>"$F/tests/$s"
+    tok; check "ceiling check: $s, a $k- folder, with the ceiling -> exit 0" eval '[ $r = 0 ] && has "read 3 suites"'
+    rm -f "$F/tests/$s"
+  done
+done
 # PR 205 N11: git quotes a path that is not ASCII unless it is asked for -z, and the value has an end.
 mkdir -p "$F/tests/ação"; echo "echo no token" >"$F/tests/ação/run.sh"
 tok; check "token check: a non-ASCII folder, no line -> exit 1, named" eval '[ $r = 1 ] && has "tests/ação/run.sh sets no dummy"'
 rm -rf "$F/tests/ação"
-sh_ok | sed 's/ GIT_CONFIG_COUNT//' >"$F/tests/a/b/run.sh"
+sh_ok | sed 's/ GIT_REFERENCE_BACKEND//' >"$F/tests/a/b/run.sh"
 tok; check "git check: one variable missing -> exit 1, named" eval '[ $r = 1 ] && has "tests/a/b/run.sh keeps git"'
 rm -f "$F/tests/a/b/run.sh"; ln -s nowhere "$F/tests/a/b/run.sh"
 tok; check "token check: a link that leads nowhere -> exit 1, named (PR 205 N15)" eval '[ $r = 1 ] && has "tests/a/b/run.sh sets no dummy"'

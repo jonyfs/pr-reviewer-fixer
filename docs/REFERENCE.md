@@ -913,8 +913,11 @@ each in its own scratch directory (`TEST_TAG` names it; `work-*/` and `state-*/`
 start two runs of one suite with different `TEST_TAG` values. `run-all.sh` puts your `TEST_TAG` in
 front of each suite's own tag. Every suite unsets `REVIEW_BLOCK_AT` and `PUSH_GUARD_ALLOW_SENSITIVE`
 when it starts, so a value exported in your shell does not change the results. Every suite also
-sets a dummy `GH_TOKEN` and unsets git's repository variables (`GIT_DIR` and eight more); `run-all.sh`
-refuses a suite without these two lines and prints them. It also
+sets a dummy `GH_TOKEN` and unsets git's repository variables (`GIT_DIR` and ten more), and one whose
+scratch folder is in the checkout sets `GIT_CEILING_DIRECTORIES`; `run-all.sh` refuses a suite without
+the lines it needs and prints them. A `safe.directory` passed through `GIT_CONFIG_COUNT` or
+`GIT_CONFIG_PARAMETERS` is dropped with them: put it in your global git configuration, or in the file
+`GIT_CONFIG_GLOBAL` names. It also
 fails if a file under `.github/` (workflows, scripts, actions), the root
 `install.sh`, a skill's `templates/` or `scripts/`, or `tests/` names a model action or a provider
 API key. The scan reads the files git lists in those places: the tracked ones and the untracked
