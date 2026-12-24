@@ -4,6 +4,7 @@
 # suite --only starts is a stub, so this suite never starts a real suite, itself included (no recursion).
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES  # a git hook sets them, and git would write to its repository
 # A nested call from this suite: run-all refuses to start any suite when RUN_ALL_NESTED is set, so even a
 # broken refusal cannot start this suite again.
 export RUN_ALL_NESTED=1
@@ -26,9 +27,11 @@ mkdir -p "$X/t"
 ( cd "$ROOT" && git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || continue; mkdir -p "$X/t/$(dirname "$f")" && cp -p "$f" "$X/t/$f"; done )
 git -C "$X/t" init -q
-# The stub says which GH_TOKEN it was given, before it sets its own.
-printf '#!/usr/bin/env bash\necho "push-guard stub: given GH_TOKEN=$GH_TOKEN"\nexport GH_TOKEN=fake-gh\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
-only() { r=0; env -u RUN_ALL_NESTED TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
+# The stub says which GH_TOKEN and which GIT_DIR it was given, before it sets its own.
+printf '#!/usr/bin/env bash\necho "push-guard stub: given GH_TOKEN=${GH_TOKEN-none}"\necho "push-guard stub: given GIT_DIR=${GIT_DIR-none}"\nexport GH_TOKEN=fake-gh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' >"$X/t/tests/push-guard/run.sh"
+# The run is started with no GH_TOKEN, as a person's is, and with a GIT_DIR, as a git hook's is.
+git init -q "$X/hook"
+only() { r=0; env -u RUN_ALL_NESTED -u GH_TOKEN GIT_DIR="$X/hook/.git" TEST_TAG="${TEST_TAG:-main}-onlycopy" bash "$X/t/tests/run-all.sh" --only push-guard \
   </dev/null >"$X/out" 2>&1 || r=$?; }
 has() { grep -qE -- "$1" "$X/out"; }
 # PR 167 W1: a shard value that would run no row is refused, never a pass with nothing run. The exit status is 2.
@@ -51,6 +54,7 @@ check "--only push-guard still runs the model-key scan (PR 87 N3)" has "^== no m
 check "--only push-guard still runs the GH_TOKEN check (PR 205 W4)" has "^== the GH_TOKEN check read [0-9]+ suites$"
 check "a suite is given run-all's own dummy, not the one the fakes ask for (PR 205 W4)" \
   eval 'has "^push-guard stub: given GH_TOKEN=run-all-dummy$" && ! has "^push-guard stub: given GH_TOKEN=fake-gh$"'
+check "a suite is given no GIT_DIR, though the run was (PR 205 N18)" has "^push-guard stub: given GIT_DIR=none$"
 check "--only push-guard runs the suite-check.yml check, and the real workflow passes it (PR 87 N4)" \
   has "^== suite-check.yml: pull_request only"
 check "the real workflow matches the sha256 pinned in run-all.sh (PR 87 W2)" \
@@ -61,7 +65,7 @@ check "--only push-guard, one byte added to the fixer's review-cycle.sh -> exit 
 cp -p "$X/rc.bak" "$G"
 S="$X/t/tests/sweep/run.sh"; cp -p "$S" "$X/sweep.bak"; grep -v '^export GH_TOKEN=' "$X/sweep.bak" >"$S"; only
 check "--only push-guard, the token line dropped from another suite -> exit 1, named (PR 205 W4)" \
-  eval '[ $r = 1 ] && has "^== tests/sweep/run.sh sets no dummy GH_TOKEN$"'
+  eval '[ $r = 1 ] && has "^== tests/sweep/run.sh sets no dummy GH_TOKEN; add the line: export GH_TOKEN=fake-gh$"'
 cp -p "$X/sweep.bak" "$S"
 
 # PR 87 N4: suite-check.yml runs the pull request's own code, so run-all holds its trigger, its token scope and the

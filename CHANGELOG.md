@@ -4,6 +4,18 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.40.3
+
+Closes the notes N14 to N19 the PR 205 review left as debt.
+
+- **A test run started by a git hook no longer touches that hook's repository.** With `GIT_DIR` set, a suite's `git init`
+  and `git add` replaced the index of the repository it named, and staged work there was lost. `tests/run-all.sh` and every
+  suite now unset git's repository variables, and `run-all.sh` refuses a suite that does not (N18).
+- The check of the suites names a `run.sh` that is a link to nowhere (N15) and prints the line to add; `AGENTS.md` states
+  the rule (N19). Its tests hold two more cases (N16, N17).
+- The help of `close-feedback.py issue --comment` says exactly which comments by a trusted login are refused: one that opens
+  with the banner of `pr-reviewer` or `pr-fixer`, or with the id of a finding that is, or may be, about security (N14).
+
 ## 0.40.2
 
 - **An issue is filed in the pull request's own repository.** `close-feedback.py issue` read the issues of that repository

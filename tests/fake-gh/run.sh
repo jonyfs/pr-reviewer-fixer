@@ -2,6 +2,7 @@
 # Drives review-cycle.sh and gate-pr-review-state.py against the fake gh. Prints a pass/fail table.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES  # a git hook sets them, and git would write to its repository
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 unset REVIEW_BLOCK_AT REVIEW_GATE_MODE PUSH_GUARD_ALLOW_SENSITIVE
