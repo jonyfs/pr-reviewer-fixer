@@ -13,7 +13,7 @@ PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 R="$W/repo"; mkdir -p "$R"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
-g init -q -b main
+g init -q -b main || exit 1
 printf 'title\nshared line\n' > "$R/doc.md"; g add -A; g commit -qm base
 g update-ref refs/remotes/origin/main HEAD
 g checkout -q -b feat

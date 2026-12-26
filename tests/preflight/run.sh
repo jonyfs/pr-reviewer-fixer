@@ -12,7 +12,7 @@ PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 R="$W/repo"; mkdir -p "$R"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
-g init -q -b main
+g init -q -b main || exit 1
 printf 'plain text\n' > "$R/a.md"; g add -A; g commit -q -m base
 g update-ref refs/remotes/origin/main HEAD
 g checkout -q -b feat
@@ -68,7 +68,7 @@ GH
 chmod +x "$D/bin/gh"
 DR="$D/repo"; mkdir -p "$DR"
 dg() { git -C "$DR" -c user.name=t -c user.email=t@example.com "$@"; }
-dg init -q -b main; printf 'base\n' >"$DR/a.md"; dg add -A; dg commit -q -m base
+dg init -q -b main || exit 1; printf 'base\n' >"$DR/a.md"; dg add -A; dg commit -q -m base
 dg update-ref refs/remotes/origin/main HEAD
 dg checkout -q -b feat/delivery
 dcheck() { ( cd "$DR" && PATH="$D/bin:$PATH" "$@" "$RC" deliver-check main >"$D/out" 2>"$D/err" ); echo $?; }

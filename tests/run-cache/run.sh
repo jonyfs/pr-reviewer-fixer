@@ -16,7 +16,7 @@ PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 R="$W/repo"; mkdir -p "$R/tests"; cp "$SRC" "$R/tests/run-all.sh"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
-g init -q -b main; echo base > "$R/a.md"; g add -A; g commit -qm base
+g init -q -b main || exit 1; echo base > "$R/a.md"; g add -A; g commit -qm base
 key() { bash "$R/tests/run-all.sh" --print-key 2>/dev/null; }
 K0="$(key)"
 check "the key is stable on an unchanged tree" eval '[ -n "$K0" ] && [ "$K0" = "$(key)" ]'
@@ -114,7 +114,7 @@ grep -oE '"\$HERE/[^"]+\.(sh|py)"' "$SRC" | sed 's/^"\$HERE\///; s/"$//' | sort 
 done
 echo base > "$R2/a.md"
 g2() { git -C "$R2" -c user.name=t -c user.email=t@example.com "$@"; }
-g2 init -q -b main; g2 add -A; g2 commit -qm base
+g2 init -q -b main || exit 1; g2 add -A; g2 commit -qm base
 export XDG_CACHE_HOME="$W/xdg2"; CD2="$XDG_CACHE_HOME/pr-reviewer-fixer/run-all"; rm -rf "$XDG_CACHE_HOME"
 KG="$(bash "$R2/tests/run-all.sh" --print-key 2>/dev/null)"
 out="$(EDIT_DURING_RUN=1 bash "$R2/tests/run-all.sh" 2>&1)"; r=$?

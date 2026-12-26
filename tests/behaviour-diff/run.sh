@@ -22,7 +22,7 @@ run() { (cd "$W/repo" && perl -e 'alarm shift; exec @ARGV' 60 bash "$BD" "$@") >
 clean() { [ "$(g worktree list | wc -l | tr -d ' ')" = 1 ] && [ -z "$(ls -A "$W/tmp")" ]; }
 has() { grep -qF -- "$1" "$W/out"; }
 
-g init -q . 2>/dev/null
+g init -q . 2>/dev/null || { echo "cannot make the scratch repository"; exit 1; }
 [ "$(g rev-parse --show-toplevel 2>/dev/null)" = "$W/repo" ] || { echo "cannot make the scratch repository"; exit 1; }
 mkdir -p "$W/repo/src"
 cat >"$W/repo/src/clamp.sh" <<'EOF'
@@ -172,7 +172,7 @@ check "a stdout over the 16 MiB cap -> hashed up to the cap, the cut named in th
 # K2: git hooks are off at worktree add, even a committed post-checkout under a relative core.hooksPath.
 H="$W/hrepo"; mkdir -p "$H/.husky"
 hg() { git -C "$H" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
-hg init -q .
+hg init -q . || exit 1
 printf '#!/bin/sh\necho ran >>"$HOOK_MARK"\n' >"$H/.husky/post-checkout"; chmod +x "$H/.husky/post-checkout"
 echo one >"$H/f"; hg add -A; hg commit -q -m one; H1="$(hg rev-parse HEAD)"
 echo two >"$H/f"; hg commit -q -am two; H2="$(hg rev-parse HEAD)"

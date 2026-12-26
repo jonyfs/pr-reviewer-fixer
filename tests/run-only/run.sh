@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The --only filter of tests/run-all.sh (PR 60, W2): a filter that matches no suite exits 1, an empty word exits 2.
 # Both refusals come before any suite starts. The rows after them (PR 87 N3, N4) run a copy of the tree whose only
-# suite --only starts is a stub, so this suite never starts a real suite, itself included (no recursion).
+# suite --only starts is a stub, so --only never starts a real suite here, itself included (no recursion). The last rows
+# start real suites by hand, in copies, with a `git init` that fails, so each stops at its first repository (PR 207 N1).
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
@@ -23,17 +24,18 @@ check "an empty word in the filter is refused (exit 2)" [ "$r" = 2 ]
 # only: the stub is the one suite that --only push-guard starts there.
 X="$(mktemp -d "${TMPDIR:-/tmp}/run-only-test.XXXXXX")" || { echo "run-only suite: mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$X"' EXIT
+export GIT_CEILING_DIRECTORIES="$X"  # TMPDIR may be inside a checkout
 mkdir -p "$X/t"
 ( cd "$ROOT" && git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || continue; mkdir -p "$X/t/$(dirname "$f")" && cp -p "$f" "$X/t/$f"; done )
-git -C "$X/t" init -q
+git -C "$X/t" init -q || exit 1
 # The stub says, on one line, which GH_TOKEN and which of git's variables it was given, before it sets its own. The list is
 # run-all.sh's own, so a name added there has to be added to HOOK below too (PR 207 N6).
 GV="$(sed -n 's/^GITVARS="\(.*\)"$/\1/p' "$ROOT/tests/run-all.sh")"
 printf '#!/usr/bin/env bash\ng=""; for v in %s; do [ -z "${!v+x}" ] || g="$g $v"; done\necho "push-guard stub: given GH_TOKEN=${GH_TOKEN-none}; git variables:${g:- none}"\nexport GH_TOKEN=fake-gh\nunset %s\necho "push-guard stub: TOTAL: 1 passed, 0 failed"\n' "$GV" "$GV" >"$X/t/tests/push-guard/run.sh"
 # The run is started with no GH_TOKEN, as a person's is, and with every git variable of the list
 # (a pre-commit hook here was given GIT_INDEX_FILE and no GIT_DIR, PR 206 N1). They name a repository of its own.
-git init -q "$X/hook"; HG="$X/hook/.git"
+git init -q "$X/hook" || exit 1; HG="$X/hook/.git"
 HOOK=(GIT_DIR="$HG" GIT_WORK_TREE="$X/hook" GIT_INDEX_FILE="$HG/index" GIT_COMMON_DIR="$HG" GIT_OBJECT_DIRECTORY="$HG/objects"
       GIT_ALTERNATE_OBJECT_DIRECTORIES="$HG/objects" GIT_CONFIG="$HG/config" GIT_CONFIG_PARAMETERS="'a.b=c'" GIT_CONFIG_COUNT=0
       GIT_QUARANTINE_PATH="$HG/objects" GIT_REFERENCE_BACKEND="files://$HG")
@@ -73,7 +75,7 @@ check "--only push-guard, one byte added to the fixer's review-cycle.sh -> exit 
 cp -p "$X/rc.bak" "$G"
 S="$X/t/tests/sweep/run.sh"; cp -p "$S" "$X/sweep.bak"; grep -v '^export GH_TOKEN=' "$X/sweep.bak" >"$S"; only
 check "--only push-guard, the token line dropped from another suite -> exit 1, named (PR 205 W4)" \
-  eval '[ $r = 1 ] && has "^== tests/sweep/run.sh sets no dummy GH_TOKEN; add the line: export GH_TOKEN=fake-gh$"'
+  eval '[ $r = 1 ] && has "^== tests/sweep/run.sh sets no dummy GH_TOKEN; add the line: export GH_TOKEN=fake-gh$" && ! has "push-guard stub"'
 cp -p "$X/sweep.bak" "$S"
 
 # PR 87 N4: suite-check.yml runs the pull request's own code, so run-all holds its trigger, its token scope and the
@@ -153,12 +155,19 @@ pinned "a whitespace-only edit (an empty line after name:)"
 # PR 207 N1: when `git init` fails, a suite whose scratch folder is in the checkout must not work in the checkout.
 mkdir -p "$X/noinit"; RG="$(command -v git)"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != init ] || exit 1; done\nexec "%s" "$@"\n' "$RG" >"$X/noinit/git"; chmod +x "$X/noinit/git"
-tg() { git -C "$X/t" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
-tg add -A; tg commit -qm base; echo "work not committed" >>"$X/t/README.md"; echo new >"$X/t/staged.txt"; tg add staged.txt
-S0="$(tg rev-parse HEAD; tg status --porcelain)"
-PATH="$X/noinit:$PATH" bash "$X/t/tests/preflight/run.sh" >"$X/out" 2>&1; r=$?
-S1="$(tg rev-parse HEAD; tg status --porcelain)"
-check "a suite whose git init fails exits 1 and leaves the checkout as it was (PR 207 N1)" \
-  eval '[ $r = 1 ] && [ "$S0" = "$S1" ] && [ "$(printf "%s\n" "$S0" | wc -l | tr -d " ")" = 3 ]'
+# The second copy has a colon in its path, where git finds no ceiling: there the suite itself has to stop (PR 208 W1).
+tg() { git -C "$C" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
+state() { tg rev-parse HEAD; tg symbolic-ref HEAD; tg for-each-ref; tg status --porcelain; tg diff HEAD; cat "$C/.git/config"; }
+C="$X/t"; tg add -A; tg commit -qm base; cp -Rp "$X/t" "$X/a:b"
+for C in "$X/t" "$X/a:b"; do
+  echo "work not committed" >>"$C/README.md"; echo new >"$C/staged.txt"; tg add staged.txt
+  for s in preflight merge-integration release run-cache tool-step proof-check behaviour-diff remote-review context-pack context-check scan; do
+    S0="$(state)"
+    ( cd "$C" && PATH="$X/noinit:$PATH" bash "tests/$s/run.sh" ) >"$X/out" 2>&1; r=$?
+    S1="$(state)"
+    check "$s, started in ${C##*/} with a git init that fails: exit 1, no row, the checkout as it was" \
+      eval '[ $r = 1 ] && [ "$S0" = "$S1" ] && [ "$(tg status --porcelain | wc -l | tr -d " ")" = 2 ] && ! has "TOTAL"'
+  done
+done
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

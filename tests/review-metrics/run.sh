@@ -724,7 +724,7 @@ jqk "suppress --report: a unit the report's mandatory_units lists is never suppr
 # --floor BASE HEAD: path-floor.sh over a real git range. The second commit adds a Terraform file.
 G="$W/floorgit"
 mkdir -p "$G" && git -C "$G" init -q && git -C "$G" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one \
-  && mkdir -p "$G/infra" && : >"$G/infra/main.tf" && git -C "$G" add infra && git -C "$G" -c user.name=t -c user.email=t@t commit -q -m two
+  && mkdir -p "$G/infra" && : >"$G/infra/main.tf" && git -C "$G" add infra && git -C "$G" -c user.name=t -c user.email=t@t commit -q -m two || exit 1
 (cd "$G" && bash "$RM" suppress --json $SP --report "$R/draft.md" --floor HEAD~1 HEAD) >"$W/supg.json" 2>"$W/supg.err"; rc=$?
 [ "$rc" = 0 ] && row "suppress --floor BASE HEAD: exit 0 in a git checkout" ok || row "suppress --floor BASE HEAD: exit 0 in a git checkout" bad "exit $rc: $(cat "$W/supg.err")"
 jqk "suppress --floor BASE HEAD: the .tf file the range adds makes reliability mandatory, so it is kept" "$W/supg.json" \

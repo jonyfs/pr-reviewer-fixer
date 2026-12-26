@@ -53,7 +53,7 @@ pick_ul() { local all; all="$(cat)"
   printf '%s\n' "$all" | grep -iE '^(en_US|C)\.utf-?8$' | head -n 1 | grep . || printf '%s\n' "$all" | grep -iE 'utf-?8' | head -n 1; }
 UL="$(locale -a 2>/dev/null | pick_ul)"
 [ -n "$UL" ] || { UL=C; [ "$SHARD_I" != 1 ] || ROWS+=("SKIP | no UTF-8 locale on this host: the U+2028, mañana and bash 3.2 rows cannot fail here"); }
-g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q; g checkout -q -b main; }
+g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q && g checkout -q -b main; } || exit 1
 mkdir -p "$W/repo/src" "$W/repo/tests"
 echo a >"$W/repo/src/a.ts"; echo b >"$W/repo/src/b.ts"
 g add -A; g commit -q -m base

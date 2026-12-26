@@ -24,7 +24,7 @@ has() { grep -q -- "$1" "$W/out"; }
 eq() { [ "$1" = "$2" ]; }
 
 # ---- the repository: base, then a fix commit on top, and a side commit off base ----------------
-g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q; g checkout -q -b main; }
+g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q && g checkout -q -b main; } || exit 1
 mkdir -p "$W/repo/tests" "$W/repo/other"
 printf 'echo hello\nexit 0\n' >"$W/repo/tests/pass.sh"
 printf 'echo broken >&2\nexit 3\n' >"$W/repo/tests/fail.sh"

@@ -30,7 +30,7 @@ says() { local n="$1" f="$2" want="$3" fake="$4" got; shift 4
   [ "$got" = "$want" ] && ok || bad "fake: $n: expected [$want], got [$got]"; }
 R="$W/repo"; mkdir -p "$R" "$W/bin" "$W/nobin"
 g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
-g init -q
+g init -q || exit 1
 # the interpreter itself, not a pyenv shim: a shim puts its own bin folder (with a real ruff) ahead of the fakes
 PY="$(python3 -c 'import sys; print(sys.executable)')"
 
@@ -288,7 +288,7 @@ out=$(PATH="$W/nobin:/usr/bin:/bin" "$PY" "$T" run "$HEAD" "$HEAD")
 # ---- review of 0.33.0 pass 1: each row fails without its fix
 R2="$W/repo2"; mkdir -p "$R2/.github/workflows" "$W/bin2"
 g2() { git -C "$R2" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
-g2 init -q
+g2 init -q || exit 1
 cat > "$R2/.github/workflows/ci.yml" <<'EOF'
 jobs:
   l:
@@ -372,7 +372,7 @@ hasnt "no silent git failure"                 "$out" "tool-error git"
 # ---- review of 0.33.0 pass 2 notes
 R3="$W/repo3"; mkdir -p "$R3/.github/workflows"
 g3() { git -C "$R3" -c user.email=t@t -c user.name=t -c commit.gpgsign=false -c core.autocrlf=false "$@"; }
-g3 init -q
+g3 init -q || exit 1
 cat > "$R3/.github/workflows/ci.yml" <<'EOF'
 jobs:
   l:

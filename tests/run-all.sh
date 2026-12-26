@@ -91,7 +91,10 @@ model_key_scan() {
 # nowhere is not. The same check asks for the line that unsets GITVARS, for the same reason. Its limit: it proves that the
 # line is in the file, not that it runs, or that it runs before the first git or gh call (PR 206 N7).
 # A suite whose scratch folder is in the checkout also needs a ceiling: without one, git goes up into the checkout when
-# a `git init` there fails, and the suite's `git reset --hard` then takes uncommitted work with it (PR 207 N1).
+# a `git init` there fails, and the suite's `git reset --hard` then takes uncommitted work with it (PR 207 N1). git does not
+# find the ceiling when the checkout is reached in another letter case or its path holds a colon, so each suite also stops at a
+# `git init` that fails (PR 208 W1). The limit of this check: it knows a scratch folder only as `$T/work-`, `$T/state-` or the
+# same through os.path.join(HERE, ...), and it does not look for the stop (PR 208 N3).
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
 has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
 token_scan() {
@@ -222,6 +225,9 @@ elif [ -z "${RUN_ONLY:-}" ]; then
     exit 0
   fi
 fi
+# Before any suite starts, so a suite without one of the lines never runs (PR 208 N4).
+token_scan
+[ "$fail" = 0 ] || { echo "run-all: no suite was started" >&2; exit 1; }
 started=0
 start() {
   local n="$1" pat keep="" words
@@ -606,7 +612,6 @@ for check in \
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
-token_scan
 # 0.25.2 execution rules. Each dispatch call in the skills passes its model, its effort and its profile, and never
 # inherits; the fixers name a dispatch call; every file that holds a dispatch call or a brief names the read-only
 # probe profile; the probe brief keeps writes inside the scratchpad; the matrix date is not older than its sources.

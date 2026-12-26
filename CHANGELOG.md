@@ -10,8 +10,9 @@ Closes the notes N1 to N8 the PR 207 review left as debt.
 
 - **A test suite no longer works in the checkout when its `git init` fails.** From a `pre-receive` hook `git init` fails, and
   `tests/preflight` then committed and ran `git reset --hard` in the checkout around it, so uncommitted work was lost. The
-  suites unset `GIT_QUARANTINE_PATH`, and every suite whose scratch folder is in the checkout sets a ceiling git does not
-  pass. `tests/run-all.sh` refuses such a suite without one (N1).
+  suites unset `GIT_QUARANTINE_PATH`, each stops at a `git init` that fails, and every suite whose scratch folder is in the
+  checkout sets a ceiling too, which git does not find when the path of the checkout holds a colon or is written in another
+  letter case. `tests/run-all.sh` checks the suites before it starts any, and starts none when a line is missing (N1).
 - The suites unset `GIT_REFERENCE_BACKEND` too (N8). A `safe.directory` given through git's configuration variables is
   dropped with them, and `docs/REFERENCE.md` says where to put it (N3).
 - `fetch-feedback.py` and `references/pr-protocol.md` name all three banners (N2).

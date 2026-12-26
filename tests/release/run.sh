@@ -20,7 +20,8 @@ check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name"
 # A repository at version 1.2.3 with a CHANGELOG entry; SHA is its head, OTHER an older commit.
 R="$W/repo"; mkdir -p "$R"
 (
-  cd "$R" && git init -q && git config user.email t@t && git config user.name t
+  { cd "$R" && git init -q; } || exit 1  # or the commits below land in the repository the suite was started from
+  git config user.email t@t; git config user.name t
   echo base >f && git add -A && git commit -qm base
   printf '1.2.3\n' >VERSION
   for s in pr-reviewer pr-fixer; do
@@ -28,7 +29,7 @@ R="$W/repo"; mkdir -p "$R"
   done
   printf '# Changelog\n\n## 1.2.3\n\n- the notes of 1.2.3\n\n## 1.2.2\n\n- older\n' >CHANGELOG.md
   git add -A && git commit -qm release
-) >/dev/null 2>&1
+) >/dev/null 2>&1 || { echo "cannot make the scratch repository"; exit 1; }
 SHA="$(git -C "$R" rev-parse HEAD)"; OTHER="$(git -C "$R" rev-parse HEAD~1)"
 ARC="pr-reviewer-fixer-1.2.3.tar.gz"
 

@@ -220,7 +220,7 @@ rm -rf "$OUTSIDE"; mkdir -p "$OUTSIDE"; "$RC" export-audit 7 --out "$OUTSIDE/rec
 check "export-audit --out a plain directory outside the repository -> refused (N3 of #26)" \
   eval '[ $r != 0 ] && grep -q "outside the repository top level" "$W/err" && [ -z "$(ls -A "$OUTSIDE")" ]'
 # A checkout whose committed `docs` is a link: the default docs/compliance-records goes through it.
-rm -rf "$W/docslink"; mkdir -p "$W/docslink"; git -C "$W/docslink" init -q
+rm -rf "$W/docslink"; mkdir -p "$W/docslink"; git -C "$W/docslink" init -q || exit 1
 ln -s "$OUTSIDE" "$W/docslink/docs"; git -C "$W/docslink" add docs
 git -C "$W/docslink" -c user.name=t -c user.email=t@example.com commit -q -m "docs is a link"
 rm -rf "$OUTSIDE"; mkdir -p "$OUTSIDE"; (cd "$W/docslink" && "$RCABS" export-audit 7) >/dev/null 2>"$W/err"; r=$?
@@ -1000,7 +1000,7 @@ check "screen --file on a missing file -> 2 (S3)" eq "$r" 2
 # I53: --staged screens the added lines of the index, --patch those of a given diff. Each hit is
 # `path:line kind`, the value never printed.
 SR="$W/screen-repo"; rm -rf "$SR"; mkdir -p "$SR"; sg() { git -C "$SR" -c user.name=t -c user.email=t@example.com "$@"; }
-sg init -q; printf 'old %s\n' "$gh_tok" >"$SR/old.txt"; printf 'a\n' >"$SR/a.py"; sg add -A; sg commit -q -m base
+sg init -q || exit 1; printf 'old %s\n' "$gh_tok" >"$SR/old.txt"; printf 'a\n' >"$SR/a.py"; sg add -A; sg commit -q -m base
 (cd "$SR" && "$RCABS" screen --staged) >"$W/out" 2>&1; r=$?
 check "screen --staged with nothing staged -> 0 (I53)" eq "$r" 0
 printf 'a\nkey = "%s"\n' "$aws_key" >"$SR/a.py"; sg add a.py
@@ -1210,7 +1210,7 @@ pg="$W/pfrepo"; rm -rf "$pg"; mkdir -p "$pg"
   && echo x >Dockerfile && echo x >sub/action.yaml && echo x >db/migrations/001.sql && echo x >lib/Auth/token.py \
   && echo x >src/crypto.ts && echo x >package.json && echo x >requirements-dev.txt && echo x >go.sum \
   && echo x >docs/authors.md && echo x >src/b.ts && git add -A && git commit -qm change \
-  && git mv src/a.ts .github/workflows/moved.yml && git commit -qm move ) >/dev/null 2>&1
+  && git mv src/a.ts .github/workflows/moved.yml && git commit -qm move ) >/dev/null 2>&1 || exit 1
 ( cd "$pg" && "$PF" HEAD~2 HEAD ) >"$W/pf.out" 2>&1; r=$?
 pfhas() { grep -qxF "$1" "$W/pf.out"; }
 check "path-floor: workflows, actions, CODEOWNERS, skills, .claude, .mcp.json, Dockerfile, action.yaml -> security max (I50)" \
@@ -1277,7 +1277,7 @@ check "policy: more than 512 rules is refused with exit 2" eq "$rcb" 2
 # git mode: the policy is the base's, never the head's.
 GR="$W/polrepo"; rm -rf "$GR"; mkdir -p "$GR/.github" "$GR/db"
 gq() { git -C "$GR" -c user.name=t -c user.email=t@example.com "$@"; }
-gq init -q -b main; printf '%s' "$POL_OK" >"$GR/.github/review-policy.json"; printf 'x\n' >"$GR/README.md"; gq add -A; gq commit -q -m base
+gq init -q -b main || exit 1; printf '%s' "$POL_OK" >"$GR/.github/review-policy.json"; printf 'x\n' >"$GR/README.md"; gq add -A; gq commit -q -m base
 BASE_SHA="$(gq rev-parse HEAD)"
 gq checkout -q -b head1; mkdir -p "$GR/db"; printf 'select 1;\n' >"$GR/db/q.sql"; gq add -A; gq commit -q -m "adds a sql file"
 o="$(cd "$GR" && bash "$PF" "$BASE_SHA" head1 2>/dev/null)"; rcb=$?
@@ -1333,7 +1333,7 @@ check "level: a rule with only a level (no units) is valid and adds no floor row
 # lint-report: the report may run deeper than the policy asks, never shallower
 LR="$W/lvrepo"; rm -rf "$LR"; mkdir -p "$LR/.github"
 lq() { git -C "$LR" -c user.name=t -c user.email=t@example.com "$@"; }
-lq init -q -b main; printf '%s' "$LP" >"$LR/.github/review-policy.json"; printf 'x\n' >"$LR/README.md"; lq add -A; lq commit -q -m base; LB="$(lq rev-parse HEAD)"
+lq init -q -b main || exit 1; printf '%s' "$LP" >"$LR/.github/review-policy.json"; printf 'x\n' >"$LR/README.md"; lq add -A; lq commit -q -m base; LB="$(lq rev-parse HEAD)"
 lq checkout -q -b codeh; mkdir -p "$LR/db"; printf 'select 1;\n' >"$LR/db/q.sql"; lq add -A; lq commit -q -m code
 lq checkout -q main; lq checkout -q -b doch; mkdir -p "$LR/docs"; printf 'hello\n' >"$LR/docs/a.md"; lq add -A; lq commit -q -m docs
 LFB='```findings\nversion: 1\ncounts: {critical: 0, warning: 0, note: 0}\nmandatory_units:\n  - {unit: data-integrity, effort: max, status: run}\nfindings: []\n```\n'
@@ -1716,7 +1716,7 @@ check "wait-head: a non-numeric call timeout -> refused" eval '[ $r = 1 ]'
 
 # base-scanner: prints a folder with the base's scanner, script and gate; a base that is not fetched is refused
 BS="$W/bs-repo"; rm -rf "$BS"; mkdir -p "$BS/.agents/skills/pr-reviewer/scripts"
-git -C "$BS" init -q -b main
+git -C "$BS" init -q -b main || exit 1
 for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py; do cp "$(dirname "$RCABS")/$f" "$BS/.agents/skills/pr-reviewer/scripts/"; done
 git -C "$BS" add -A && git -C "$BS" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BS" update-ref refs/remotes/origin/main HEAD
 (cd "$BS" && "$RCABS" base-scanner main >"$W/bs.out" 2>&1); r=$?
@@ -1742,7 +1742,7 @@ check "delta: with no trusted login, a delta is refused (exit 1)" eval '[ $r = 1
 # descend, an absent verdict head and an absent head each give a full pass or a refusal, never a range
 DR="$W/delta-repo"; rm -rf "$DR"; mkdir -p "$DR"
 dg() { git -C "$DR" -c user.name=t -c user.email=t@example.com "$@"; }
-dg init -q -b main
+dg init -q -b main || exit 1
 echo a > "$DR/f.md"; dg add -A; dg commit -q -m c1; C1=$(dg rev-parse HEAD)
 echo b >> "$DR/f.md"; dg commit -qam c2; C2=$(dg rev-parse HEAD)
 dg checkout -q -b side "$C1"; echo s > "$DR/s.md"; dg add -A; dg commit -qm side

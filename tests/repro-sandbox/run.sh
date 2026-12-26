@@ -70,7 +70,7 @@ has() { grep -qF -- "$1" "$2"; }
 # ---- a fixture repository: the bug at the first commit, fixed at the second -----------------------
 G=(env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -c user.name=t -c user.email=t@e -c init.defaultBranch=main)
 mkdir -p "$W/src"
-"${G[@]}" -C "$W/src" init -q
+"${G[@]}" -C "$W/src" init -q || exit 1
 printf 'echo "parsing an expired token"\nexit 1\n' >"$W/src/test.sh"
 "${G[@]}" -C "$W/src" add test.sh; "${G[@]}" -C "$W/src" commit -qm bug
 BUG="$("${G[@]}" -C "$W/src" rev-parse HEAD)"

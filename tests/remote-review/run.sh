@@ -12,7 +12,7 @@ g() { git -c user.email=t@t -c user.name=t "$@"; }
 
 # A remote "GitHub" repository: main, and a feature branch with one commit.
 g init -q -b main "$W/src" && (cd "$W/src" && echo a > a.txt && g add . && g commit -qm base && \
-  g checkout -q -b feature && echo b > b.txt && g add . && g commit -qm "feature change")
+  g checkout -q -b feature && echo b > b.txt && g add . && g commit -qm "feature change") || exit 1
 g clone -q --bare "$W/src" "$W/origin.git" 2>/dev/null
 REMOTE="$W/origin.git"
 FEAT_BEFORE="$(git -C "$REMOTE" rev-parse feature)"

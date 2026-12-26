@@ -271,7 +271,7 @@ GD="$W/git"; mkdir -p "$GD"
 gt() { git -c user.name=golden -c user.email=golden@example.invalid -c commit.gpgsign=false \
          -c core.hooksPath=/dev/null -c init.defaultBranch=main "$@"; }
 mk() { GIT_AUTHOR_DATE="$2" GIT_COMMITTER_DATE="$2" gt -C "$1" commit -q --allow-empty -m "$3"; } # repo date message
-gt init -q --bare "$GD/origin.git"; gt init -q "$GD/src"
+gt init -q --bare "$GD/origin.git" || exit 1; gt init -q "$GD/src" || exit 1
 mk "$GD/src" 2026-10-01T00:00:00Z c1; mk "$GD/src" 2026-10-02T00:00:00Z c2
 gt -C "$GD/src" push -q "$GD/origin.git" HEAD:refs/heads/main
 gt clone -q "$GD/origin.git" "$GD/clone" 2>/dev/null      # the clone's origin/main stops at c2
