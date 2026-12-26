@@ -436,7 +436,7 @@ open pull request only: `status` and `budget` also answer for a merged or closed
 
 1. **Failing checks.** Wait at most 10 minutes until `gh pr checks <pr> --json name,bucket` lists no `pending` check;
    if one still is, say so and go on. Then run `triage-pr.sh <pr>` (it ships with `pr-fixer`) and keep its
-   `failing_checks`. A `skip_reason` other than `draft` stops this section: say which (`opted-out` does not when the person named this pull request). Exit 2: say the checks could not be read.
+   `failing_checks`. A `skip_reason` other than `draft` stops this section: say which (`opted-out` does not when the person named this pull request, unless `live_label` is set: a pass or a correction is in flight, so wait). Exit 2: say the checks could not be read.
 2. **Feedback.** Run `fetch-feedback.py <pr> --pending > pending.json` (it ships with `pr-fixer`). It lists what nobody has
    answered: a review thread with no fixer reply since, and a review (CHANGES_REQUESTED or COMMENTED) or issue
    comment that no trusted `pr-fixer-closure` names by url. `action` says what the fixer may do with each:

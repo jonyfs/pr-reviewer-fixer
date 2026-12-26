@@ -232,7 +232,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    a new blocking finding appear (a CRITICAL, or a WARNING with a `scenario:` under
    `REVIEW_BLOCK_AT=warning`, including one the correction introduced). Every prior blocking
    finding ends in one of the three states above. Every other observation is declared debt and
-   never reopens the list.
+   never reopens the list. Copy each `pre-existing` entry of the last report into this one.
    After `max_review_cycles` (5) cycles without converging, `scripts/review-cycle.sh budget` says
    `ask`: the next cycle does not start, and the review loop agent asks the person in the session
    (`continue N` or `stop`). `stop` or no answer runs `review-cycle.sh halt`, and the PR stays

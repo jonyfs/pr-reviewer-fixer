@@ -1,6 +1,6 @@
 # Drives close-feedback.py against the fake gh. No network, no model.
 # Usage: t.py <pr-fixer scripts dir>
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
@@ -191,6 +191,15 @@ def crit(status, dim="reliability"):
 for n, st in enumerate(("", "    status: open\n", "    status: refused-rejected\n", "    status: verified\n")):
     no_source("s40-%d" % n, "a CRITICAL of this change (%s) -> refused" % (st.strip() or "no status"), "fixed, never filed", "--finding", "C1", comments=[crit(st)])
 no_source("s41", "a pre-existing security CRITICAL -> refused", "public", "--finding", "C1", comments=[crit("    status: pre-existing\n", "Security")])
+for n, dim in enumerate(("authorization", "secrets", "data protection")):
+    no_source("s43-%d" % n, "a pre-existing CRITICAL of the dimension %r -> refused" % dim, "may be about security", "--finding", "C1",
+              comments=[crit("    status: pre-existing\n", dim)])
+@row
+def f():
+    here = os.path.dirname(CF)
+    lists = [re.search(r'PUBLIC_DIMENSIONS = set\("""(.*?)"""', open(os.path.join(here, n), encoding="utf-8").read(), re.S)
+             for n in ("close-feedback.py", "review-cycle.sh")]
+    return "the public dimensions are the same list as lint-report's", all(lists) and lists[0].group(1) == lists[1].group(1), lists
 @row
 def f():
     k = Case("s42", comments=[crit("    status: pre-existing\n")]).issue("--finding", "C1")

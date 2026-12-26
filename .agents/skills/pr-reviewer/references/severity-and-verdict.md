@@ -21,7 +21,8 @@ of a stance that found nothing goes first. The marker counts the notes listed. A
 folded into another or turned into a note to fit: the cap is on notes only. `lint-report` refuses a sixth open note.
 
 On a later pass the open notes already listed keep their place and their ids, and a new one is added only while there
-is room.
+is room. A report from before this limit may list more than five: keep the five that matter most, with their ids, and
+count the others in `Notes omitted:`. The earlier report still holds them.
 
 ### Defects the base already has
 
@@ -31,10 +32,12 @@ or show the same lines at base. It counts toward nothing, so a CRITICAL of this 
 
 It is an ordinary finding, and counts, when the change adds the line, removes what guarded it, makes it reachable, calls
 it in a new way, or spreads it. When in doubt it is ordinary. `lint-report` refuses the status on a line the change adds
-or beside one it removes; the rest is yours to judge, since a script cannot see a new caller.
+or beside one it removes and does not replace, and for a path that is not a file of the head commit, spelled as git does.
+The rest is yours to judge: a script sees neither a new caller nor a guard replaced by a line that guards nothing.
 
 A security, dependency or privacy defect of this kind never goes in the report, which is public, and never gets this
-status: tell a person in the session, and say in the coverage note only that something was escalated to a person.
+status: tell a person in the session, and say in the coverage note only that something was escalated to a person. `lint-report`
+accepts the status only under a dimension it knows to be safe in public, so `authorization` or `secrets` is refused too.
 
 ### Project invariants are read, not assumed
 

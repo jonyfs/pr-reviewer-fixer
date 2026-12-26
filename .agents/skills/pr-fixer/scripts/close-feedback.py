@@ -33,7 +33,8 @@ ISSUE. One issue per source, written by the fixer in its own words:
   --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head, or a CRITICAL whose status is
                   pre-existing (any other CRITICAL is fixed, never filed). A finding of the
                   security, dependencies, supply chain or privacy dimension, with none, or with an owasp or cwe
-                  field, is refused: an issue is public
+                  field, is refused: an issue is public. A pre-existing one is refused under any dimension that
+                  is not known to be safe in public
 A check that reports a security problem is not refused, since its name does not say so: never file one.
 The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
 anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
@@ -203,13 +204,23 @@ def finding(pr, authors, value):
     return newest, entry
 
 
+# The words the dimension of a pre-existing finding may be made of. The same list is in review-cycle.sh (lint-report);
+# tests/close-feedback compares the two.
+PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
+    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
+    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility and""".split())
+
+
 def may_be_public(value, entry):
     """Refuses a finding that is, or may be, about security: an issue is public."""
     if not entry.get("dimension"):
         raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
     if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
+    unknown = set(re.split(r"[\W_]+", entry["dimension"].lower())) - {""} - PUBLIC_DIMENSIONS
+    if (re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry
+            or entry.get("status") == "pre-existing" and unknown):
         raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
 
 

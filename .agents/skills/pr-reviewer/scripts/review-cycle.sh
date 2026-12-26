@@ -2482,8 +2482,11 @@ PY
 # floor makes mandatory as run. Nothing here posts or labels.
 #
 # `status: pre-existing` marks a defect the base already has. It may name a file outside the diff and is not
-# counted, so it is refused on a line the change adds or beside one it removes, without a `scenario:`, and for a
-# security, dependency or privacy dimension (this report is public). A status outside the vocabulary is refused.
+# counted, so it is refused on a line the change adds or beside one it removes and does not replace, without a
+# `scenario:`, for a path that is not, letter for letter, a file of the head commit (another spelling would miss the
+# diff), and for any `dimension:` not known to be safe in public (this report is). The head commit is read from the
+# local repository: `git fetch` it first, or this is exit 2, as it is with `--files`, which names no head.
+# A status outside the vocabulary is refused.
 # At most five open notes are listed; `Notes omitted: N.` says how many were left out.
 #
 # The floor comes from a structured file list, never from diff text: with a pull request number, the
@@ -2590,8 +2593,8 @@ cmd_lint_report() {
     echo "  - ${block#review-cycle: }"
     return 1
   fi
-  X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
-import json, os, re, sys
+  X_PR="$pr" X_HEAD="$fhead" X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
+import json, os, re, subprocess, sys
 
 report = open(os.environ["X_REPORT"], encoding="utf-8", errors="replace").read()
 # Only \n ends a line, as in git (path-floor.sh splits the same way): splitlines() would also break
@@ -2700,15 +2703,45 @@ def principle_name(text):
 STATUSES = ("open", "verified", "refused-accepted", "refused-rejected", "not-applicable", "pre-existing")
 
 
-def pre_existing(fid, f):
+# The words a `dimension:` may be made of when the entry is public and nobody counts it. A list of what is safe, not
+# of what is not: `authorization`, `secrets` or `data protection` is refused without being named here. The same list is
+# in close-feedback.py; tests/close-feedback compares the two.
+PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
+    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
+    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility and""".split())
+
+
+def head_files():
+    """The paths of the head commit as git spells them. Exit 2 when they cannot be read, never an empty list."""
+    def out(*argv):
+        try:
+            r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    pr, head = os.environ.get("X_PR"), os.environ.get("X_HEAD") or ""
+    if pr:
+        head = out("gh", "pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid").strip()
+    names = out("git", "ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head and head[0] != "-" else ""
+    if not names:
+        print("review-cycle: a `status: pre-existing` entry is checked against the files of the head commit, and %s. INCONCLUSIVE"
+              % ("%s is not in this repository: run `git fetch origin refs/pull/%s/head`" % (head or "the head", pr) if pr
+                 else "it could not be read: give a pull request number, or --base and --head"), file=sys.stderr)
+        sys.exit(2)
+    return set(names.split("\0")) - {""}
+
+
+def pre_existing(fid, f, files):
     """A defect the base already has. It is not counted, so what makes it one is checked, not taken on trust."""
     out = []
     dim = (f.get("dimension") or "").lower()
     if not dim:
         out.append("%s: a pre-existing entry needs a `dimension:`, since a security one never goes in this public report" % fid)
-    elif re.search("security|dependenc|supply|privacy", dim) or "owasp" in f or "cwe" in f:
+    elif not set(re.split(r"[\W_]+", dim)) - {""} <= PUBLIC_DIMENSIONS or "owasp" in f or "cwe" in f:
         out.append("%s: a security, dependency or privacy defect already on the base goes to a person in the session, never "
-                   "in this public report; when the change made it reachable, it is an ordinary finding" % fid)
+                   "in this public report; when the change made it reachable, it is an ordinary finding. When it is none of "
+                   "these, name a dimension of dimensions.md" % fid)
     if not f.get("scenario"):
         out.append("%s: a pre-existing entry needs a `scenario:` that fails on the base commit too" % fid)
     path, lm = f.get("file"), re.fullmatch(r"(\d+)(?:-(\d+))?", f.get("line") or "", re.ASCII)
@@ -2717,6 +2750,9 @@ def pre_existing(fid, f):
         return out
     if path in deleted:
         out.append("%s: %s is deleted by this change, so nothing in it is pre-existing" % (fid, path))
+    elif path not in files:
+        out.append("%s: `%s` is not a file of the head commit; write the path as git does, from the root of the repository, "
+                   "and the new name of a renamed file" % (fid, path))
     lo, hi = int(lm.group(1)), int(lm.group(2) or lm.group(1))
     if lo > hi:
         out.append("%s: line range '%s' runs backwards; write the lower line first" % (fid, f["line"]))
@@ -2727,6 +2763,7 @@ def pre_existing(fid, f):
 
 
 problems = []
+files = head_files() if any(f.get("status") == "pre-existing" for f in entries) else set()
 for f in entries:
     fid = f["id"]
     # `repro:` is optional evidence from repro-sandbox.sh; when written it is one of three words.
@@ -2741,7 +2778,7 @@ for f in entries:
     if (f.get("status") or "open") in ("not-applicable",):
         continue
     if f.get("status") == "pre-existing":
-        problems += pre_existing(fid, f)
+        problems += pre_existing(fid, f, files)
         continue
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):
@@ -3157,13 +3194,13 @@ cmd_next() {
   return 0
 }
 
-# Creates the six labels, or updates them in place: `--force` makes `gh label create` overwrite the
+# Creates the seven labels, or updates them in place: `--force` makes `gh label create` overwrite the
 # colour and description of a label that already exists, so running this twice is the same as
 # running it once. It needs no pull request, only a repository `gh` can resolve. Every
 # `gh pr edit --add-label` above fails on a label the repository does not have, which is why their
 # refusals point here.
 #
-# Exit 0 when all six were written, 2 when any one was not: `gh` offline, no token, or a token
+# Exit 0 when all seven were written, 2 when any one was not: `gh` offline, no token, or a token
 # without permission to write labels. A partial run says which labels it could not write.
 cmd_ensure_labels() {
   local failed="" spec name color desc

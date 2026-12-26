@@ -196,9 +196,10 @@ sequenceDiagram
   `review-cycle.sh findings-block` subcommand, which the fixer's `push-guard.sh` also uses. A diff it
   cannot read a path from makes the floor unknown, never empty.
 - Lists a defect the base already has apart, as `status: pre-existing`: it is not counted and does not
-  block. `lint-report` refuses that status on a line the change adds or beside one it removes, without a
-  `scenario:`, and for a security, dependency or privacy defect, which goes to a person in the session
-  because the report is public. After a `PASSED` verdict the fixer files each one as an issue.
+  block. `lint-report` refuses that status on a line the change adds or beside one it removes and does not
+  replace, without a `scenario:`, for a path that is not a file of the head commit, and under any dimension
+  not known to be safe in public: a security, dependency or privacy defect goes to a person in the
+  session, because the report is public. It reads the head commit from the local repository. After a `PASSED` verdict the fixer files each one as an issue.
 - Publishes the verdict through `scripts/review-cycle.sh`, which binds it to the head commit. When
   the verdict is `PASSED` and the pull request is a draft, the script marks it ready for review.
 - Runs a tool step before the agents with `scripts/tool-step.py`: which linters the repository configures

@@ -45,7 +45,7 @@ The loop is dispatched by the review loop agent in the person's session, as desc
 
 ## Install
 
-- Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the six `review:*`
+- Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the seven `review:*`
   labels, needs no PR number, and is safe to repeat.
 - Set `REVIEW_MARKER_AUTHORS` to the login the session publishes as (`gh api user --jq .login`).
   Also set it as a repository variable for the gate.

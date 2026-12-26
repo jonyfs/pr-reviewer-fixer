@@ -61,6 +61,7 @@ meaning survives a client that does not draw the emoji.
 | Done or confirmed | ✅ met, ✅ verified, ✅ refused-accepted, ✅ closed, ✅ resolved, ✅ run, ✅ granted |
 | Not done or contested | ⏳ open, ❌ refused-rejected, 🚫 refused, 🔶 escalated |
 | Does not apply | ⚪ not applicable |
+| Not counted | ⚪ already on the base |
 | Section icons | 📖 reading guide, 🎯 conditions, 🧭 coverage, 🔁 prior findings, 📈 history, 🧾 checkpoints, 📁 files |
 
 Alert: `[!TIP]` over a PASSED verdict, a closure with nothing refused or escalated, or a merge with

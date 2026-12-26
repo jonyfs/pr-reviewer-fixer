@@ -181,7 +181,7 @@ The summary is what a person reads first, so it follows one template, in this or
 | Field | Value |
 |---|---|
 | **Verdict** | ⛔ BLOCKED |
-| **Counts** | 🔴 1 critical · 🟡 6 warnings · 🔵 11 notes |
+| **Counts** | 🔴 1 critical · 🟡 6 warnings · 🔵 5 notes |
 | **Head** | `c3d204a` |
 | **Next** | pr-fixer, cycle 1 |
 ```
@@ -257,6 +257,9 @@ On any pass an entry may carry `status: pre-existing`: a defect the base already
 
 In the person-facing part these go in a group of their own after the notes, `### ⚪ Already on the base (not counted)`,
 with the columns of the notes table. After a PASSED verdict `pr-fixer` files each as an issue; it never fixes one here.
+It reads them only from the PASSED report at the head, so every later pass copies these entries from the last report, with
+their ids, and leaves one out only when it no longer fails or has become an ordinary finding. `lint-report` compares `file` with the
+files of the head commit in the local repository, so fetch that commit first.
 
 The fixer's closure comment uses a smaller vocabulary per finding: `closed`, `refused`,
 `escalated`, or `open` (not reached). `refused` is the fixer's claim; only the reviewer turns it into

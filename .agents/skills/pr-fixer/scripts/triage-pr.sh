@@ -23,7 +23,8 @@
 #                                   closed, opted-out (a person set review:off), draft,
 #                                   fork-without-edit, extension-halted,
 #                                   live-label, recent-fixer-commit
-#   live_label                    the review:running or review:fixing label behind live-label
+#   live_label                    the review:running or review:fixing label behind live-label;
+#                                   also set beside opted-out, which would hide it
 #
 # EXIT CODES. 0 whenever it printed an answer, including every skip. 2 when gh or node is missing,
 # the argument is not a PR number, or gh cannot read the pull request (offline, no access, no such
@@ -178,7 +179,7 @@ process.stdout.write(JSON.stringify({
   state: p.state, draft: !!p.isDraft, isCrossRepository: !!p.isCrossRepository,
   mergeable: p.mergeable || "UNKNOWN", mergeStateStatus: p.mergeStateStatus || "UNKNOWN",
   conflicts, headWritable, failing_checks: failing, lane_suggestions: lanes,
-  skip_reason: skip, live_label: skip === "live-label" ? liveLabel : null,
+  skip_reason: skip, live_label: skip === "live-label" || skip === "opted-out" ? liveLabel : null,
 }) + "\n");
 ' "$TMP/pr.json" "$TMP/events.tsv" "$TMP/head.json" || { echo "triage-pr: could not parse the PR payload" >&2; exit 2; }
 exit 0

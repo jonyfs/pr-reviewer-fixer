@@ -11,8 +11,9 @@ Four ideas taken from Claude's own review and fix commands, after a comparison w
 - **A report lists at most five open notes.** The coverage note says how many were left out (`Notes omitted: N.`), and
   `review-cycle.sh lint-report` refuses a sixth. A CRITICAL or a WARNING is never left out.
 - **A defect the base already has is listed apart and does not block.** It carries `status: pre-existing` in the findings
-  block and is not counted. `lint-report` refuses that status on a line the change adds or beside one it removes, without a
-  `scenario:`, and for a security, dependency or privacy defect, which goes to a person and not into a public report. After a
+  block and is not counted. `lint-report` refuses that status on a line the change adds or beside one it removes and
+  does not replace, without a `scenario:`, for a path that is not a file of the head commit (which has to be in the local
+  repository), and under any dimension not known to be safe in public, since a security defect goes to a person. After a
   `PASSED` verdict `pr-fixer` files each as an issue; `close-feedback.py issue --finding` takes a CRITICAL only with that status.
 - **`review:off` keeps the skills off one pull request.** `sweep-prs.sh` and `triage-pr.sh` skip it with `opted-out`, a watch
   ends, and the loop does not start by itself. The gate does not read it, so it never lets a pull request merge. Run

@@ -209,7 +209,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `scripts/review-cycle.sh screen --file body.md` on the new body before `gh pr edit`, and write it
    only on exit 0. At a PASSED head the owner of a WARNING is the issue `scripts/close-feedback.py issue <pr> --kind tech-debt --finding W2`
    files (`bug` for a defect). A security finding never becomes an issue, which is public: its owner is a named person, as is that of
-   every finding the script refuses: a finding whose `dimension` is security, dependencies, supply chain or privacy, or is missing, and one with an `owasp` or `cwe` field. A NOTE keeps a named person or feature. An entry with `status: pre-existing`, a CRITICAL too, is a
+   every finding the script refuses: a finding whose `dimension` is security, dependencies, supply chain or privacy, or is missing, and one with an `owasp` or `cwe` field; for a `pre-existing` one, also any `dimension` not known to be safe in public. A NOTE keeps a named person or feature. An entry with `status: pre-existing`, a CRITICAL too, is a
    defect of the base: file it with `--kind bug --finding <id>` at a PASSED head, name the issue in the closure, and leave the code alone. Debt with no owner is dropped, not declared. A PASSED verdict with debt runs this step alone
    (debt-only mode: no code edits, no commits, no `fix`, no label change).
    Fixing a WARNING anyway is allowed when it costs less than recording it; holding the PR for one
