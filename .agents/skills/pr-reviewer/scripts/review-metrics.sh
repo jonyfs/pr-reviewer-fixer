@@ -51,7 +51,8 @@
 #              fixer refused or declared debt that a later pass dropped or withdrew reads the same
 #   withdrawn  `not-applicable` and not fixed; a blocking `not-applicable` is always withdrawn, since
 #              the contract marks a fixed blocking finding verified (an upper bound: an owner's fix
-#              outside a fixer cycle reads the same)
+#              outside a fixer cycle reads the same); also a finding later judged `pre-existing`. An entry
+#              that is `pre-existing` from its first listing is a defect of the base and is not counted
 #   debt       still open when the pull request's newest trusted verdict is PASSED (declared debt)
 #   open       still open (or refused-rejected) under a BLOCKED newest verdict
 # Blocking: every CRITICAL, and a WARNING raised under a marker with `block_at=warning`. Accepted rate:
@@ -455,6 +456,9 @@ def read_pr(n, gate):
             fid = e.get("id")
             if not fid:
                 continue
+            # A defect the base already had says nothing about the change, unless it was first raised as one of its own.
+            if fid not in found and e.get("status") == "pre-existing":
+                continue
             if fid not in found:
                 sev = str(e.get("severity") or "").upper()
                 found[fid] = {"id": fid, "raised_at": p, "severity": sev, "dimension": dimension(e.get("dimension")),
@@ -475,6 +479,8 @@ def read_pr(n, gate):
             f["outcome"] = "verified" if fixer_between(f["raised_at"], f["last_pass"]) else "resolved"
         elif st == "refused-accepted":
             f["outcome"] = "refused"
+        elif st == "pre-existing":
+            f["outcome"] = "withdrawn"
         elif st == "not-applicable":
             # The pass that first marked it not-applicable in its final run, and the pass before it
             # that listed it: for a non-blocking finding, a fixer closure between the two means the

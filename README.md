@@ -68,7 +68,7 @@ Other harnesses (Codex, Copilot, Gemini CLI, Cursor, OpenCode and more) work the
 | Closure report | `Written by pr-fixer` | the fixer, after it ran |
 | Merge report | `Written by pr-fixer` | the fixer, after it pushed a merge |
 
-Labels show the state at a glance: `review:pending`, `review:running`, `review:passed`, `review:blocked`, `review:fixing`, `review:needs-human`. A person never sets them by hand.
+Labels show the state at a glance: `review:pending`, `review:running`, `review:passed`, `review:blocked`, `review:fixing`, `review:needs-human`. A person never sets those by hand. The one a person sets is `review:off`, which keeps the skills off a pull request and does not open the gate.
 
 ## Read next
 

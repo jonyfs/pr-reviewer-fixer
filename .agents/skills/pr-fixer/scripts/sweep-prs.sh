@@ -15,11 +15,12 @@
 #   draft, isCrossRepository      booleans. A draft is listed like any other: these skills open every
 #                                 pull request as a draft, and only a PASSED verdict marks it ready
 #   conflicts                     true when mergeable is CONFLICTING or mergeStateStatus is DIRTY
-#   review_label                  the review:* state label, or null (review:needs-human not counted)
+#   review_label                  the review:* state label, or null (review:needs-human and review:off not counted)
 #   failing_checks                names of failing checks, review-gate excluded (it fails by design
 #                                 while a verdict is BLOCKED)
 #   first                         the loop step to start with: conflict, fix, check, review, verify
-#   skip_reason                   null, or one of fork, extension-halted, live-label. Every fork is
+#   skip_reason                   null, or one of fork, opted-out (a person set review:off), extension-halted,
+#                                 live-label. Every fork is
 #                                 skipped, maintainer edits or not: `review-cycle.sh fix <pr>` refuses
 #                                 every fork, so a sweep could only spend passes on a stranger's text
 #
@@ -95,6 +96,8 @@ for p in prs:
     skip = None
     if p.get("isCrossRepository"):
         skip = "fork"
+    elif "review:off" in labels:
+        skip = "opted-out"
     elif "review:needs-human" in labels:
         skip = "extension-halted"
     elif state in ("review:running", "review:fixing"):

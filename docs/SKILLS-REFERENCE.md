@@ -60,6 +60,7 @@ Aider has no skills feature, so `install.sh` refuses it and tells you why.
 | `review:blocked` | The verdict at the head is `BLOCKED` | `publish` |
 | `review:fixing` | A correction is in progress | `fix` |
 | `review:needs-human` | The loop stopped and a person must decide | `halt` |
+| `review:off` | Leave this pull request alone. It does not open the gate | a person, by hand |
 
 No label means "not reviewed", never "approved". Create the labels once with `ensure-labels`.
 

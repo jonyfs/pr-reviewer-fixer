@@ -141,7 +141,7 @@
 #     screen --diff <base> <head>
 #                          the same over the added lines of `git diff <base>...<head>` (the loop
 #                          runs it on the pull request before dispatching the reviewer)
-#     ensure-labels        creates or updates the six review:* labels in the current repository
+#     ensure-labels        creates or updates the seven review:* labels in the current repository
 #                          (gh resolves the repository from the working directory or GH_REPO)
 #     watch [pr]           read-only, whether a PASSED head is still worth watching (harness-loop.md,
 #                          step 7). Prints W_STATE (watching | not-passed | stop-closed | stop-age |
@@ -2222,7 +2222,7 @@ cmd_findings_block() {
 # per review dimension (`pr-reviewer/<dimension>`, `general` when an entry names none), since finding
 # ids renumber on every pass. Level: CRITICAL error, WARNING warning, NOTE note. By default only the
 # entries the `counts:` line counts are results (no status, `open`, `refused-rejected`); with
-# `--include-closed` the `verified`, `refused-accepted` and `not-applicable` entries are results too,
+# `--include-closed` the `verified`, `refused-accepted`, `not-applicable` and `pre-existing` entries are results too,
 # each with an external, accepted suppression naming its status. message.text is the claim; the
 # location is the file (repo-relative, percent-encoded, under %SRCROOT%) and the line (a range gives
 # endLine; an entry with no line gets startLine 1 and `line_unknown: true`, because GitHub requires a
@@ -2316,7 +2316,7 @@ MAX_RESULTS = 25000           # results per run
 MAX_RULES = 25000             # rules per run
 LEVEL = {"CRITICAL": "error", "WARNING": "warning", "NOTE": "note"}
 COUNTED = ("open", "refused-rejected")
-CLOSED = ("verified", "refused-accepted", "not-applicable")
+CLOSED = ("verified", "refused-accepted", "not-applicable", "pre-existing")
 
 def bad(msg):
     print("review-cycle: export-sarif: " + msg, file=sys.stderr)
@@ -2481,6 +2481,14 @@ PY
 # `Declined to judge:` line, and the block's `mandatory_units` field must list each unit the path
 # floor makes mandatory as run. Nothing here posts or labels.
 #
+# `status: pre-existing` marks a defect the base already has. It may name a file outside the diff and is not
+# counted, so it is refused on a line the change adds or beside one it removes and does not replace, without a
+# `scenario:`, for a path that is not, letter for letter, a file of the head commit (another spelling would miss the
+# diff), and for any `dimension:` not known to be safe in public (this report is). The head commit is read from the
+# local repository: `git fetch` it first, or this is exit 2, as it is with `--files`, which names no head.
+# A status outside the vocabulary is refused.
+# At most five open notes are listed; `Notes omitted: N.` says how many were left out.
+#
 # The floor comes from a structured file list, never from diff text: with a pull request number, the
 # PR's file list from the GitHub API (`path-floor.sh --pr`); with no number, a NUL-separated list
 # (`--files`) or two commits (`--base`/`--head`, git mode). `--diff FILE` alone gives the line anchors
@@ -2585,8 +2593,8 @@ cmd_lint_report() {
     echo "  - ${block#review-cycle: }"
     return 1
   fi
-  X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
-import json, os, re, sys
+  X_PR="$pr" X_HEAD="$fhead" X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
+import json, os, re, subprocess, sys
 
 report = open(os.environ["X_REPORT"], encoding="utf-8", errors="replace").read()
 # Only \n ends a line, as in git (path-floor.sh splits the same way): splitlines() would also break
@@ -2616,18 +2624,30 @@ def git_path(name, side):
     return name[2:] if name.startswith(side) else name
 
 # New-side line ranges per file, and the files the diff deletes (no new side to check).
+# `touched` holds the new-side lines the change answers for: each added line, and the lines on both sides of a
+# removal nothing replaced (a guard that was deleted leaves its defect on the next line, which did not change).
 ranges, deleted, cur, old = {}, set(), None, None
+touched, newno, gone = {}, 0, False
 rem_old = rem_new = 0
 for ln in diff:
     if rem_old > 0 or rem_new > 0:
         # Inside a hunk: a removed line that reads "-- x" shows as "--- x", so only count lines here.
         if ln.startswith("+"):
             rem_new -= 1
+            touched.setdefault(cur, set()).add(newno)
+            newno, gone = newno + 1, False
         elif ln.startswith("-"):
             rem_old -= 1
+            gone = True
         elif not ln.startswith("\\"):
             rem_old -= 1
             rem_new -= 1
+            if gone:
+                touched.setdefault(cur, set()).update((newno - 1, newno))
+            newno, gone = newno + 1, False
+        if gone and rem_old <= 0 and rem_new <= 0:
+            touched.setdefault(cur, set()).update((newno - 1, newno))
+            gone = False
         continue
     if ln.startswith("--- "):
         old = git_path(ln[4:], "a/")
@@ -2649,6 +2669,9 @@ for ln in diff:
         if h:
             rem_old = int(h.group(1)) if h.group(1) is not None else 1
             rem_new = int(h.group(2)) if h.group(2) is not None else 1
+            newno, gone = int(re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", ln, re.ASCII).group(1)), False
+            # `+0,0` and `+N,0` name the line before the removal, not the one after it.
+            newno += rem_new == 0
 
 
 blk = json.loads(os.environ["X_BLOCK"])
@@ -2677,7 +2700,70 @@ def principle_name(text):
     return m.group(1) if m else None
 
 
+STATUSES = ("open", "verified", "refused-accepted", "refused-rejected", "not-applicable", "pre-existing")
+
+
+# The words a `dimension:` may be made of when the entry is public and nobody counts it. A list of what is safe, not
+# of what is not: `authorization`, `secrets` or `data protection` is refused without being named here. The same list is
+# in close-feedback.py; tests/close-feedback compares the two.
+PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
+    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
+    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility and""".split())
+
+
+def head_files():
+    """The paths of the head commit as git spells them. Exit 2 when they cannot be read, never an empty list."""
+    def out(*argv):
+        try:
+            r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    pr, head = os.environ.get("X_PR"), os.environ.get("X_HEAD") or ""
+    if pr:
+        head = out("gh", "pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid").strip()
+    names = out("git", "ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head and head[0] != "-" else ""
+    if not names:
+        print("review-cycle: a `status: pre-existing` entry is checked against the files of the head commit, and %s. INCONCLUSIVE"
+              % ("%s is not in this repository: run `git fetch origin refs/pull/%s/head`" % (head or "the head", pr) if pr
+                 else "it could not be read: give a pull request number, or --base and --head"), file=sys.stderr)
+        sys.exit(2)
+    return set(names.split("\0")) - {""}
+
+
+def pre_existing(fid, f, files):
+    """A defect the base already has. It is not counted, so what makes it one is checked, not taken on trust."""
+    out = []
+    dim = (f.get("dimension") or "").lower()
+    if not dim:
+        out.append("%s: a pre-existing entry needs a `dimension:`, since a security one never goes in this public report" % fid)
+    elif not set(re.split(r"[\W_]+", dim)) - {""} <= PUBLIC_DIMENSIONS or "owasp" in f or "cwe" in f:
+        out.append("%s: a security, dependency or privacy defect already on the base goes to a person in the session, never "
+                   "in this public report; when the change made it reachable, it is an ordinary finding. When it is none of "
+                   "these, name a dimension of dimensions.md" % fid)
+    if not f.get("scenario"):
+        out.append("%s: a pre-existing entry needs a `scenario:` that fails on the base commit too" % fid)
+    path, lm = f.get("file"), re.fullmatch(r"(\d+)(?:-(\d+))?", f.get("line") or "", re.ASCII)
+    if not path or not lm:
+        out.append("%s: a pre-existing entry needs a `file:` and a `line:` number or range" % fid)
+        return out
+    if path in deleted:
+        out.append("%s: %s is deleted by this change, so nothing in it is pre-existing" % (fid, path))
+    elif path not in files:
+        out.append("%s: `%s` is not a file of the head commit; write the path as git does, from the root of the repository, "
+                   "and the new name of a renamed file" % (fid, path))
+    lo, hi = int(lm.group(1)), int(lm.group(2) or lm.group(1))
+    if lo > hi:
+        out.append("%s: line range '%s' runs backwards; write the lower line first" % (fid, f["line"]))
+    elif any(lo <= n <= hi for n in touched.get(path, ())):
+        out.append("%s: %s:%s is a line this change adds, or stands beside one it removes, so it is not pre-existing; "
+                   "report it as an ordinary finding" % (fid, path, f["line"]))
+    return out
+
+
 problems = []
+files = head_files() if any(f.get("status") == "pre-existing" for f in entries) else set()
 for f in entries:
     fid = f["id"]
     # `repro:` is optional evidence from repro-sandbox.sh; when written it is one of three words.
@@ -2685,7 +2771,14 @@ for f in entries:
     if "repro" in f and f["repro"] not in ("reproduced", "not-reproduced", "skipped"):
         problems.append("%s: repro `%s` is not one of reproduced, not-reproduced, skipped" % (fid, f["repro"]))
     path, line = f.get("file"), f.get("line")
+    # A status outside the vocabulary is not counted by anything, so a typo would hide a blocking finding.
+    if (f.get("status") or "open") not in STATUSES:
+        problems.append("%s: status `%s` is not one of %s" % (fid, f["status"], ", ".join(STATUSES)))
+        continue
     if (f.get("status") or "open") in ("not-applicable",):
+        continue
+    if f.get("status") == "pre-existing":
+        problems += pre_existing(fid, f, files)
         continue
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):
@@ -2769,6 +2862,20 @@ elif need and not blk["mandatory_problems"]:
         elif eff == "max" and got["effort"] != "max":
             problems.append("mandatory unit %s (%s) must run at max effort; list it as `{unit: %s, effort: max, status: run}`"
                             % (u, why[u], u))
+
+# At most MAX_NOTES open notes. The rest is a number on its own line, so the reader knows the list was cut. A
+# CRITICAL or a WARNING is never cut, and neither line changes the verdict.
+MAX_NOTES = 5
+_notes = sum(1 for f in entries if f.get("severity", "").upper() == "NOTE" and (f.get("status") or "open") in ("open", "refused-rejected"))
+if _notes > MAX_NOTES:
+    problems.append("%d open notes; keep the %d that matter most and write `Notes omitted: %d.` in the coverage note"
+                    % (_notes, MAX_NOTES, _notes - MAX_NOTES))
+_omit = re.findall(r"(?mi)^\s*Notes omitted:\s*(.*?)\.?\s*$", _body)
+if len(_omit) > 1 or any(not re.fullmatch(r"\d+", o, re.ASCII) for o in _omit):
+    problems.append("`Notes omitted:` must be one line with a number")
+elif _omit and int(_omit[0]) > 0 and _notes < MAX_NOTES:
+    problems.append("`Notes omitted: %s` with only %d open notes listed; list up to %d before leaving any out"
+                    % (_omit[0], _notes, MAX_NOTES))
 
 # The counts line equals the entries that still count: open or refused-rejected.
 if isinstance(blk["counts"], dict):
@@ -3087,13 +3194,13 @@ cmd_next() {
   return 0
 }
 
-# Creates the six labels, or updates them in place: `--force` makes `gh label create` overwrite the
+# Creates the seven labels, or updates them in place: `--force` makes `gh label create` overwrite the
 # colour and description of a label that already exists, so running this twice is the same as
 # running it once. It needs no pull request, only a repository `gh` can resolve. Every
 # `gh pr edit --add-label` above fails on a label the repository does not have, which is why their
 # refusals point here.
 #
-# Exit 0 when all six were written, 2 when any one was not: `gh` offline, no token, or a token
+# Exit 0 when all seven were written, 2 when any one was not: `gh` offline, no token, or a token
 # without permission to write labels. A partial run says which labels it could not write.
 cmd_ensure_labels() {
   local failed="" spec name color desc
@@ -3105,7 +3212,8 @@ cmd_ensure_labels() {
     "review:fixing|d876e3|A correction is in flight; the head is about to move" \
     "review:blocked|b60205|The review found at least one CRITICAL" \
     "review:passed|0e8a16|Nothing blocks at this head; the marker comment is the evidence" \
-    "review:needs-human|d93f0b|The loop paused or stopped and a person has to decide; only with review:blocked"; do
+    "review:needs-human|d93f0b|The loop paused or stopped and a person has to decide; only with review:blocked" \
+    "review:off|cccccc|A person turned the automatic review and fix off here; the gate still asks for a verdict"; do
     name="${spec%%|*}"; desc="${spec##*|}"; color="${spec#*|}"; color="${color%%|*}"
     if gh label create "$name" --force --color "$color" --description "$desc" >/dev/null 2>&1; then
       echo "label $name ok"

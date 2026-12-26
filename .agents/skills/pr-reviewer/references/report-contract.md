@@ -181,7 +181,7 @@ The summary is what a person reads first, so it follows one template, in this or
 | Field | Value |
 |---|---|
 | **Verdict** | ⛔ BLOCKED |
-| **Counts** | 🔴 1 critical · 🟡 6 warnings · 🔵 11 notes |
+| **Counts** | 🔴 1 critical · 🟡 6 warnings · 🔵 5 notes |
 | **Head** | `c3d204a` |
 | **Next** | pr-fixer, cycle 1 |
 ```
@@ -229,7 +229,7 @@ contract, not in a report).
 On pass 2 and later every entry also carries `status`. For a blocking entry (every CRITICAL, and every
 WARNING when `REVIEW_BLOCK_AT=warning`) it is one of `open`, `verified`, `refused-accepted`,
 `refused-rejected`, `not-applicable`; for any other WARNING and every NOTE it is `open` or
-`not-applicable`. An entry with no `status` is `open`. A pass-2 blocking entry looks like:
+`not-applicable`. An entry with no `status` is `open`. `lint-report` refuses any other word. A pass-2 blocking entry looks like:
 
 ```yaml
   - id: C1
@@ -238,6 +238,28 @@ WARNING when `REVIEW_BLOCK_AT=warning`) it is one of `open`, `verified`, `refuse
     refusal: "Fixer reproduced with ADD CONSTRAINT; the finding names CREATE UNIQUE INDEX"
     claim: "Expired token is accepted when the clock skew header is present"
 ```
+
+On any pass an entry may carry `status: pre-existing`: a defect the base already has
+([severity-and-verdict.md](severity-and-verdict.md), "Defects the base already has"). It needs `file`, `line`,
+`dimension` and a `scenario:` that fails on the base too, may name a file outside the diff, and is not counted:
+
+```yaml
+  - id: W3
+    severity: WARNING
+    status: pre-existing
+    file: src/report/export.ts
+    line: 210
+    dimension: correctness
+    scenario: "An empty month throws at base and at head: rows[0] on an empty list"
+    claim: "The export assumes at least one row"
+    owner_proposed: "author"
+```
+
+In the person-facing part these go in a group of their own after the notes, `### ⚪ Already on the base (not counted)`,
+with the columns of the notes table. After a PASSED verdict `pr-fixer` files each as an issue; it never fixes one here.
+It reads them only from the PASSED report at the head, so every later pass copies these entries from the last report, with
+their ids, and leaves one out only when it no longer fails or has become an ordinary finding. `lint-report` compares `file` with the
+files of the head commit in the local repository, so fetch that commit first.
 
 The fixer's closure comment uses a smaller vocabulary per finding: `closed`, `refused`,
 `escalated`, or `open` (not reached). `refused` is the fixer's claim; only the reviewer turns it into
@@ -325,7 +347,8 @@ another finding, because the fixer files one issue per id. `line` is the line in
 reviewer rather than to the fixer. `owner_proposed` is mandatory for WARNING and NOTE. `refusal`
 is mandatory for `refused-accepted` and `refused-rejected`. Counts equal the number of entries per
 severity whose status is `open` or `refused-rejected`; `verified`, `refused-accepted` and
-`not-applicable` entries stay in the block for the record and are not counted.
+`not-applicable` entries stay in the block for the record and are not counted, and neither is `pre-existing`. At most
+five NOTE entries are open; the coverage note says `Notes omitted: N.` when more were found.
 
 The block is the last thing in the report. Write a login you mention in prose without the `@`: `publish` does not rewrite the report, so a bare @login notifies that person.
 

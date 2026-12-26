@@ -1,6 +1,6 @@
 # Drives close-feedback.py against the fake gh. No network, no model.
 # Usage: t.py <pr-fixer scripts dir>
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
 for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
@@ -185,6 +185,28 @@ for n, dim in enumerate(("dependencies", "Dependency audit", "supply-chain", "Pr
 for key in ("owasp: A01:2025", "cwe: CWE-639"):
     no_source("s23-" + key[:3], "a finding with %r under another dimension -> refused" % key, "may be about security", "--finding", "W2",
               comments=[dict(verdict(), body=verdict()["body"].replace("    dimension:", "    " + key + "\n    dimension:"))])
+def crit(status, dim="reliability"):
+    v = verdict(finding="C1", dim=dim)
+    return dict(v, body=v["body"].replace("severity: WARNING\n", "severity: CRITICAL\n" + status))
+for n, st in enumerate(("", "    status: open\n", "    status: refused-rejected\n", "    status: verified\n")):
+    no_source("s40-%d" % n, "a CRITICAL of this change (%s) -> refused" % (st.strip() or "no status"), "fixed, never filed", "--finding", "C1", comments=[crit(st)])
+no_source("s41", "a pre-existing security CRITICAL -> refused", "public", "--finding", "C1", comments=[crit("    status: pre-existing\n", "Security")])
+for n, dim in enumerate(("authorization", "secrets", "data protection")):
+    no_source("s43-%d" % n, "a pre-existing CRITICAL of the dimension %r -> refused" % dim, "may be about security", "--finding", "C1",
+              comments=[crit("    status: pre-existing\n", dim)])
+@row
+def f():
+    here = os.path.dirname(CF)
+    lists = [re.search(r'PUBLIC_DIMENSIONS = set\("""(.*?)"""', open(os.path.join(here, n), encoding="utf-8").read(), re.S)
+             for n in ("close-feedback.py", "review-cycle.sh")]
+    return "the public dimensions are the same list as lint-report's", all(lists) and lists[0].group(1) == lists[1].group(1), lists
+@row
+def f():
+    k = Case("s42", comments=[crit("    status: pre-existing\n")]).issue("--finding", "C1")
+    ok = k.rc == 0 and k.out[0]["result"] == "created"
+    again = k.issue("--finding", "C1")
+    return "a pre-existing CRITICAL is filed once", ok and again.out[0]["result"] == "exists" \
+        and len(k.issues()) == 1, (k.rc, k.out, k.err)
 no_source("s24", "the reviewer's own inline finding -> refused, it is filed by its id", "with --finding", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[W2] leaks")))
 no_source("s27", "the reviewer's own CRITICAL -> refused, with a way on", "a C is fixed, never filed", "--comment", U + "discussion_r1", threads=T(c(1, ME, "[C1] leaks")))
 no_source("s29", "a person's comment on a security finding, under the reviewer's login -> refused", "is a security finding", "--comment", U + "issuecomment-1001",
@@ -326,7 +348,7 @@ for flag, code, n in (("issue-create-fail", 1, 0), ("issue-create-mute", 1, 1), 
         return "%s -> exit %d, never reported as created" % (flag, code), k.rc == code and k.err.startswith("close-feedback: ") and k.out == [] and len(k.issues()) == n, (k.rc, k.out, k.err)
 for n, args in enumerate(([], ["resolve"], ["resolve", "x"], ["resolve", "7", "more"], ["other", "7"], ["other", "7", "--kind", "bug", "--finding", "W2", "--title", "a", "--body-file", "/dev/null"], ["issue", "7"],
              ["issue", "7", "--kind", "chore", "--finding", "W2", "--title", "a", "--body-file", "/dev/null"],
-             ["issue", "7", "--kind", "bug", "--finding", "C1", "--title", "a", "--body-file", "/dev/null"],
+             ["issue", "7", "--kind", "bug", "--finding", "X1", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--finding", "W2", "--check", "t", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--title", "a", "--body-file", "/dev/null"],
              ["issue", "7", "--kind", "bug", "--finding", "W2", "--title", "a", "--body-file", "/dev/null", "--x"])):

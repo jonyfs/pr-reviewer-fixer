@@ -63,6 +63,13 @@ expect "draft: skip draft" '.skip_reason == "draft" and .draft == true'
 reset; pr '{"state": "CLOSED"}'
 expect "closed: skip closed" '.skip_reason == "closed"'
 
+reset; pr '{"labels": [{"name": "review:off"}], "isDraft": True, "mergeable": "CONFLICTING"}'
+expect "review:off: skip opted-out, also on a draft, with the lanes still listed" '.skip_reason == "opted-out" and .lane_suggestions == ["conflict"]'
+reset; pr '{"labels": [{"name": "review:off"}], "state": "CLOSED"}'
+expect "review:off on a closed pull request: closed is the reason" '.skip_reason == "closed"'
+reset; pr '{"labels": [{"name": "review:offline"}]}'
+expect "a label that only starts like review:off skips nothing" '.skip_reason == null'
+
 reset; pr '{"isCrossRepository": True, "maintainerCanModify": False, "mergeable": "CONFLICTING"}'
 expect "fork without maintainer edit: skip, headWritable false" '.skip_reason == "fork-without-edit" and .headWritable == false'
 
@@ -87,6 +94,9 @@ expect "granted after halted: newest wins, no skip" '.skip_reason == null'
 
 reset; pr '{"labels": [{"name": "review:fixing"}]}'; printf 'review:fixing\t2026-10-14T11:50:00Z\n' >"$FAKE_DIR/events.tsv"
 expect "live review:fixing label (10 min old): skip live-label" '.skip_reason == "live-label" and .live_label == "review:fixing"'
+
+reset; pr '{"labels": [{"name": "review:off"}, {"name": "review:fixing"}]}'; printf 'review:fixing\t2026-10-14T11:50:00Z\n' >"$FAKE_DIR/events.tsv"
+expect "review:off beside a live review:fixing: opted-out still names the live label" '.skip_reason == "opted-out" and .live_label == "review:fixing"'
 
 reset; pr '{"labels": [{"name": "review:running"}]}'; printf 'review:running\t2026-10-14T11:59:00Z\n' >"$FAKE_DIR/events.tsv"
 expect "live review:running label: skip live-label" '.skip_reason == "live-label" and .live_label == "review:running"'

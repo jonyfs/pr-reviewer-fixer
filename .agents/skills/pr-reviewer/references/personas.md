@@ -52,7 +52,8 @@ coherent boundary? Surface design problems before line nits; they are the highes
 
 Each stance reports at least one item across its dimensions. If it finds no defect, it reports the
 **most fragile assumption** the change relies on, as a NOTE labelled `assumption:`. A stance never
-invents a defect to satisfy the quota.
+invents a defect to satisfy the quota. When the report is over its five notes, assumptions are the first left out
+([severity-and-verdict.md](severity-and-verdict.md), "How many notes"), and the stance has still done its part.
 
 ## Self-Review Trap Breaker
 
