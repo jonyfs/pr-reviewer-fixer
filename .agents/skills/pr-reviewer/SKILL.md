@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.40.5"
+  version: "0.40.6"
 ---
 
 # PR Reviewer
@@ -170,7 +170,9 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 4. **Dispatch read-only review agents in parallel.** One agent per applicable dimension, each under
    a stance (Saboteur, New Hire, Security Auditor, or Architect). Tier, model and effort per agent
    come from [references/execution-profiles.md](references/execution-profiles.md) and are passed on
-   the dispatch call, never left to inherit. Agents have no write authority. Run (or take from the
+   the dispatch call, never left to inherit. Agents have no write authority. Commands that do not depend on
+   each other run at the same time, and none is skipped to save time
+   ([references/agents-and-dispatch.md](references/agents-and-dispatch.md), "Slow commands"). Run (or take from the
    loop agent) `scripts/path-floor.sh <base> <head>`: every unit it prints is dispatched, at `max`
    where it says `max`, whatever the diff argues, and the findings block lists each in its
    `mandatory_units:` field. When the project's policy sets a review level, `path-floor.sh --level <same
