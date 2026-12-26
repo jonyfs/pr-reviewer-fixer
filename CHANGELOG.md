@@ -4,6 +4,16 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.41.0
+
+- **Both skills say how to run slow commands.** Suites, mutants and checks that do not depend on each other start together,
+  up to about half the machine's cores, a limit the session shares with its probes. A run that measures time runs alone. A run
+  that fails beside others is run again alone and both results are reported. A script that measures something is written to
+  finish in about a minute, or longer when a shorter run would not be reliable. Every test and check still runs, as often as
+  before. The rule is in the reviewer's `references/agents-and-dispatch.md` and the fixer's `references/falsify-and-prove.md`,
+  and in both probe briefs. It is based on the advice about slow commands in Anthropic's prompting guide for Claude Opus 5.6.
+  How much time it saves was not measured.
+
 ## 0.40.5
 
 Closes the notes N1 to N8 the PR 207 review left as debt.
