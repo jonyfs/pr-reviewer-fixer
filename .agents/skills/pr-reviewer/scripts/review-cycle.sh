@@ -141,7 +141,7 @@
 #     screen --diff <base> <head>
 #                          the same over the added lines of `git diff <base>...<head>` (the loop
 #                          runs it on the pull request before dispatching the reviewer)
-#     ensure-labels        creates or updates the six review:* labels in the current repository
+#     ensure-labels        creates or updates the seven review:* labels in the current repository
 #                          (gh resolves the repository from the working directory or GH_REPO)
 #     watch [pr]           read-only, whether a PASSED head is still worth watching (harness-loop.md,
 #                          step 7). Prints W_STATE (watching | not-passed | stop-closed | stop-age |
@@ -2222,7 +2222,7 @@ cmd_findings_block() {
 # per review dimension (`pr-reviewer/<dimension>`, `general` when an entry names none), since finding
 # ids renumber on every pass. Level: CRITICAL error, WARNING warning, NOTE note. By default only the
 # entries the `counts:` line counts are results (no status, `open`, `refused-rejected`); with
-# `--include-closed` the `verified`, `refused-accepted` and `not-applicable` entries are results too,
+# `--include-closed` the `verified`, `refused-accepted`, `not-applicable` and `pre-existing` entries are results too,
 # each with an external, accepted suppression naming its status. message.text is the claim; the
 # location is the file (repo-relative, percent-encoded, under %SRCROOT%) and the line (a range gives
 # endLine; an entry with no line gets startLine 1 and `line_unknown: true`, because GitHub requires a
@@ -2316,7 +2316,7 @@ MAX_RESULTS = 25000           # results per run
 MAX_RULES = 25000             # rules per run
 LEVEL = {"CRITICAL": "error", "WARNING": "warning", "NOTE": "note"}
 COUNTED = ("open", "refused-rejected")
-CLOSED = ("verified", "refused-accepted", "not-applicable")
+CLOSED = ("verified", "refused-accepted", "not-applicable", "pre-existing")
 
 def bad(msg):
     print("review-cycle: export-sarif: " + msg, file=sys.stderr)
@@ -2481,6 +2481,11 @@ PY
 # `Declined to judge:` line, and the block's `mandatory_units` field must list each unit the path
 # floor makes mandatory as run. Nothing here posts or labels.
 #
+# `status: pre-existing` marks a defect the base already has. It may name a file outside the diff and is not
+# counted, so it is refused on a line the change adds or beside one it removes, without a `scenario:`, and for a
+# security, dependency or privacy dimension (this report is public). A status outside the vocabulary is refused.
+# At most five open notes are listed; `Notes omitted: N.` says how many were left out.
+#
 # The floor comes from a structured file list, never from diff text: with a pull request number, the
 # PR's file list from the GitHub API (`path-floor.sh --pr`); with no number, a NUL-separated list
 # (`--files`) or two commits (`--base`/`--head`, git mode). `--diff FILE` alone gives the line anchors
@@ -2616,18 +2621,30 @@ def git_path(name, side):
     return name[2:] if name.startswith(side) else name
 
 # New-side line ranges per file, and the files the diff deletes (no new side to check).
+# `touched` holds the new-side lines the change answers for: each added line, and the lines on both sides of a
+# removal nothing replaced (a guard that was deleted leaves its defect on the next line, which did not change).
 ranges, deleted, cur, old = {}, set(), None, None
+touched, newno, gone = {}, 0, False
 rem_old = rem_new = 0
 for ln in diff:
     if rem_old > 0 or rem_new > 0:
         # Inside a hunk: a removed line that reads "-- x" shows as "--- x", so only count lines here.
         if ln.startswith("+"):
             rem_new -= 1
+            touched.setdefault(cur, set()).add(newno)
+            newno, gone = newno + 1, False
         elif ln.startswith("-"):
             rem_old -= 1
+            gone = True
         elif not ln.startswith("\\"):
             rem_old -= 1
             rem_new -= 1
+            if gone:
+                touched.setdefault(cur, set()).update((newno - 1, newno))
+            newno, gone = newno + 1, False
+        if gone and rem_old <= 0 and rem_new <= 0:
+            touched.setdefault(cur, set()).update((newno - 1, newno))
+            gone = False
         continue
     if ln.startswith("--- "):
         old = git_path(ln[4:], "a/")
@@ -2649,6 +2666,9 @@ for ln in diff:
         if h:
             rem_old = int(h.group(1)) if h.group(1) is not None else 1
             rem_new = int(h.group(2)) if h.group(2) is not None else 1
+            newno, gone = int(re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", ln, re.ASCII).group(1)), False
+            # `+0,0` and `+N,0` name the line before the removal, not the one after it.
+            newno += rem_new == 0
 
 
 blk = json.loads(os.environ["X_BLOCK"])
@@ -2677,6 +2697,35 @@ def principle_name(text):
     return m.group(1) if m else None
 
 
+STATUSES = ("open", "verified", "refused-accepted", "refused-rejected", "not-applicable", "pre-existing")
+
+
+def pre_existing(fid, f):
+    """A defect the base already has. It is not counted, so what makes it one is checked, not taken on trust."""
+    out = []
+    dim = (f.get("dimension") or "").lower()
+    if not dim:
+        out.append("%s: a pre-existing entry needs a `dimension:`, since a security one never goes in this public report" % fid)
+    elif re.search("security|dependenc|supply|privacy", dim) or "owasp" in f or "cwe" in f:
+        out.append("%s: a security, dependency or privacy defect already on the base goes to a person in the session, never "
+                   "in this public report; when the change made it reachable, it is an ordinary finding" % fid)
+    if not f.get("scenario"):
+        out.append("%s: a pre-existing entry needs a `scenario:` that fails on the base commit too" % fid)
+    path, lm = f.get("file"), re.fullmatch(r"(\d+)(?:-(\d+))?", f.get("line") or "", re.ASCII)
+    if not path or not lm:
+        out.append("%s: a pre-existing entry needs a `file:` and a `line:` number or range" % fid)
+        return out
+    if path in deleted:
+        out.append("%s: %s is deleted by this change, so nothing in it is pre-existing" % (fid, path))
+    lo, hi = int(lm.group(1)), int(lm.group(2) or lm.group(1))
+    if lo > hi:
+        out.append("%s: line range '%s' runs backwards; write the lower line first" % (fid, f["line"]))
+    elif any(lo <= n <= hi for n in touched.get(path, ())):
+        out.append("%s: %s:%s is a line this change adds, or stands beside one it removes, so it is not pre-existing; "
+                   "report it as an ordinary finding" % (fid, path, f["line"]))
+    return out
+
+
 problems = []
 for f in entries:
     fid = f["id"]
@@ -2685,7 +2734,14 @@ for f in entries:
     if "repro" in f and f["repro"] not in ("reproduced", "not-reproduced", "skipped"):
         problems.append("%s: repro `%s` is not one of reproduced, not-reproduced, skipped" % (fid, f["repro"]))
     path, line = f.get("file"), f.get("line")
+    # A status outside the vocabulary is not counted by anything, so a typo would hide a blocking finding.
+    if (f.get("status") or "open") not in STATUSES:
+        problems.append("%s: status `%s` is not one of %s" % (fid, f["status"], ", ".join(STATUSES)))
+        continue
     if (f.get("status") or "open") in ("not-applicable",):
+        continue
+    if f.get("status") == "pre-existing":
+        problems += pre_existing(fid, f)
         continue
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):
@@ -2769,6 +2825,20 @@ elif need and not blk["mandatory_problems"]:
         elif eff == "max" and got["effort"] != "max":
             problems.append("mandatory unit %s (%s) must run at max effort; list it as `{unit: %s, effort: max, status: run}`"
                             % (u, why[u], u))
+
+# At most MAX_NOTES open notes. The rest is a number on its own line, so the reader knows the list was cut. A
+# CRITICAL or a WARNING is never cut, and neither line changes the verdict.
+MAX_NOTES = 5
+_notes = sum(1 for f in entries if f.get("severity", "").upper() == "NOTE" and (f.get("status") or "open") in ("open", "refused-rejected"))
+if _notes > MAX_NOTES:
+    problems.append("%d open notes; keep the %d that matter most and write `Notes omitted: %d.` in the coverage note"
+                    % (_notes, MAX_NOTES, _notes - MAX_NOTES))
+_omit = re.findall(r"(?mi)^\s*Notes omitted:\s*(.*?)\.?\s*$", _body)
+if len(_omit) > 1 or any(not re.fullmatch(r"\d+", o, re.ASCII) for o in _omit):
+    problems.append("`Notes omitted:` must be one line with a number")
+elif _omit and int(_omit[0]) > 0 and _notes < MAX_NOTES:
+    problems.append("`Notes omitted: %s` with only %d open notes listed; list up to %d before leaving any out"
+                    % (_omit[0], _notes, MAX_NOTES))
 
 # The counts line equals the entries that still count: open or refused-rejected.
 if isinstance(blk["counts"], dict):
@@ -3105,7 +3175,8 @@ cmd_ensure_labels() {
     "review:fixing|d876e3|A correction is in flight; the head is about to move" \
     "review:blocked|b60205|The review found at least one CRITICAL" \
     "review:passed|0e8a16|Nothing blocks at this head; the marker comment is the evidence" \
-    "review:needs-human|d93f0b|The loop paused or stopped and a person has to decide; only with review:blocked"; do
+    "review:needs-human|d93f0b|The loop paused or stopped and a person has to decide; only with review:blocked" \
+    "review:off|cccccc|A person turned the automatic review and fix off here; the gate still asks for a verdict"; do
     name="${spec%%|*}"; desc="${spec##*|}"; color="${spec#*|}"; color="${color%%|*}"
     if gh label create "$name" --force --color "$color" --description "$desc" >/dev/null 2>&1; then
       echo "label $name ok"

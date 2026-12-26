@@ -246,6 +246,12 @@ check("--include-closed: verified, refused-accepted and not-applicable are resul
       and results(doc)[3]["suppressions"] == [{"kind": "external", "status": "accepted", "justification": "pr-reviewer status verified"}]
       and doc["runs"][0]["properties"]["include_closed"] is True, ids)
 
+p, doc = export(report([entry("C1"), entry("W2", sev="WARNING", status="pre-existing", claim='"g"')]))
+check("a pre-existing entry is not a result by default", p.returncode == 0 and [r["properties"]["finding_id"] for r in results(doc)] == ["C1"], err(p))
+p, doc = export(report([entry("C1"), entry("W2", sev="WARNING", status="pre-existing", claim='"g"')]), "--include-closed")
+check("--include-closed: a pre-existing entry is a suppressed result", p.returncode == 0
+      and [(r["properties"]["finding_id"], bool(r.get("suppressions"))) for r in results(doc)] == [("C1", False), ("W2", True)], err(p))
+
 # ---- lines --------------------------------------------------------------------------------------
 p, doc = export(report([entry("N1", sev="NOTE", line=None, dim="documentation", claim='"x"'),
                         entry("N2", sev="NOTE", line="10-12", dim="documentation", claim='"y"')]))

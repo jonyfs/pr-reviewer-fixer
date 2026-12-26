@@ -14,7 +14,7 @@ The fixer starts when any of these holds at the **current head**:
    below the allowed budget (`max_review_cycles`, 5, plus any granted extension), which
    `review-cycle.sh budget` computes. When the budget is spent it does not start: the person is
    asked in the session (see Termination).
-2. A trusted marker says `verdict=PASSED` with `warning+note > 0`: **debt-only mode**. No code
+2. A trusted marker says `verdict=PASSED` with `warning+note > 0`, or a findings block with `status: pre-existing` entries: **debt-only mode**. No code
    edits, no commits, no label change, no `review-cycle.sh fix <pr>`; only the owners into the `pr-debt`
    block, an issue for each WARNING (`close-feedback.py issue --finding`), or a named person when it is about security or the script refuses it, and one closure comment.
 3. A report carries WARNINGS the owner asked to close, with a `findings` block.

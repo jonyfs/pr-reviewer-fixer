@@ -52,7 +52,7 @@ environment variables of the session.
 ## Install
 
 1. Install the skills where your harness reads them (see the README).
-2. Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the six `review:*`
+2. Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the seven `review:*`
    labels, needs no PR number, is safe to run again, and exits 2 if any label could not be
    created. `publish`, `start` and `fix` fail on a label the repository lacks.
 3. Set `REVIEW_MARKER_AUTHORS` to the login the harness publishes as, in the shell of the session

@@ -188,10 +188,17 @@ sequenceDiagram
   file and a line the diff shows, the counts must match the open entries, and the coverage note
   must list every unit of the path floor as run, and a WARNING with no `scenario:` may not rest on a
   principle name alone (SRP, DRY, KISS, YAGNI, SOLID in capitals, or a spelled-out name such as single
-  responsibility; "open/closed", "clean code" and "keep it simple" only right before "principle"). Its scope comes from `--files <file>` or from
+  responsibility; "open/closed", "clean code" and "keep it simple" only right before "principle"). It
+  refuses a sixth open NOTE: the report lists the five that matter most, and `Notes omitted: N.` says how
+  many were left out. It refuses a `status` outside its vocabulary, which would drop a finding from the
+  counts. Its scope comes from `--files <file>` or from
   `--base`/`--head`. The findings are read from the report's `findings` block through the
   `review-cycle.sh findings-block` subcommand, which the fixer's `push-guard.sh` also uses. A diff it
   cannot read a path from makes the floor unknown, never empty.
+- Lists a defect the base already has apart, as `status: pre-existing`: it is not counted and does not
+  block. `lint-report` refuses that status on a line the change adds or beside one it removes, without a
+  `scenario:`, and for a security, dependency or privacy defect, which goes to a person in the session
+  because the report is public. After a `PASSED` verdict the fixer files each one as an issue.
 - Publishes the verdict through `scripts/review-cycle.sh`, which binds it to the head commit. When
   the verdict is `PASSED` and the pull request is a draft, the script marks it ready for review.
 - Runs a tool step before the agents with `scripts/tool-step.py`: which linters the repository configures
@@ -486,8 +493,12 @@ export REVIEW_MARKER_AUTHORS="$(gh api user --jq .login)"
 "$SKILLS/pr-reviewer/scripts/review-cycle.sh" status <pull-request-number>
 ```
 
-`ensure-labels` creates the six `review:*` labels. `status` reports what is owed on the pull
+`ensure-labels` creates the seven `review:*` labels. `status` reports what is owed on the pull
 request at its current head. If `REVIEW_MARKER_AUTHORS` is unset, the script refuses and says so.
+
+To keep the skills off one pull request, put the label `review:off` on it. A sweep skips it and says
+`opted-out`, a watch ends, and the loop does not start by itself; naming the pull request in the session
+works it once. The gate does not read this label, so the pull request still needs a `PASSED` verdict to merge.
 
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
@@ -711,7 +722,7 @@ under the same trust rules as `export-audit`. Each finding becomes a result: `er
 `warning` for WARNING, `note` for NOTE, one rule per review dimension, the claim as the message, the
 file and line as the location, and the scenario (`failure_scenario`, else `scenario`),
 `suggested_fix` and `owner_proposed` as properties. By default only open findings are exported (no status, `open`, `refused-rejected`).
-`--include-closed` adds `verified`, `refused-accepted` and `not-applicable` findings, each with an
+`--include-closed` adds `verified`, `refused-accepted`, `not-applicable` and `pre-existing` findings, each with an
 accepted external suppression. A finding with no line points at line 1 and carries
 `line_unknown: true`, because GitHub requires a start line. The fingerprint (`partialFingerprints`,
 under `prReviewerFinding/v1` and `primaryLocationLineHash`) hashes the file, the dimension and the

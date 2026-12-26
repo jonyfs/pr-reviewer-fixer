@@ -75,7 +75,8 @@ lockfile, rename, textual, semantic, vendored and sensitive for a conflict class
 without the `@`, so it notifies nobody.
 
 Lines the scripts read, so keep them exactly as written. `Review mode: separate agents.` or
-`Review mode: single session.` alone on a line, and the words `Declined to judge:` (`lint-report`).
+`Review mode: single session.` alone on a line, the words `Declined to judge:`, and `Notes omitted: N.` alone on a
+line when notes were left out (`lint-report`).
 `C1 closed:`, `C1 refused:`, `C1 escalated:` and `C1 open:`, each at the left edge of its line and in
 plain text, one per finding in a fixer closure (`fix-ledger.sh` counts them). The `findings` block is
 opened by a line that is exactly ```` ```findings ```` and closed by a line that is exactly ```` ``` ````,
@@ -166,8 +167,12 @@ sections.
 (`gh pr ready`), after the marker and the label. BLOCKED leaves it a draft. A failure to mark it
 ready is reported and does not undo the verdict.
 
+`review:off` is the one label a person sets by hand. It is not a state: it stands beside any of the others, no script adds
+or removes it, and the gate does not read it, so a pull request that carries it still needs a verdict to merge. It says the
+review loop leaves the pull request alone ([harness-loop.md](harness-loop.md), "Turned off by a person").
+
 No label at all reads as "not reviewed", never as "approved". `review-cycle.sh ensure-labels`
-creates the six labels and is safe to run again; it needs no PR number and exits 2 if any label
+creates the seven labels and is safe to run again; it needs no PR number and exits 2 if any label
 could not be created. Run it once per repository, at install. The marker is the authority and the label is its projection.
 When they disagree, `review-cycle.sh status` reports it and exits non-zero.
 
@@ -520,3 +525,8 @@ malformed block or an entry it cannot map. It uploads nothing.
 Per skill run, at most: one status comment (edited in place), one verdict comment per pass, one
 closure comment per cycle, and one extension answer per exhausted budget. Progress beyond that goes
 to the session output, never to new PR comments.
+
+A posted comment can start other automation: a workflow on `issue_comment`, or a bot that reads commands from comments
+(Atlantis, Terraform Cloud, a slash-command bot). Never start a line of a comment with something such a bot takes as a
+command (`atlantis apply`, `/deploy`, `/retest`), quoted text included: put it in a code span in the middle of a sentence.
+When the base has a workflow on `issue_comment` or an `atlantis.yaml`, say so in the session before the first comment.

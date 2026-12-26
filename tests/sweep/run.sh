@@ -55,6 +55,12 @@ expect "fork without maintainer edit: skip fork" '(.[] | select(.number == 4)) |
 expect "review:needs-human: skip extension-halted" '(.[] | select(.number == 3)) | .skip_reason == "extension-halted"'
 expect "review:fixing: skip live-label" '(.[] | select(.number == 2)) | .skip_reason == "live-label" and .review_label == "review:fixing"'
 
+reset; list '[{"number": 1, "labels": [{"name": "review:blocked"}, {"name": "review:off"}], "mergeable": "CONFLICTING"}, {"number": 2, "labels": [{"name": "review:offline"}]},
+  {"number": 3, "labels": [{"name": "review:needs-human"}, {"name": "review:off"}]}]'
+expect "review:off: skip opted-out, listed last, its state label kept" '[.[].number] == [2, 1, 3] and .[1].skip_reason == "opted-out" and .[1].review_label == "review:blocked"'
+expect "review:off on a halted pull request: opted-out is the reason named" '.[2].skip_reason == "opted-out"'
+expect "a label that only starts like review:off skips nothing" '.[0].skip_reason == null'
+
 reset; list "[{\"number\": 1, \"mergeStateStatus\": \"DIRTY\"}, {\"number\": 2, \"isCrossRepository\": True, \"maintainerCanModify\": True}]"
 expect "DIRTY alone is a conflict; a fork is skipped even with maintainer edits, since fix refuses every fork (PR 180 W2)" '.[0].number == 1 and .[0].conflicts == true and .[1].skip_reason == "fork"'
 

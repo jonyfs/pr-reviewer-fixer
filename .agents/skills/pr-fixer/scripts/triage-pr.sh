@@ -20,7 +20,8 @@
 #   failing_checks                [{name, workflow, conclusion, run_id, url}]
 #   lane_suggestions              subset of ["conflict", "check"], conflict first
 #   skip_reason                   null when it may act, otherwise one of:
-#                                   closed, draft, fork-without-edit, extension-halted,
+#                                   closed, opted-out (a person set review:off), draft,
+#                                   fork-without-edit, extension-halted,
 #                                   live-label, recent-fixer-commit
 #   live_label                    the review:running or review:fixing label behind live-label
 #
@@ -161,6 +162,7 @@ if (!lastCommit && env.HEAD_STATE !== "listed") {
 
 let skip = null;
 if (p.state !== "OPEN") skip = "closed";
+else if ((p.labels || []).some(l => l.name === "review:off")) skip = "opted-out";
 else if (p.isDraft) skip = "draft";
 else if (!headWritable) skip = "fork-without-edit";
 else if ((p.labels || []).some(l => l.name === "review:needs-human")) skip = "extension-halted";

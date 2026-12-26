@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.41.0"
+  version: "0.42.0"
 ---
 
 # PR Fixer
@@ -170,7 +170,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    author in `REVIEW_MARKER_AUTHORS`. Parse its `findings` block (or extract id, severity,
    location, claim, fix from prose; say when you assigned a severity). Split into
    **blocking** (every CRITICAL, and every WARNING when `REVIEW_BLOCK_AT=warning`) and **declared debt**
-   (every other WARNING and NOTE). If the marker carries `block_at=warning`, run with
+   (every other WARNING and NOTE). An entry with `status: pre-existing` is neither: never fix it here, it is filed in step 6. If the marker carries `block_at=warning`, run with
    `REVIEW_BLOCK_AT=warning`; the scripts refuse to judge it under another setting. Classify the PR
    into lanes: finding, comment, check, approval (a conflict is settled before them; see step 5).
    [references/lanes.md](references/lanes.md)
@@ -209,7 +209,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `scripts/review-cycle.sh screen --file body.md` on the new body before `gh pr edit`, and write it
    only on exit 0. At a PASSED head the owner of a WARNING is the issue `scripts/close-feedback.py issue <pr> --kind tech-debt --finding W2`
    files (`bug` for a defect). A security finding never becomes an issue, which is public: its owner is a named person, as is that of
-   every finding the script refuses: a finding whose `dimension` is security, dependencies, supply chain or privacy, or is missing, and one with an `owasp` or `cwe` field. A NOTE keeps a named person or feature. Debt with no owner is dropped, not declared. A PASSED verdict with debt runs this step alone
+   every finding the script refuses: a finding whose `dimension` is security, dependencies, supply chain or privacy, or is missing, and one with an `owasp` or `cwe` field. A NOTE keeps a named person or feature. An entry with `status: pre-existing`, a CRITICAL too, is a
+   defect of the base: file it with `--kind bug --finding <id>` at a PASSED head, name the issue in the closure, and leave the code alone. Debt with no owner is dropped, not declared. A PASSED verdict with debt runs this step alone
    (debt-only mode: no code edits, no commits, no `fix`, no label change).
    Fixing a WARNING anyway is allowed when it costs less than recording it; holding the PR for one
    is not.

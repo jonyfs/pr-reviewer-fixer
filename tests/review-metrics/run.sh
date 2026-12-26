@@ -407,6 +407,13 @@ pr(33, [verdict("rev-bot", SHA[1], "BLOCKED", 1, [("C1", "CRITICAL", "open", "le
 pr(34, [verdict("rev-bot", SHA[1], "BLOCKED", 1, [("W1", "WARNING", "open", "lens-ba-raise")], w=1, block_at="warning"),
         verdict("rev-bot", SHA[2], "BLOCKED", 2, [("W1", "WARNING", "open", None), ("W2", "WARNING", "open", "lens-ba-late")], w=2),
         verdict("rev-bot", SHA[3], "PASSED", 3, [("W1", "WARNING", "open", None), ("W2", "WARNING", "open", None)])])
+# 35: a defect of the base. W1 lens-pre is pre-existing from its first listing: not a finding of the change.
+# W2 lens-moved is raised open at pass 1 and judged pre-existing at pass 2: withdrawn.
+pr(35, [verdict("rev-bot", SHA[1], "BLOCKED", 1, [("C1", "CRITICAL", "open", "lens-c"), ("W1", "WARNING", "pre-existing", "lens-pre"),
+                                                 ("W2", "WARNING", "open", "lens-moved")], c=1, w=1),
+        closure("rev-bot", 1, SHA[2], 1, 0, 0),
+        verdict("rev-bot", SHA[2], "PASSED", 2, [("C1", "CRITICAL", "verified", None), ("W1", "WARNING", "pre-existing", "lens-pre"),
+                                                ("W2", "WARNING", "pre-existing", "lens-moved")])])
 json.dump([{"number": 21}, {"number": 23}], open(os.path.join(d, "list.json"), "w"))
 PY
 S="$W/score.json"
@@ -485,6 +492,13 @@ jqk "N9: no longer listed at pass 2 with only closure 2 (not in that step) is de
   "$(dim lens-nextstep)"' | .debt == 1 and .fixed == 0'
 # N13: three rules that each had a surviving mutant.
 S4="$W/score32.json"
+bash "$RM" scorecard --json --prs 35 >"$W/s35.json" 2>"$W/score35.err"
+jq -e '[.by_dimension[].unit] | index("lens-pre") == null' "$W/s35.json" >/dev/null 2>&1 \
+  && row "35: an entry pre-existing from its first listing is not counted as raised" ok \
+  || row "35: an entry pre-existing from its first listing is not counted as raised" bad "$(cat "$W/s35.json" "$W/score35.err")"
+jq -e '.by_dimension[] | select(.unit == "lens-moved") | .raised == 1 and .withdrawn == 1 and .debt == 0 and .fixed == 0' "$W/s35.json" >/dev/null 2>&1 \
+  && row "35: a finding later judged pre-existing is withdrawn, not debt" ok \
+  || row "35: a finding later judged pre-existing is withdrawn, not debt" bad "$(cat "$W/s35.json" "$W/score35.err")"
 bash "$RM" scorecard --json --prs 32,33,34 >"$S4" 2>"$W/score32.err"; rc=$?
 [ "$rc" = 0 ] && row "scorecard 32-34: exit 0" ok || row "scorecard 32-34: exit 0" bad "exit $rc: $(cat "$W/score32.err")"
 jqk "N13a: n/a, not listed, n/a after closure 1: the walk-back steps to the previous listed pass, fixed" "$S4" \

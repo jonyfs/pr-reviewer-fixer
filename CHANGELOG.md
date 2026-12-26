@@ -4,6 +4,25 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.42.0
+
+Four ideas taken from Claude's own review and fix commands, after a comparison with these skills.
+
+- **A report lists at most five open notes.** The coverage note says how many were left out (`Notes omitted: N.`), and
+  `review-cycle.sh lint-report` refuses a sixth. A CRITICAL or a WARNING is never left out.
+- **A defect the base already has is listed apart and does not block.** It carries `status: pre-existing` in the findings
+  block and is not counted. `lint-report` refuses that status on a line the change adds or beside one it removes, without a
+  `scenario:`, and for a security, dependency or privacy defect, which goes to a person and not into a public report. After a
+  `PASSED` verdict `pr-fixer` files each as an issue; `close-feedback.py issue --finding` takes a CRITICAL only with that status.
+- **`review:off` keeps the skills off one pull request.** `sweep-prs.sh` and `triage-pr.sh` skip it with `opted-out`, a watch
+  ends, and the loop does not start by itself. The gate does not read it, so it never lets a pull request merge. Run
+  `review-cycle.sh ensure-labels` again to create it.
+- `lint-report` refuses a finding whose `status` is not one of the known words. Before, a typo took the finding out of the
+  counts, and with it the block.
+- The reviewer also checks comments that no longer match the code, types that allow a state the code treats as impossible, and
+  fallbacks that hide a failure. Both skills warn that a posted comment can start other automation. The effect of these
+  texts on review quality was not measured.
+
 ## 0.41.0
 
 - **Both skills say how to run slow commands.** Suites, mutants and checks that do not depend on each other start together,

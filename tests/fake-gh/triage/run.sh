@@ -63,6 +63,13 @@ expect "draft: skip draft" '.skip_reason == "draft" and .draft == true'
 reset; pr '{"state": "CLOSED"}'
 expect "closed: skip closed" '.skip_reason == "closed"'
 
+reset; pr '{"labels": [{"name": "review:off"}], "isDraft": True, "mergeable": "CONFLICTING"}'
+expect "review:off: skip opted-out, also on a draft, with the lanes still listed" '.skip_reason == "opted-out" and .lane_suggestions == ["conflict"]'
+reset; pr '{"labels": [{"name": "review:off"}], "state": "CLOSED"}'
+expect "review:off on a closed pull request: closed is the reason" '.skip_reason == "closed"'
+reset; pr '{"labels": [{"name": "review:offline"}]}'
+expect "a label that only starts like review:off skips nothing" '.skip_reason == null'
+
 reset; pr '{"isCrossRepository": True, "maintainerCanModify": False, "mergeable": "CONFLICTING"}'
 expect "fork without maintainer edit: skip, headWritable false" '.skip_reason == "fork-without-edit" and .headWritable == false'
 

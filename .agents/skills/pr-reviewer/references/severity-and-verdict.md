@@ -13,6 +13,29 @@ Tags: [#pr #review #severity #verdict #reference]
 | **WARNING** | Likely to cause a bug in an edge case, degrade performance, or confuse a maintainer | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fix now, or declare as debt with a named owner |
 | **NOTE** | Style, minor improvement, documentation gap, missing test for new logic, question, praise | Does not block. Author's discretion, recorded as debt |
 
+### How many notes
+
+A report lists at most **five** open notes, the ones that matter most to this change; the coverage note says how many
+were left out, in a line of its own: `Notes omitted: 3.` Security and privacy notes stay first, and the `assumption:`
+of a stance that found nothing goes first. The marker counts the notes listed. A CRITICAL or a WARNING is never left out,
+folded into another or turned into a note to fit: the cap is on notes only. `lint-report` refuses a sixth open note.
+
+On a later pass the open notes already listed keep their place and their ids, and a new one is added only while there
+is room.
+
+### Defects the base already has
+
+A defect in code this change does not touch, and does not make worse, is not a reason to hold the change. Report it as
+an entry with `status: pre-existing`, its own severity, and a `scenario:` that fails on the base commit too: run it there,
+or show the same lines at base. It counts toward nothing, so a CRITICAL of this kind does not block.
+
+It is an ordinary finding, and counts, when the change adds the line, removes what guarded it, makes it reachable, calls
+it in a new way, or spreads it. When in doubt it is ordinary. `lint-report` refuses the status on a line the change adds
+or beside one it removes; the rest is yours to judge, since a script cannot see a new caller.
+
+A security, dependency or privacy defect of this kind never goes in the report, which is public, and never gets this
+status: tell a person in the session, and say in the coverage note only that something was escalated to a person.
+
 ### Project invariants are read, not assumed
 
 The CRITICAL definition names "an invariant the host project declares". Find them in the project's

@@ -30,7 +30,8 @@ ISSUE. One issue per source, written by the fixer in its own words:
                   spelling, place or login is looked at
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
-  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
+  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head, or a CRITICAL whose status is
+                  pre-existing (any other CRITICAL is fixed, never filed). A finding of the
                   security, dependencies, supply chain or privacy dimension, with none, or with an owasp or cwe
                   field, is refused: an issue is public
 A check that reports a security problem is not refused, since its name does not say so: never file one.
@@ -251,6 +252,8 @@ def source_of(number, pr, authors, kind, value):
     newest, entry = finding(pr, authors, value)
     if entry is None:
         raise Stop(1, "the verdict at the head names no finding %s" % value)
+    if value.startswith("C") and entry.get("status") != "pre-existing":
+        raise Stop(1, "%s is a CRITICAL of this change, which is fixed, never filed" % value)
     may_be_public(value, entry)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
@@ -352,7 +355,7 @@ def main(argv):
     sources = [k for k in ("--comment", "--check", "--finding") if k in opts]
     if (cmd != "issue" or len(rest) != 2 * len(opts) or not sources
             or set(opts) != {"--kind", "--title", "--body-file", sources[0]} or opts["--kind"] not in LABELS
-            or not re.fullmatch(r"[WN][0-9]+", opts.get("--finding", "W1"), re.ASCII)):
+            or not re.fullmatch(r"[CWN][0-9]+", opts.get("--finding", "W1"), re.ASCII)):
         raise Stop(2, "usage: close-feedback.py resolve|issue <pr> ... (see the header)")
     return cmd_issue(number, opts, dry)
 

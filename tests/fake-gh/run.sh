@@ -468,14 +468,14 @@ check "halt on a merged pull request -> refused" eval '[ $r != 0 ] && hasnt revi
 part
 reset "$(mk 7 $A '[]' '[]' OPEN)"; rm -f "$FAKE_DIR/pr.json"
 "$RC" ensure-labels >/dev/null 2>&1; r=$?
-check "ensure-labels (no PR) -> six label create --force calls, rc 0" eval '[ $r = 0 ] && [ $(calls "label create") = 6 ] && [ $(grep "label create" "$FAKE_DIR/calls.log" | grep -c -- "--force") = 6 ] && [ $(calls "pr view") = 0 ]'
-check "ensure-labels colors are distinct" eval '[ $(grep -o -- "--color [0-9a-f]*" "$FAKE_DIR/calls.log" | sort -u | wc -l) -eq 6 ]'
+check "ensure-labels (no PR) -> seven label create --force calls, rc 0" eval '[ $r = 0 ] && [ $(calls "label create") = 7 ] && [ $(grep "label create" "$FAKE_DIR/calls.log" | grep -c -- "--force") = 7 ] && grep -q "label create review:off" "$FAKE_DIR/calls.log" && [ $(calls "pr view") = 0 ]'
+check "ensure-labels colors are distinct" eval '[ $(grep -o -- "--color [0-9a-f]*" "$FAKE_DIR/calls.log" | sort -u | wc -l) -eq 7 ]'
 touch "$FAKE_DIR/offline"; "$RC" ensure-labels >/dev/null 2>&1; r=$?
 check "ensure-labels offline -> rc 2" eq "$r" 2
 rm -f "$FAKE_DIR/offline"; : >"$FAKE_DIR/calls.log"; echo "review:fixing" >"$FAKE_DIR/label-fail"
 "$RC" ensure-labels >"$W/out" 2>"$W/err"; r=$?
-check "ensure-labels with one label failing -> rc 2, that one named, the other five ok in order (0.18.0)" \
-  eval '[ $r = 2 ] && grep -q "could not create or update: review:fixing " "$W/err" && [ "$(tr "\n" " " <"$W/out")" = "label review:pending ok label review:running ok label review:blocked ok label review:passed ok label review:needs-human ok " ] && [ $(calls "label create") = 6 ]'
+check "ensure-labels with one label failing -> rc 2, that one named, the other six ok in order (0.18.0)" \
+  eval '[ $r = 2 ] && grep -q "could not create or update: review:fixing " "$W/err" && [ "$(tr "\n" " " <"$W/out")" = "label review:pending ok label review:running ok label review:blocked ok label review:passed ok label review:needs-human ok label review:off ok " ] && [ $(calls "label create") = 7 ]'
 rm -f "$FAKE_DIR/label-fail"
 
 # ---- marker author allowlist --------------------------------------------------------------
@@ -916,6 +916,92 @@ check "lint-report: a WARNING with no scenario is fine by default, a problem und
 sed -i.bak 's/    claim: "x"/    scenario: "n=2 returns a trailing undefined"\n    claim: "x"/' "$W/lw.md"; rm -f "$W/lw.md.bak"
 REVIEW_BLOCK_AT=warning "$RC" lint-report --report "$W/lw.md" --diff "$W/lw.patch" --files "$NOF" >"$W/out" 2>&1; r1=$?
 check "lint-report: a WARNING with a scenario passes under block-at warning" eq "$r1" 0
+# A defect the base already has (`status: pre-existing`) is not counted, so what makes it one is checked.
+# pe <file> <line> [status] [severity] [dimension line] [scenario line]: a report with that one entry and zero counts.
+pe() {
+  { printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n\n```findings\nversion: 1\ncounts: {critical: 0, warning: 0, note: 0}\nfindings:\n'
+    printf '  - id: C1\n    severity: %s\n    status: %s\n    file: %s\n    line: %s\n' "${4:-CRITICAL}" "${3:-pre-existing}" "$1" "$2"
+    printf '%b    claim: "x"\n```\n' "${5-    dimension: correctness\n}${6-    scenario: \"n=0 throws at base too\"\n}"; } >"$W/pe.md"
+  "$RC" lint-report --report "$W/pe.md" --diff "${PED:-$W/pe.patch}" --files "$NOF" >"$W/out" 2>&1
+}
+# New side of src/a.ts: 10 x, 11 y (added), 12 z, 13 w; then a guard removed between 30 and 31; 40 replaced; 50 is the
+# last line of a hunk that ends in a removal. gone.ts is deleted.
+cat >"$W/pe.patch" <<'DIFF'
+diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -10,3 +10,4 @@
+ x
++y
+ z
+ w
+@@ -28,5 +29,4 @@
+ c29
+ c30
+-guard
+ c31
+ c32
+@@ -39,3 +39,3 @@
+ c39
+-old
++new
+ c41
+@@ -49,3 +49,2 @@
+ c49
+ c50
+-tail
+diff --git a/gone.ts b/gone.ts
+--- a/gone.ts
++++ /dev/null
+@@ -1 +0,0 @@
+-x
+DIFF
+pe src/a.ts 12; r=$?; check "pre-existing: a CRITICAL on an unchanged line is accepted and not counted" eq "$r" 0
+pe lib/far.ts 210; r=$?; check "pre-existing: a file outside the diff is accepted" eq "$r" 0
+pe src/a.ts 300; r=$?; check "pre-existing: a line of a changed file outside every hunk is accepted" eq "$r" 0
+for l in 11 10-12; do pe src/a.ts $l; r=$?; check "pre-existing: line $l holds an added line -> refused" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'; done
+for l in 30 31; do pe src/a.ts $l; r=$?; check "pre-existing: line $l stands beside a removed guard -> refused" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'; done
+for l in 29 32; do pe src/a.ts $l; r=$?; check "pre-existing: line $l, one further from the removed guard, is accepted" eq "$r" 0; done
+for l in 39 41; do pe src/a.ts $l; r=$?; check "pre-existing: line $l beside a replaced line is accepted" eq "$r" 0; done
+pe src/a.ts 40; r=$?; check "pre-existing: the replacing line is an added line -> refused" eq "$r" 1
+pe src/a.ts 50; r=$?; check "pre-existing: a hunk that ends in a removal -> its last line is refused" eq "$r" 1
+pe src/a.ts 49; r=$?; check "pre-existing: the line before that one is accepted" eq "$r" 0
+printf 'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -5,2 +4,0 @@\n-g\n-h\n' >"$W/pe0.patch"
+for l in 4 5; do PED="$W/pe0.patch" pe src/a.ts $l; r=$?; check "pre-existing: a removal in a diff with no context, line $l -> refused" eq "$r" 1; done
+for l in 3 6; do PED="$W/pe0.patch" pe src/a.ts $l; r=$?; check "pre-existing: a removal in a diff with no context, line $l is accepted" eq "$r" 0; done
+pe gone.ts 1; r=$?; check "pre-existing: a deleted file -> refused" eval '[ $r = 1 ] && grep -q "is deleted by this change" "$W/out"'
+pe src/a.ts 12 pre-existing CRITICAL "" ; r=$?; check "pre-existing: no dimension -> refused" eval '[ $r = 1 ] && grep -q "needs a .dimension:." "$W/out"'
+pe src/a.ts 12 pre-existing CRITICAL "    dimension: correctness\n" ""; r=$?; check "pre-existing: no scenario -> refused" eval '[ $r = 1 ] && grep -q "fails on the base commit too" "$W/out"'
+for d in Security dependencies "supply chain" privacy "correctness\n    owasp: A01:2025" "correctness\n    cwe: CWE-639"; do
+  pe lib/far.ts 210 pre-existing CRITICAL "    dimension: $d\n"; r=$?
+  check "pre-existing: dimension $d goes to a person, never in the report" eval '[ $r = 1 ] && grep -q "goes to a person in the session" "$W/out"'
+done
+pe src/a.ts abc; r=$?; check "pre-existing: a line that is not a number -> refused" eval '[ $r = 1 ] && grep -q "needs a .file:. and a .line:." "$W/out"'
+pe src/a.ts 14-13; r=$?; check "pre-existing: a backwards range -> refused" eval '[ $r = 1 ] && grep -q "runs backwards" "$W/out"'
+# A status nothing counts used to pass: `preexisting` on a blocking finding read as no finding.
+for s in preexisting closed Open; do pe src/a.ts 11 $s; r=$?; check "lint-report: status $s is not in the vocabulary -> refused" eval '[ $r = 1 ] && grep -q "is not one of open, verified" "$W/out"'; done
+for s in verified refused-accepted not-applicable; do pe src/a.ts 11 $s; r=$?; check "lint-report: status $s is still accepted" eq "$r" 0; done
+
+# At most five open notes. ns <open notes> <extra closed notes> [line for the coverage note] [warnings]
+ns() {
+  { printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n%b\n```findings\nversion: 1\ncounts: {critical: 0, warning: %s, note: %s}\nfindings:\n' "${3:-}" "${4:-0}" "$1"
+    for ((i = 1; i <= $1 + $2; i++)); do
+      printf '  - id: N%s\n    severity: NOTE\n    file: src/a.ts\n    line: 11\n    claim: "n"\n' "$i"
+      [ "$i" -le "$1" ] || printf '    status: not-applicable\n'
+    done
+    for ((i = 1; i <= ${4:-0}; i++)); do printf '  - id: W%s\n    severity: WARNING\n    file: src/a.ts\n    line: 11\n    claim: "w"\n' "$i"; done
+    printf '```\n'; } >"$W/ns.md"
+  "$RC" lint-report --report "$W/ns.md" --diff "$W/pe.patch" --files "$NOF" >"$W/out" 2>&1
+}
+ns 5 0; r=$?; check "notes: five open ones are accepted" eq "$r" 0
+ns 6 0; r=$?; check "notes: a sixth open one is refused, with the number to write" eval '[ $r = 1 ] && grep -q "Notes omitted: 1" "$W/out"'
+ns 5 3; r=$?; check "notes: closed ones do not count toward the five" eq "$r" 0
+ns 5 0 "Notes omitted: 3.\n"; r=$?; check "notes: five listed and three omitted -> ok" eq "$r" 0
+ns 4 0 "Notes omitted: 3.\n"; r=$?; check "notes: some omitted while there is room -> refused" eval '[ $r = 1 ] && grep -q "with only 4 open notes" "$W/out"'
+ns 2 0 "Notes omitted: 0.\n"; r=$?; check "notes: none omitted, said so -> ok" eq "$r" 0
+ns 5 0 "Notes omitted: a few.\n"; r=$?; check "notes: an omitted line with no number -> refused" eval '[ $r = 1 ] && grep -q "one line with a number" "$W/out"'
+ns 5 0 "Notes omitted: 1.\nNotes omitted: 2.\n"; r=$?; check "notes: two omitted lines -> refused" eval '[ $r = 1 ] && grep -q "one line with a number" "$W/out"'
+ns 0 0 "" 8; r=$?; check "notes: eight warnings are never cut" eq "$r" 0
 # A WARNING that rests on a principle name with no scenario is refused under the default setting too
 # (review-depth X3); with a scenario it passes. Matching is on whole words: "dryrun" is not DRY.
 printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n\n```findings\nversion: 1\ncounts: {critical: 0, warning: 1, note: 0}\nfindings:\n  - id: W1\n    severity: WARNING\n    file: src/a.ts\n    line: 11\n    claim: "This class violates SRP and DRY"\n```\n' >"$W/lp.md"
