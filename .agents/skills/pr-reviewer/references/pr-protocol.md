@@ -446,7 +446,8 @@ scripts/review-cycle.sh screen --file body.md && gh pr edit <n> --body-file body
 
 Never write the whole body from memory, and never edit text outside the two markers. Any other
 comment a skill posts (an overflow of a long report or closure) goes through `screen` first too, and
-opens with the skill's banner (`🤖 **Written by pr-reviewer**` or `🔧 **Written by pr-fixer**`), so
+opens with the skill's banner (`🤖 **Written by pr-reviewer**`, `🔧 **Written by pr-fixer**` or, for a base
+merge, `🔀 **Written by pr-fixer**`), so
 `fetch-feedback.py` does not take it for a person's request.
 
 **Thread replies.** For a closed finding, reply `Closed in <sha7> (C1)` and leave the thread

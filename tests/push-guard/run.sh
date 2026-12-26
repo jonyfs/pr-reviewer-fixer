@@ -2,11 +2,12 @@
 # Drives push-guard.sh against a throwaway git repository and the triage fake gh. Prints a table.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"
 SRC="$(cd "$SRC" && pwd)"; PG="$SRC/push-guard.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/state" "$W/repo"
@@ -52,7 +53,7 @@ pick_ul() { local all; all="$(cat)"
   printf '%s\n' "$all" | grep -iE '^(en_US|C)\.utf-?8$' | head -n 1 | grep . || printf '%s\n' "$all" | grep -iE 'utf-?8' | head -n 1; }
 UL="$(locale -a 2>/dev/null | pick_ul)"
 [ -n "$UL" ] || { UL=C; [ "$SHARD_I" != 1 ] || ROWS+=("SKIP | no UTF-8 locale on this host: the U+2028, mañana and bash 3.2 rows cannot fail here"); }
-g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q; g checkout -q -b main; }
+g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q && g checkout -q -b main; } || exit 1
 mkdir -p "$W/repo/src" "$W/repo/tests"
 echo a >"$W/repo/src/a.ts"; echo b >"$W/repo/src/b.ts"
 g add -A; g commit -q -m base

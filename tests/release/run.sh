@@ -4,9 +4,10 @@
 # Usage: run.sh [<release.sh>] [<release.yml>]   (defaults: this repository's copies)
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 ROOT="$(cd "$T/../.." && pwd)"
 SCRIPT="$(cd "$(dirname "${1:-$ROOT/.github/scripts/release.sh}")" && pwd)/$(basename "${1:-release.sh}")"
 WF="${2:-$ROOT/.github/workflows/release.yml}"
@@ -19,7 +20,8 @@ check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name"
 # A repository at version 1.2.3 with a CHANGELOG entry; SHA is its head, OTHER an older commit.
 R="$W/repo"; mkdir -p "$R"
 (
-  cd "$R" && git init -q && git config user.email t@t && git config user.name t
+  { cd "$R" && git init -q; } || exit 1  # or the commits below land in the repository the suite was started from
+  git config user.email t@t; git config user.name t
   echo base >f && git add -A && git commit -qm base
   printf '1.2.3\n' >VERSION
   for s in pr-reviewer pr-fixer; do
@@ -27,7 +29,7 @@ R="$W/repo"; mkdir -p "$R"
   done
   printf '# Changelog\n\n## 1.2.3\n\n- the notes of 1.2.3\n\n## 1.2.2\n\n- older\n' >CHANGELOG.md
   git add -A && git commit -qm release
-) >/dev/null 2>&1
+) >/dev/null 2>&1 || { echo "cannot make the scratch repository"; exit 1; }
 SHA="$(git -C "$R" rev-parse HEAD)"; OTHER="$(git -C "$R" rev-parse HEAD~1)"
 ARC="pr-reviewer-fixer-1.2.3.tar.gz"
 

@@ -3,10 +3,11 @@
 import json, os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
-for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
+for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE", "FIXER_TRUSTED_LOGINS", "FIXER_MAX_ISSUES_PER_PR"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["GIT_CEILING_DIRECTORIES"] = HERE  # a failed `git init` must not send git up into this checkout
 CF = os.path.join(os.path.abspath(sys.argv[1]), "close-feedback.py")
 FAKE = os.path.join(HERE, "..", "fake-gh")
 PY = os.path.dirname(sys.executable)  # a pyenv or asdf shim costs a few hundred ms per nested python3
@@ -192,6 +193,11 @@ no_source("s30", "a comment the fixer's banner opens -> refused", "one of the tw
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F527 **Written by pr-fixer** more"}])
 no_source("s30m", "a comment the fixer's base-merge banner opens -> refused", "one of the two skills", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F500 **Written by pr-fixer** more"}])
+@row
+def f():  # PR 207 N4: the banner counts only under a login of REVIEW_MARKER_AUTHORS.
+    r = [Case("s30p%d" % n, (), comments=[verdict(), {"author": {"login": "alice"}, "body": b + " **Written by pr-fixer** typed by a person"}])
+         .issue("--comment", U + "issuecomment-1001") for n, b in enumerate("\U0001F527\U0001F500")]
+    return "a banner typed by another login does not stop its comment from being filed", [k.rc for k in r] == [0, 0], [k.err for k in r]
 no_source("s25", "a report overflow of the reviewer -> refused", "with --finding", "--comment", U + "issuecomment-1001",
           comments=[verdict(), {"author": {"login": ME}, "body": "\U0001F916 **Written by pr-reviewer** more"}])
 @row

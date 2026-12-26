@@ -18,10 +18,11 @@
 #                  `-- header` (which a -U0 diff prints as `--- header`) and rewrites the fix.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused.
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 SRC="$(cd "${1:-$T/../../.agents/skills/pr-fixer/scripts}" && pwd)"
 FL="$SRC/fix-ledger.sh"
 W="$T/work-${TEST_TAG:-main}"

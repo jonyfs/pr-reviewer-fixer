@@ -3,15 +3,16 @@
 # comment is refused, and a base that is not fetched is refused. No network and no GitHub access.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 T="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$T/../.." && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 RC="$ROOT/.agents/skills/pr-reviewer/scripts/review-cycle.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W"
 PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 R="$W/repo"; mkdir -p "$R"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
-g init -q -b main
+g init -q -b main || exit 1
 printf 'plain text\n' > "$R/a.md"; g add -A; g commit -q -m base
 g update-ref refs/remotes/origin/main HEAD
 g checkout -q -b feat
@@ -67,7 +68,7 @@ GH
 chmod +x "$D/bin/gh"
 DR="$D/repo"; mkdir -p "$DR"
 dg() { git -C "$DR" -c user.name=t -c user.email=t@example.com "$@"; }
-dg init -q -b main; printf 'base\n' >"$DR/a.md"; dg add -A; dg commit -q -m base
+dg init -q -b main || exit 1; printf 'base\n' >"$DR/a.md"; dg add -A; dg commit -q -m base
 dg update-ref refs/remotes/origin/main HEAD
 dg checkout -q -b feat/delivery
 dcheck() { ( cd "$DR" && PATH="$D/bin:$PATH" "$@" "$RC" deliver-check main >"$D/out" 2>"$D/err" ); echo $?; }

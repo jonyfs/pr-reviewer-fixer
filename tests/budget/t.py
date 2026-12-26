@@ -2,12 +2,13 @@
 # Usage: t.py <scripts dir>
 import json, os, shutil, subprocess, sys
 os.environ["GH_TOKEN"] = "fake-gh"  # a dummy: the real gh, if the fake is ever missing, gets a 401 and writes nothing
-for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
+for _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)  # a git hook sets them, and git would write to its repository
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what is refused; a row that
 # needs one sets it itself.
 for _v in ("REVIEW_BLOCK_AT", "PUSH_GUARD_ALLOW_SENSITIVE"):
     os.environ.pop(_v, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["GIT_CEILING_DIRECTORIES"] = HERE  # a failed `git init` must not send git up into this checkout
 SCRIPTS = os.path.abspath(sys.argv[1])
 RC = os.path.join(SCRIPTS, "review-cycle.sh")
 FAKE = os.path.join(HERE, "..", "fake-gh")

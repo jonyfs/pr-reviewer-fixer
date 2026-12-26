@@ -9,9 +9,10 @@
 # /run and /home under bwrap) print SKIP on the other one.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE REVIEW_REPRO REPRO_SANDBOX
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 SRC="$(cd "${1:-$T/../../.agents/skills/pr-reviewer/scripts}" && pwd)"
 R="$SRC/repro-sandbox.sh"
 RC="$SRC/review-cycle.sh"
@@ -69,7 +70,7 @@ has() { grep -qF -- "$1" "$2"; }
 # ---- a fixture repository: the bug at the first commit, fixed at the second -----------------------
 G=(env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -c user.name=t -c user.email=t@e -c init.defaultBranch=main)
 mkdir -p "$W/src"
-"${G[@]}" -C "$W/src" init -q
+"${G[@]}" -C "$W/src" init -q || exit 1
 printf 'echo "parsing an expired token"\nexit 1\n' >"$W/src/test.sh"
 "${G[@]}" -C "$W/src" add test.sh; "${G[@]}" -C "$W/src" commit -qm bug
 BUG="$("${G[@]}" -C "$W/src" rev-parse HEAD)"

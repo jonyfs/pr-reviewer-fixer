@@ -4,9 +4,10 @@
 # Prints a pass/fail table.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/bin"
 G="${GOLDEN_PY:-$T/golden.py}"
 PASS=0; FAIL=0; ROWS=()
@@ -270,7 +271,7 @@ GD="$W/git"; mkdir -p "$GD"
 gt() { git -c user.name=golden -c user.email=golden@example.invalid -c commit.gpgsign=false \
          -c core.hooksPath=/dev/null -c init.defaultBranch=main "$@"; }
 mk() { GIT_AUTHOR_DATE="$2" GIT_COMMITTER_DATE="$2" gt -C "$1" commit -q --allow-empty -m "$3"; } # repo date message
-gt init -q --bare "$GD/origin.git"; gt init -q "$GD/src"
+gt init -q --bare "$GD/origin.git" || exit 1; gt init -q "$GD/src" || exit 1
 mk "$GD/src" 2026-10-01T00:00:00Z c1; mk "$GD/src" 2026-10-02T00:00:00Z c2
 gt -C "$GD/src" push -q "$GD/origin.git" HEAD:refs/heads/main
 gt clone -q "$GD/origin.git" "$GD/clone" 2>/dev/null      # the clone's origin/main stops at c2

@@ -3,16 +3,16 @@
 # Usage: run.sh [scripts-dir]   (default: the pr-fixer copy)
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"
 SRC="$(cd "$SRC" && pwd)"; BD="$SRC/behaviour-diff.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/repo" "$W/tmp"
 W="$(cd "$W" && pwd -P)"
-# git never walks up out of the scratch folder into this checkout, and the script's temporary
-# worktrees land in the scratch folder, so a row can check that none is left behind.
-export GIT_CEILING_DIRECTORIES="$W" TMPDIR="$W/tmp"
+# The script's temporary worktrees land in the scratch folder, so a row can check that none is left behind.
+export TMPDIR="$W/tmp"
 PASS=0; FAIL=0; ROWS=()
 row() { if [ "$2" = ok ]; then PASS=$((PASS+1)); ROWS+=("PASS | $1"); else FAIL=$((FAIL+1)); ROWS+=("FAIL | $1"); fi; }
 check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name" bad; fi; }
@@ -22,7 +22,7 @@ run() { (cd "$W/repo" && perl -e 'alarm shift; exec @ARGV' 60 bash "$BD" "$@") >
 clean() { [ "$(g worktree list | wc -l | tr -d ' ')" = 1 ] && [ -z "$(ls -A "$W/tmp")" ]; }
 has() { grep -qF -- "$1" "$W/out"; }
 
-g init -q . 2>/dev/null
+g init -q . 2>/dev/null || { echo "cannot make the scratch repository"; exit 1; }
 [ "$(g rev-parse --show-toplevel 2>/dev/null)" = "$W/repo" ] || { echo "cannot make the scratch repository"; exit 1; }
 mkdir -p "$W/repo/src"
 cat >"$W/repo/src/clamp.sh" <<'EOF'
@@ -172,7 +172,7 @@ check "a stdout over the 16 MiB cap -> hashed up to the cap, the cut named in th
 # K2: git hooks are off at worktree add, even a committed post-checkout under a relative core.hooksPath.
 H="$W/hrepo"; mkdir -p "$H/.husky"
 hg() { git -C "$H" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
-hg init -q .
+hg init -q . || exit 1
 printf '#!/bin/sh\necho ran >>"$HOOK_MARK"\n' >"$H/.husky/post-checkout"; chmod +x "$H/.husky/post-checkout"
 echo one >"$H/f"; hg add -A; hg commit -q -m one; H1="$(hg rev-parse HEAD)"
 echo two >"$H/f"; hg commit -q -am two; H2="$(hg rev-parse HEAD)"

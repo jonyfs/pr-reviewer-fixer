@@ -6,8 +6,10 @@ set -u
 export GH_TOKEN=run-all-dummy
 # git's own variables that name a repository, or a configuration on top of its own. A git hook or a caller sets them, and
 # git then works in that repository whatever the folder or -C says: a suite's `git init` and `git add` would replace its
-# index (PR 205 N18), and with GIT_CONFIG a `git config` would write to the file it names (PR 206 N4).
-GITVARS="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT"
+# index (PR 205 N18), and with GIT_CONFIG a `git config` would write to the file it names (PR 206 N4). A pre-receive hook
+# has GIT_QUARANTINE_PATH, and `git init` then fails (PR 207 N1). A safe.directory given through GIT_CONFIG_COUNT or
+# GIT_CONFIG_PARAMETERS is dropped too: put it in the global git configuration, or in the file GIT_CONFIG_GLOBAL names.
+GITVARS="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND"
 unset $GITVARS
 # A caller's REVIEW_BLOCK_AT or PUSH_GUARD_ALLOW_SENSITIVE would change what the scripts refuse, so
 # every suite starts without them; a row that needs one sets it itself.
@@ -88,20 +90,29 @@ model_key_scan() {
 # another name is not read. One that git still lists but that is gone from the work tree is left out; a link that leads
 # nowhere is not. The same check asks for the line that unsets GITVARS, for the same reason. Its limit: it proves that the
 # line is in the file, not that it runs, or that it runs before the first git or gh call (PR 206 N7).
+# A suite whose scratch folder is in the checkout also needs a ceiling: without one, git goes up into the checkout when
+# a `git init` there fails, and the suite's `git reset --hard` then takes uncommitted work with it (PR 207 N1). git does not
+# find the ceiling when the checkout is reached in another letter case or its path holds a colon, so each suite also stops at a
+# `git init` that fails (PR 208 W1). The limit of this check: it knows a scratch folder only as `$T/work-`, `$T/state-` or the
+# same through os.path.join(HERE, ...), and it does not look for the stop (PR 208 N3).
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
 has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
 token_scan() {
-  local f n=0 tok git
+  local f n=0 tok git ceil
   while IFS= read -r -d '' f; do
     case "$f" in
-      */run.sh|*selftest.sh) tok='export GH_TOKEN=fake-gh'; git="unset $GITVARS" ;;
-      */t.py) tok='os.environ["GH_TOKEN"] = "fake-gh"'; git="for _v in \"$GITVARS\".split(): os.environ.pop(_v, None)" ;;
+      */run.sh|*selftest.sh) tok='export GH_TOKEN=fake-gh'; git="unset $GITVARS"
+        ceil='export GIT_CEILING_DIRECTORIES="$T"' ;;
+      */t.py) tok='os.environ["GH_TOKEN"] = "fake-gh"'; git="for _v in \"$GITVARS\".split(): os.environ.pop(_v, None)"
+        ceil='os.environ["GIT_CEILING_DIRECTORIES"] = HERE' ;;
       *) continue ;;
     esac
     [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
     n=$((n + 1))
     has_line "$tok" "$ROOT/$f" || { echo "== $f sets no dummy GH_TOKEN; add the line: $tok"; fail=1; }
     has_line "$git" "$ROOT/$f" || { echo "== $f keeps git's repository variables; add the line: $git"; fail=1; }
+    ! grep -qE '(\$T/|HERE, ")(work|state)-' "$ROOT/$f" 2>/dev/null || has_line "$ceil" "$ROOT/$f" \
+      || { echo "== $f lets git go up into the checkout; add the line: $ceil"; fail=1; }
   done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
   if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
   else echo "== the GH_TOKEN check read $n suites"; fi
@@ -214,6 +225,9 @@ elif [ -z "${RUN_ONLY:-}" ]; then
     exit 0
   fi
 fi
+# Before any suite starts, so a suite without one of the lines never runs (PR 208 N4).
+token_scan
+[ "$fail" = 0 ] || { echo "run-all: no suite was started" >&2; exit 1; }
 started=0
 start() {
   local n="$1" pat keep="" words
@@ -598,7 +612,6 @@ for check in \
   grep -qF "$phrase" "$ROOT/.agents/skills/$rel" \
     && echo "== $why" || { echo "== MISSING from $rel: $why"; fail=1; }
 done
-token_scan
 # 0.25.2 execution rules. Each dispatch call in the skills passes its model, its effort and its profile, and never
 # inherits; the fixers name a dispatch call; every file that holds a dispatch call or a brief names the read-only
 # probe profile; the probe brief keeps writes inside the scratchpad; the matrix date is not older than its sources.

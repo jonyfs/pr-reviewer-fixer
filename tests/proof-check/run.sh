@@ -3,9 +3,10 @@
 # Usage: bash tests/proof-check/run.sh [<scripts folder>]   (default: the pr-fixer copy)
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 unset REVIEW_BLOCK_AT PUSH_GUARD_ALLOW_SENSITIVE PROOF_CHECK_ALLOW
 T="$(cd "$(dirname "$0")" && pwd)"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 SRC="${1:-$T/../../.agents/skills/pr-fixer/scripts}"
 SRC="$(cd "$SRC" && pwd)"; PC="$SRC/proof-check.sh"
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/state" "$W/repo"
@@ -23,7 +24,7 @@ has() { grep -q -- "$1" "$W/out"; }
 eq() { [ "$1" = "$2" ]; }
 
 # ---- the repository: base, then a fix commit on top, and a side commit off base ----------------
-g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q; g checkout -q -b main; }
+g init -q -b main . 2>/dev/null || { git -C "$W/repo" init -q && g checkout -q -b main; } || exit 1
 mkdir -p "$W/repo/tests" "$W/repo/other"
 printf 'echo hello\nexit 0\n' >"$W/repo/tests/pass.sh"
 printf 'echo broken >&2\nexit 3\n' >"$W/repo/tests/fail.sh"

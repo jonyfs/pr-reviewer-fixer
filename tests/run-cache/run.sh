@@ -3,10 +3,11 @@
 # No suite runs here: --print-key prints the key, and the option refusals exit before any suite starts.
 set -u
 export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT  # a git hook sets them, and git would write to its repository
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
 # The first lines of every stub suite below, a printf format: run-all.sh refuses a suite without them.
-STUB='#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT\n'
+STUB='#!/usr/bin/env bash\nexport GH_TOKEN=fake-gh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND\n'
 T="$(cd "$(dirname "$0")" && pwd)"; SRC="$(cd "$T/.." && pwd)/run-all.sh"
+export GIT_CEILING_DIRECTORIES="$T"  # a failed `git init` must not send git up into this checkout
 W="$T/work-${TEST_TAG:-main}"; rm -rf "$W"; mkdir -p "$W/tmp"
 # The scratch runs below fail on purpose. A failing run keeps its logs in the user's cache folder, and each run below
 # sets XDG_CACHE_HOME to a folder of this suite (or unsets HOME): TMPDIR is this suite's too, for the runs' own folders.
@@ -15,7 +16,7 @@ PASS=0; FAIL=0
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); echo "PASS | $name"; else FAIL=$((FAIL+1)); echo "FAIL | $name"; fi; }
 R="$W/repo"; mkdir -p "$R/tests"; cp "$SRC" "$R/tests/run-all.sh"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
-g init -q -b main; echo base > "$R/a.md"; g add -A; g commit -qm base
+g init -q -b main || exit 1; echo base > "$R/a.md"; g add -A; g commit -qm base
 key() { bash "$R/tests/run-all.sh" --print-key 2>/dev/null; }
 K0="$(key)"
 check "the key is stable on an unchanged tree" eval '[ -n "$K0" ] && [ "$K0" = "$(key)" ]'
@@ -107,13 +108,13 @@ SR="$(cd "$T/../.." && pwd)"; R2="$W/green"; mkdir -p "$R2/tests"; cp "$SRC" "$R
 grep -oE '"\$HERE/[^"]+\.(sh|py)"' "$SRC" | sed 's/^"\$HERE\///; s/"$//' | sort -u | while IFS= read -r s; do
   mkdir -p "$R2/tests/$(dirname "$s")"
   case "$s" in
-    *.py) printf 'import os\nos.environ["GH_TOKEN"] = "fake-gh"\nfor _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT".split(): os.environ.pop(_v, None)\n' > "$R2/tests/$s" ;;
+    *.py) printf 'import os\nos.environ["GH_TOKEN"] = "fake-gh"\nfor _v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND".split(): os.environ.pop(_v, None)\n' > "$R2/tests/$s" ;;
     *) printf "$STUB"'[ -z "${EDIT_DURING_RUN:-}" ] || echo edited >> "$(cd "$(dirname "$0")" && git rev-parse --show-toplevel)/a.md"\nexit 0\n' > "$R2/tests/$s" ;;
   esac
 done
 echo base > "$R2/a.md"
 g2() { git -C "$R2" -c user.name=t -c user.email=t@example.com "$@"; }
-g2 init -q -b main; g2 add -A; g2 commit -qm base
+g2 init -q -b main || exit 1; g2 add -A; g2 commit -qm base
 export XDG_CACHE_HOME="$W/xdg2"; CD2="$XDG_CACHE_HOME/pr-reviewer-fixer/run-all"; rm -rf "$XDG_CACHE_HOME"
 KG="$(bash "$R2/tests/run-all.sh" --print-key 2>/dev/null)"
 out="$(EDIT_DURING_RUN=1 bash "$R2/tests/run-all.sh" 2>&1)"; r=$?
