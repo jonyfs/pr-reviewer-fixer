@@ -927,7 +927,8 @@ start two runs of one suite with different `TEST_TAG` values. `run-all.sh` puts 
 front of each suite's own tag. Every suite unsets `REVIEW_BLOCK_AT` and `PUSH_GUARD_ALLOW_SENSITIVE`
 when it starts, so a value exported in your shell does not change the results. Every suite also
 sets a dummy `GH_TOKEN` and unsets git's repository variables (`GIT_DIR` and ten more), and one whose
-scratch folder is in the checkout sets `GIT_CEILING_DIRECTORIES`; `run-all.sh` refuses a suite without
+scratch folder is in the checkout sets `GIT_CEILING_DIRECTORIES`. A suite stops where its `git init` fails: that line ends in
+`|| exit 1`. `run-all.sh` refuses a suite without
 the lines it needs and prints them. A `safe.directory` passed through `GIT_CONFIG_COUNT` or
 `GIT_CONFIG_PARAMETERS` is dropped with them: put it in your global git configuration, or in the file
 `GIT_CONFIG_GLOBAL` names. It also

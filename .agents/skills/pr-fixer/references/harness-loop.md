@@ -29,7 +29,7 @@ reviewer's brief carries the PR number and the screens' output, never the merge 
 
 If the harness cannot start a fresh-context sub-agent, the loop agent runs the reviewer in a new
 session or says that the review was not independent. After a merge this context wrote, only a new
-session will do: the pass is owed and not run ([conflicts.md](conflicts.md) in `pr-fixer`, "After the
+session will do: the pass is owed and not run (`references/conflicts.md` in `pr-fixer`, "After the
 merge push"). A review by the agent that wrote the change
 shares its blind spots, and the verdict must say so.
 

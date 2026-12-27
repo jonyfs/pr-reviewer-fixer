@@ -2486,7 +2486,9 @@ PY
 # `scenario:`, for a path that is not, letter for letter, a file of the head commit (another spelling would miss the
 # diff) or is a symbolic link, and for any `dimension:` not known to be safe in public (this report is). The head commit
 # is read from the local repository: `git fetch` it first, or this is exit 2, as it is with `--files`, which names no
-# head. The lines the change touches are read from git (`--base`/`--head`) or `gh pr diff`, besides `--diff`.
+# head. The lines the change touches are read from git (`--base`/`--head`) or `gh pr diff`, besides `--diff`; when
+# GitHub does not give that diff, `--diff`, `--base` and `--head` in place of the number do without it. A limit: GitHub shows
+# no lines of a file it takes for binary (`-diff` in .gitattributes), so by number a line added there is not refused.
 # A status or a severity outside the vocabulary is refused; the severity is written in capitals.
 # At most five open notes are listed; `Notes omitted: N.` says how many were left out.
 #
@@ -2711,8 +2713,8 @@ STATUSES = ("open", "verified", "refused-accepted", "refused-rejected", "not-app
 
 
 # The words a `dimension:` may be made of when the entry is public and nobody counts it. A list of what is safe, not
-# of what is not: `authorization`, `secrets` or `data protection` is refused without being named here. The same list is
-# and function are in close-feedback.py; tests/close-feedback compares the two copies, and the list with dimensions.md.
+# of what is not: `authorization`, `secrets` or `data protection` is refused without being named here. The same list and
+# function are in close-feedback.py; tests/close-feedback compares the two copies, and the list with dimensions.md.
 PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
     testing tests test coverage error errors concurrency api backward backwards compat compatibility docs doc documentation
     observability integrity migration migrations reliability resilience scalability capacity operability deployability
@@ -2723,7 +2725,7 @@ def public_dimension(dim):
     """Whether every word of `dim` is known to be safe in public, and there is one. `data` and `handling` count only in
     these phrases: alone, or together, they can name a privacy defect."""
     words = " %s " % " ".join(re.findall(r"[^\W_]+", dim.lower()))
-    words = re.sub(r" data (?=integrity |migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
+    words = re.sub(r" data (?=integrity |(?:and )?migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
     words = set(words.split()) - {"and"}
     return bool(words) and words <= PUBLIC_DIMENSIONS
 
@@ -2761,7 +2763,8 @@ def head_tree():
               output_of("git", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--text", "-M",
                         "--src-prefix=a/", "--dst-prefix=b/", "%s...%s" % (base, head), "--"))
     if change is None:
-        stop("the diff of the change could not be read")
+        stop("the diff of the change could not be read" + (": GitHub did not give it. Fetch both commits and run again with "
+             "--diff, --base and --head in place of the number" if pr else ""))
     return ({n for n, m in modes.items() if m.startswith("100")}, {n for n, m in modes.items() if m == "120000"},
             read_diff(change)[2])
 

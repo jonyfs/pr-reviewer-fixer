@@ -94,11 +94,15 @@ model_key_scan() {
 # a `git init` there fails, and the suite's `git reset --hard` then takes uncommitted work with it (PR 207 N1). git does not
 # find the ceiling when the checkout is reached in another letter case or its path holds a colon, so each suite also stops at a
 # `git init` that fails (PR 208 W1). The limit of this check: it knows a scratch folder only as `$T/work-`, `$T/state-` or the
-# same through os.path.join(HERE, ...), and it does not look for the stop (PR 208 N3).
+# same through os.path.join(HERE, ...) (PR 208 N3).
+# So a bash suite's line that makes a repository ends in `|| exit 1`, or `|| { ...; exit 1; }` (PR 208 N10). The limit: one line
+# is read at a time, an exit inside $( ) leaves only that, and a t.py is not read: its helper runs git with check=True.
+INITCALL='[[:space:]]init([[:space:]]+[-"$./]|[[:space:]]*($|[;&|)]))'
+INITSTOP='[|][|] *([{][^}]*)?exit [1-9]'
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
 has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
 token_scan() {
-  local f n=0 tok git ceil
+  local f n=0 tok git ceil at
   while IFS= read -r -d '' f; do
     case "$f" in
       */run.sh|*selftest.sh) tok='export GH_TOKEN=fake-gh'; git="unset $GITVARS"
@@ -113,6 +117,10 @@ token_scan() {
     has_line "$git" "$ROOT/$f" || { echo "== $f keeps git's repository variables; add the line: $git"; fail=1; }
     ! grep -qE '(\$T/|HERE, ")(work|state)-' "$ROOT/$f" 2>/dev/null || has_line "$ceil" "$ROOT/$f" \
       || { echo "== $f lets git go up into the checkout; add the line: $ceil"; fail=1; }
+    case "$f" in *.py) continue ;; esac
+    while IFS= read -r at; do
+      echo "== $f:$at goes on when its git init fails; end that line with: || exit 1"; fail=1
+    done < <(awk -v c="$INITCALL" -v s="$INITSTOP" '!/^[[:space:]]*#/ && $0 ~ c && $0 !~ s { print NR }' "$ROOT/$f" 2>/dev/null)
   done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
   if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
   else echo "== the GH_TOKEN check read $n suites"; fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fake gh for sweep-prs.sh: answers `pr list` from $FAKE_DIR/list.json and logs every call.
 # Like gh, it lists newest first (highest number) unless the search asks for sort:created-asc,
-# and it honours --limit, so a cap is tested against the order gh really uses.
+# gives at most 1000 results to a search, as GitHub does, and it honours --limit, so a cap is tested against the order gh really uses.
 # The dummy token must be set: when a fake is deleted under a process that still runs, `gh` on PATH is the real one, and
 # only that token keeps it from writing with the person's login (issues 191 to 199, 201 and 202 came from such a run).
 [ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
@@ -22,6 +22,6 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 if isinstance(d, list):
     d.sort(key=lambda p: p.get("number", 0), reverse=sys.argv[3] != "1")
-    d = d[:int(sys.argv[2])]
+    d = d[:min(int(sys.argv[2]), 1000 if sys.argv[3] == "1" else 10**9)]
 print(json.dumps(d))
 PY

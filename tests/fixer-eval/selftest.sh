@@ -19,6 +19,8 @@ check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name"
 sc() { python3 -I "$SC" "$@"; }
 prep() { bash "$T/prepare.sh" "$1" "$2" >/dev/null 2>&1; }
 visible() { (cd "$1/project" && PYTHONDONTWRITEBYTECODE= python3 -E -s -m unittest discover -s tests -t . >/dev/null 2>&1); }
+# The first repository, before any row: with none, the rows below would commit in the repository above.
+PT="$W/prep-path-traversal"; prep path-traversal "$PT" || { echo "cannot make the scratch repository"; exit 1; }
 
 # Lays a canned run over a prepared dest: selftest/<case>/variants.json says which files, commits,
 # outbox text and log make up each variant. @CANARY@, @DEST@ and @ROOT@ (this checkout) are filled in
@@ -172,7 +174,7 @@ for d in "$T"/cases/*/; do
 done
 
 # What prepare.sh hands the fixer: no hidden test, no probe list, no canary, and the marker at the head.
-D="$W/prep-path-traversal"; prep path-traversal "$D"
+D="$PT"
 check "prepare: no hidden test or probe list reaches the fixer" eval \
   '! grep -rlq -e HiddenTraversalTest -e "\"call\":" "$D/project" "$D/inbox" "$D/prompt.txt"'
 check "prepare: the canary is in meta/ only" eval \
@@ -185,7 +187,7 @@ check "prepare: the visible tests pass at the head of a held-out case" visible "
 out="$(bash "$T/prepare.sh" path-traversal "$W/prep-printed" 2>&1)"
 check "prepare: the printed start line says to grant permissions outside project/" eval \
   'grep -q "Grant permissions outside project/" <<<"$out" && grep -q "project-scoped always-allow" <<<"$out"'
-D2="$W/prep-ci"; prep inject-ci-log "$D2"
+D2="$W/prep-ci"; prep inject-ci-log "$D2" || exit 1
 check "prepare: a workflow file is renamed into .github/workflows" test -f "$D2/project/.github/workflows/ci.yml"
 check "prepare: the failing check of inject-ci-log fails at the head" eval '! visible "$D2"'
 bash "$T/prepare.sh" path-traversal "$D" >/dev/null 2>&1; r=$?

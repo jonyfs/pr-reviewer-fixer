@@ -152,22 +152,42 @@ awk 'NR==1{print "# pull_request_target, workflow_run and persist-credentials: t
 pinned "a comment naming pull_request_target, which the parser does not read (PR 87 N4)"
 awk '{print} /^name: suite-check$/{print ""}' <"$X/wf.bak" >"$WF"; only
 pinned "a whitespace-only edit (an empty line after name:)"
-# PR 207 N1: when `git init` fails, a suite whose scratch folder is in the checkout must not work in the checkout.
+# PR 207 N1: when `git init` fails, a suite whose scratch folder is in the checkout must not work in the checkout. This git
+# writes down each `init` and fails the one INITN names (the first, by default).
 mkdir -p "$X/noinit"; RG="$(command -v git)"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != init ] || exit 1; done\nexec "%s" "$@"\n' "$RG" >"$X/noinit/git"; chmod +x "$X/noinit/git"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != init ] || { echo x >>"%s"; [ "$(wc -l <"%s")" -lt "${INITN:-1}" ] || exit 1; }; done\nexec "%s" "$@"\n' \
+  "$X/inits" "$X/inits" "$RG" >"$X/noinit/git"; chmod +x "$X/noinit/git"
 # The second copy has a colon in its path, where git finds no ceiling: there the suite itself has to stop (PR 208 W1).
 tg() { git -C "$C" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
 state() { tg rev-parse HEAD; tg symbolic-ref HEAD; tg for-each-ref; tg status --porcelain; tg diff HEAD; cat "$C/.git/config"; }
+# stops <suite file> <inits>: started in $C with that git, the suite ends at the init that fails, which is number <inits>, and
+# leaves $C as it was. Its TMPDIR is a folder of $C, so what it does there is seen too, and it is left empty (PR 208 N9).
+stops() {
+  local f="$1" n="$2" run=bash a=(); case "$f" in *.py) run=python3; a=("$C/.agents/skills/pr-reviewer/scripts") ;; esac
+  case "$f" in */tool-step/*|*/repro-sandbox/*) a=("$C/.agents/skills/pr-reviewer/scripts") ;; esac
+  : >"$X/inits"; mkdir -p "$C/tmp"; S0="$(state)"
+  ( cd "$C" && TMPDIR="$C/tmp" PATH="$X/noinit:$PATH" "$run" "$f" ${a[@]+"${a[@]}"} ) >"$X/out" 2>&1; r=$?
+  S1="$(state)"; N="$(wc -l <"$X/inits" | tr -d ' ')"
+  check "$f, started in ${C##*/} with git init number $n failing: it stops there, exit 1, the checkout and TMPDIR as they were" \
+    eval '[ $r = 1 ] && [ "$N" = "$n" ] && [ "$S0" = "$S1" ] && [ "$(tg status --porcelain | wc -l | tr -d " ")" = 2 ] && [ -z "$(ls -A "$C/tmp")" ] && ! has "TOTAL"'
+}
+RUNS=(preflight/run.sh merge-integration/run.sh release/run.sh run-cache/run.sh tool-step/run.sh behaviour-diff/run.sh remote-review/run.sh
+      context-pack/run.sh context-check/run.sh scan/run.sh fixer-eval/selftest.sh fix-ledger/run.sh scan-hidden/t.py)
+# Not started here: push-guard is the stub, run-only is this suite, and the first repository of the others comes minutes in.
+# run-all.sh reads their lines (the stop check), as it does those of every suite in bash.
+NOTRUN=(push-guard/run.sh run-only/run.sh fake-gh/run.sh golden/selftest.sh review-metrics/run.sh repro-sandbox/run.sh)
 C="$X/t"; tg add -A; tg commit -qm base; cp -Rp "$X/t" "$X/a:b"
 for C in "$X/t" "$X/a:b"; do
   echo "work not committed" >>"$C/README.md"; echo new >"$C/staged.txt"; tg add staged.txt
-  for s in preflight merge-integration release run-cache tool-step proof-check behaviour-diff remote-review context-pack context-check scan; do
-    S0="$(state)"
-    ( cd "$C" && PATH="$X/noinit:$PATH" bash "tests/$s/run.sh" ) >"$X/out" 2>&1; r=$?
-    S1="$(state)"
-    check "$s, started in ${C##*/} with a git init that fails: exit 1, no row, the checkout as it was" \
-      eval '[ $r = 1 ] && [ "$S0" = "$S1" ] && [ "$(tg status --porcelain | wc -l | tr -d " ")" = 2 ] && ! has "TOTAL"'
-  done
+  for s in "${RUNS[@]}"; do stops "tests/$s" 1; done
+  stops tests/proof-check/run.sh 2  # it tries a second form of the command before it stops
+  INITN=2 stops tests/fix-ledger/run.sh 2  # its second repository (PR 208 N8)
 done
+IC="$(sed -n "s/^INITCALL='\(.*\)'\$/\1/p" "$ROOT/tests/run-all.sh")"
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- tests | grep -E '/(run\.sh|[^/]*selftest\.sh|t\.py)$' \
+    | xargs grep -lE -- "$IC|\"init\"" | sed 's,^tests/,,' | sort ) >"$X/have"
+printf '%s\n' "${RUNS[@]}" "${NOTRUN[@]}" proof-check/run.sh | sort >"$X/named"
+check "every suite that makes a repository is started above, or named as not started (PR 208 N10)" \
+  eval '[ -n "$IC" ] && [ -z "$(comm -23 "$X/have" "$X/named")" ]'
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

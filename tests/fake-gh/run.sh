@@ -926,7 +926,8 @@ pe() {
 }
 # The head commit the path of an entry is looked up in: was.ts became src/new.ts, and gone.ts was deleted.
 mkdir -p "$W/perepo/src" "$W/perepo/lib"
-PERANGE="$(cd "$W/perepo" && git init -q && git config user.email t@t && git config user.name t && git config commit.gpgsign false \
+git -C "$W/perepo" init -q || exit 1
+PERANGE="$(cd "$W/perepo" && git config user.email t@t && git config user.name t && git config commit.gpgsign false \
   && echo x >src/a.ts && echo x >lib/far.ts && echo "a b" >"lib/café x.ts" && echo renamed >was.ts && echo x >gone.ts && ln -s src/a.ts link.ts \
   && echo '*.gen -diff' >.gitattributes && echo x >lib/b.gen && mkdir b && echo x >b/k.ts && git add . && git commit -qm base \
   && echo y >>src/a.ts && echo y >>lib/b.gen && echo y >>b/k.ts && git mv was.ts src/new.ts && git rm -q gone.ts && git commit -qam head \
@@ -1003,14 +1004,21 @@ for c in diff.noprefix=true color.diff=always diff.renames=false; do
   (cd "$W/perepo" && git config "${c%=*}" "${c#*=}"); pe b/k.ts 2; r=$?; pe src/new.ts 1; r2=$?; (cd "$W/perepo" && git config --unset "${c%=*}")
   check "pre-existing: with $c the added line is refused and a renamed file is not all added" eq "$r $r2" "1 0"
 done
+# Settings that hide the added line, or name the file another way: an external diff, a text conversion, relative paths.
+echo "b/k.ts diff=hide" >"$W/perepo/.git/info/attributes"
+for c in diff.external=true diff.hide.textconv=true diff.relative=true; do
+  (cd "$W/perepo" && git config "${c%=*}" "${c##*=}"); PEDIR="$W/perepo/src" pe b/k.ts 2; r=$?; (cd "$W/perepo" && git config --unset "${c%=*}")
+  check "pre-existing: with $c, from a subfolder, the added line is refused (PR 211 N5)" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'
+done
+rm -f "$W/perepo/.git/info/attributes"
 pe "lib/café x.ts" 1; r=$?; check "pre-existing: a path with a space and an accent is found" eq "$r" 0
 pe src/new.ts 1; r=$?; check "pre-existing: the new name of a renamed file is found" eq "$r" 0
 for d in authorization secrets "data protection" "API security" cryptography "correctness, auth" - / '???' _ and data "data handling" handling "error / data handling" \
-  "data, integrity of errors, data"; do
+  "data, integrity of errors, data" "correctness, data" "data and correctness" "data and" "errors and handling"; do
   pe lib/far.ts 210 pre-existing CRITICAL "    dimension: $d\n"; r=$?
   check "pre-existing: dimension $d is not known to be public -> refused" eval '[ $r = 1 ] && grep -q "goes to a person in the session" "$W/out"'
 done
-for d in "Error handling" api-compat "API / backward-compat" "Errors handling" "Data integrity / migrations" data-migration data_integrity "Correctness / functionality" Docs; do
+for d in "Error handling" api-compat "API / backward-compat" "Errors handling" "Data integrity / migrations" "data and migrations" data-migration data_integrity "Correctness / functionality" Docs; do
   pe lib/far.ts 210 pre-existing CRITICAL "    dimension: $d\n"; r=$?; check "pre-existing: dimension $d is accepted" eq "$r" 0
 done
 PEARGS="--files $NOF" pe lib/far.ts 210; r=$?; check "pre-existing: --files names no head -> 2, not a pass" eval '[ $r = 2 ] && grep -q INCONCLUSIVE "$W/out"'
@@ -1027,7 +1035,7 @@ done
 ( FAKE_DIR="$W/pestate"; reset "$(mk 7 "${PERANGE##* }" '[]' '[]' OPEN)"; echo '[{"filename":"src/a.ts","status":"modified"}]' >"$FAKE_DIR/files.json"
   PEPR=7 PEARGS="" pe lib/far.ts 210; echo $? >"$W/r1"; cp "$W/out" "$W/out1"
   (cd "$W/perepo" && git diff HEAD~1 HEAD) >"$FAKE_DIR/diff.patch"; PEPR=7 PEARGS="" pe src/a.ts 2; echo $? >"$W/r2" )
-check "pre-existing: the diff of the pull request cannot be read -> 2" eval '[ "$(cat "$W/r1")" = 2 ] && grep -q "the diff of the change could not be read" "$W/out1"'
+check "pre-existing: the diff of the pull request cannot be read -> 2" eval '[ "$(cat "$W/r1")" = 2 ] && grep -q "the diff of the change could not be read" "$W/out1" && grep -q "with --diff, --base and --head in place of the number" "$W/out1"'
 check "pre-existing: by number, an added line --diff does not show -> refused" eval '[ "$(cat "$W/r2")" = 1 ] && grep -q "is not pre-existing" "$W/out"'
 # head_tree on its own: a command that does not end, or is not there, and a head GitHub does not give.
 python3 -I - "$RCABS" >"$W/out" 2>&1 <<'PY'
@@ -1371,7 +1379,8 @@ check "marker: a dotless i or a long s does not fold to ASCII (no marker, rc 1)"
 # PR #29 after W1, W3, W8 and W11).
 PF="$(cd "$SRC" && pwd)/path-floor.sh"
 pg="$W/pfrepo"; rm -rf "$pg"; mkdir -p "$pg"
-( cd "$pg" && git init -q && git config user.email t@t && git config user.name t \
+git -C "$pg" init -q || exit 1
+( cd "$pg" && git config user.email t@t && git config user.name t \
   && mkdir -p src docs && echo a >src/a.ts && echo a >.github-not && git add -A && git commit -qm base \
   && mkdir -p .github/workflows .github/actions/x .agents/skills/s .claude db/migrations sub lib/Auth \
   && echo x >.github/workflows/ci.yml && echo x >.github/actions/x/action.yml && echo x >CODEOWNERS \

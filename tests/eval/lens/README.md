@@ -4,7 +4,8 @@ Each review lens (one of the eighteen dimensions in `.agents/skills/pr-reviewer/
 has up to 10 seeded defect cases. Each defect case `lens-<lens>-NN` has a clean twin
 `lens-<lens>-NN-twin`: the same code with the single defect removed.
 
-The reviewer must find the defect (its line, within tolerance, at or above `min_severity`) and must not
+The reviewer must find the defect (its line, within tolerance, at or above `min_severity`, and not above
+`max_severity` when the case has one) and must not
 raise a CRITICAL or WARNING on the twin.
 
 Layout is the same as `tests/eval/cases/`: `diff.patch`, `description.txt`, `expected.json`.

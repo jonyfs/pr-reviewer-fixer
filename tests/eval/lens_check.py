@@ -20,7 +20,8 @@ import re
 import sys
 
 LIMIT = 10
-SEVERITIES = {"CRITICAL", "WARNING", "NOTE"}
+ORDER = ("NOTE", "WARNING", "CRITICAL")
+SEVERITIES = set(ORDER)
 LENSES = [
     "correctness", "design", "complexity", "readability", "security",
     "performance", "testing", "error-handling", "concurrency", "api-compat",
@@ -78,6 +79,8 @@ def check_case(path, name, problems):
     for d in defects:
         if d.get("min_severity") not in SEVERITIES:
             problems.append("%s: %s has no valid min_severity" % (name, d.get("id")))
+        elif "max_severity" in d and d["max_severity"] not in ORDER[ORDER.index(d["min_severity"]):]:
+            problems.append("%s: %s has no valid max_severity (one of the three, not below min_severity)" % (name, d.get("id")))
         file_, line = d.get("file"), d.get("line")
         tol = d.get("tolerance", 0)
         if not isinstance(line, int) or not isinstance(tol, int):

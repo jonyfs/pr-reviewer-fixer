@@ -260,6 +260,8 @@ with the columns of the notes table. After a PASSED verdict `pr-fixer` files eac
 It reads them only from the PASSED report at the head, so every later pass copies these entries from the last report, with
 their ids, and leaves one out only when it no longer fails or has become an ordinary finding. `lint-report` compares `file` with the
 files of the head commit in the local repository, so fetch that commit first. A symbolic link is named by the file it points to.
+By pull request number it reads the changed lines from GitHub, which shows none for a file it takes for binary (`-diff` in
+`.gitattributes`): check such an entry with `--diff`, `--base` and `--head` in place of the number, which read git.
 
 The fixer's closure comment uses a smaller vocabulary per finding: `closed`, `refused`,
 `escalated`, or `open` (not reached). `refused` is the fixer's claim; only the reviewer turns it into

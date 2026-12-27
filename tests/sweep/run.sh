@@ -83,7 +83,18 @@ reset; list '[{"number": 1}, {"number": 2}, {"number": 3}, {"number": 4, "mergea
 SWEEP_MAX_PRS=2 expect "cap: a newer conflict is kept before an older pull request with less to do (PR 180 W3)" '[.[].number] == [4, 1]'
 SWEEP_MAX_PRS=2 "$SW" >/dev/null 2>"$FAKE_DIR/err2"
 grep -q 'left out' "$FAKE_DIR/err2" && row "cap: says on stderr that it left some out" ok || row "cap: says on stderr that it left some out" bad "$(cat "$FAKE_DIR/err2")"
-grep -q -- '--limit 1001' "$FAKE_DIR/calls.log" && row "asks gh for the whole open list (1000, plus one to see more), not only the cap (PR 180 W3)" ok || row "asks gh for the whole open list (1000, plus one to see more), not only the cap (PR 180 W3)" bad "$(cat "$FAKE_DIR/calls.log")"
+grep -q -- '--limit 1000' "$FAKE_DIR/calls.log" && row "asks gh for the whole open list, not only the cap (PR 180 W3)" ok || row "asks gh for the whole open list, not only the cap (PR 180 W3)" bad "$(cat "$FAKE_DIR/calls.log")"
+# PR 180 N8: a search gives at most 1000 results, so a list of 1000 may be cut, and it says so. One of 999 is whole.
+for n in 999 1001; do
+  reset; python3 -I - "$FAKE_DIR/list.json" "$n" <<'PY'
+import json, sys
+json.dump([{"number": n, "headRefName": "f", "headRefOid": "a" * 40, "mergeable": "MERGEABLE", "labels": []}
+           for n in range(1, int(sys.argv[2]) + 1)], open(sys.argv[1], "w"))
+PY
+  "$SW" >/dev/null 2>"$FAKE_DIR/errn"; rc=$?; said=no; grep -q 'at most 1000 results' "$FAKE_DIR/errn" && said=yes
+  case "$n $rc $said" in "999 0 no"|"1001 0 yes") row "$n open pull requests: says on stderr when the list may be cut (PR 180 N8)" ok ;;
+    *) row "$n open pull requests: says on stderr when the list may be cut (PR 180 N8)" bad "exit $rc, said $said" ;; esac
+done
 
 # PR 180 W3: skipped pull requests never take a slot under the cap. Ten old forks and a conflict at #31:
 # the default cap still reaches the conflict, and the forks are listed as skipped.

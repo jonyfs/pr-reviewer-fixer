@@ -131,6 +131,32 @@ Checked against `main` after release 0.31.1.
 - Issues 191 to 199, 201 and 202 were not debt: mutation runs of `tests/close-feedback` filed them by accident (see 0.40.2 in
   `CHANGELOG.md`). The label `tech-debt` came from the same runs and stays, since `close-feedback.py issue` uses it.
 
+## Notes from pull requests 208 to 211 (2026-12-27)
+
+- Closed in 0.42.1: PR 210 N7 to N10.
+- Closed in 0.42.2: PR 208 N8 to N10, PR 209 N8 to N12 and PR 211 N1 to N5. PR 211 N2 is closed as a stated limit: by pull
+  request number, GitHub shows no lines of a file it takes for binary.
+
+## Notes of older pull requests this list had left out (2026-12-27)
+
+The pull requests from 159 to 211 were read again for notes that no section above names. Each was checked against `main`.
+
+- Closed in 0.42.2: PR 172 N4 (`max_severity` in the lens cases), PR 175 N5 (the 0.32.0 bullet), PR 179 N4 (the link in
+  `harness-loop.md`) and PR 180 N8 (the note on a list that may be cut).
+- Already closed on `main`: PR 177 N5 (`--inter-hunk-context=0`), N7 (`# ruff: disable[...]`) and N8 (`disable=all`); PR 181 N3 (a
+  person merged that pull request).
+- Accepted by design, nothing to do:
+  - PR 174 N7: a plain-body review by the reviewer's login costs one comment-only cycle, and the loop then ends.
+  - PR 175 N4: an assumption that was checked.
+  - PR 177 N6 and PR 178 N1: `tool-step.py linters` can count an `echo`-like line as CI running a tool. Since 0.38.0 its lines
+    are coverage data only, so no finding depends on them.
+  - PR 178 N7: "Setting DRY in the env" reads as a principle name. It refuses only a WARNING with no `scenario:`, and says so.
+  - PR 178 N8: a bare "clean code" is not read as a principle name; a wrong match would refuse a real defect.
+  - PR 181 N4: the list of shared test logic in `AGENTS.md` gives examples; the rule covers all of it.
+  - PR 182 N1 to N4: assumptions about a stall seen under load on macOS. Every fake of that suite is warmed.
+  - PR 185 N6: that script fails loudly where `GIT_EXEC_PATH` is needed.
+- The known limits of 0.29.0 and 0.30.0 (PR 160 and PR 162) stay as `CHANGELOG.md` states them.
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
