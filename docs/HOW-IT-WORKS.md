@@ -204,7 +204,8 @@ flowchart TD
    level, but never past WARNING, because agreement is not consequence.
 7. **Report and lint.** The report ends with a fenced `findings` block, one entry per finding. Then
    `review-cycle.sh lint-report` checks it: every finding must name a file the diff touches and a line
-   inside a hunk, the `counts:` line must match the open entries, a WARNING with no `scenario:` may not rest on a principle
+   inside a hunk (a defect the base already has, `status: pre-existing`, is listed apart and not counted), at most five notes
+   are open, the `counts:` line must match the open entries, a WARNING with no `scenario:` may not rest on a principle
    name alone, and the coverage note must carry a
    `Declined to judge:` line (it says `none` when nothing was skipped) and, when the path floor is not
    empty, a `mandatory_units:` field in its findings block that lists each of its units as run.
@@ -359,6 +360,7 @@ A comment on the pull request can never grant cycles. The details and the label 
 | `review:fixing` | The fixer holds the cycle |
 | `review:passed` | The newest verdict is `PASSED` at the current head |
 | `review:needs-human` | The loop paused or halted, and a person must decide |
+| `review:off` | A person turned the automatic work off here. The gate ignores it |
 
 A label is a claim. The authority is the marker comment, which names the head commit it reviewed. A
 `review:passed` label whose marker names an older commit proves nothing, and the `review-gate`

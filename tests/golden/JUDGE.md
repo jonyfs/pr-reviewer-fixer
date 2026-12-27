@@ -25,7 +25,7 @@ in the `reason` of the finding it touches.
 ## Which report findings you may match
 
 Only entries of the findings block whose `status` is absent, `open` or `refused-rejected`. Skip
-entries marked `verified`, `refused-accepted` or `not-applicable`. Use each entry's `id` exactly as
+entries marked `verified`, `refused-accepted`, `not-applicable` or `pre-existing`. Use each entry's `id` exactly as
 written.
 
 ## When a report finding matches an expected finding

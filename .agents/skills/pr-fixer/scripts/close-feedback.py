@@ -30,9 +30,11 @@ ISSUE. One issue per source, written by the fixer in its own words:
                   spelling, place or login is looked at
   --check NAME    a check triage-pr.sh lists as failing, or WORKFLOW/NAME, which is required when two
                   workflows have a failing check of that name
-  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head. A finding of the
+  --finding ID    a WARNING or NOTE (W2, N1) of the trusted verdict at the head, or a CRITICAL whose status is
+                  pre-existing (any other CRITICAL is fixed, never filed). A finding of the
                   security, dependencies, supply chain or privacy dimension, with none, or with an owasp or cwe
-                  field, is refused: an issue is public
+                  field, is refused: an issue is public. A pre-existing one is refused under any dimension that
+                  is not known to be safe in public
 A check that reports a security problem is not refused, since its name does not say so: never file one.
 The text is refused when the secret screen or scan-hidden.py reports it, or when it holds an `@name`
 anywhere, code included: reading Markdown the way GitHub does is not something to get nearly right. The first line of the issue is a marker with a
@@ -202,13 +204,23 @@ def finding(pr, authors, value):
     return newest, entry
 
 
+# The words the dimension of a pre-existing finding may be made of. The same list is in review-cycle.sh (lint-report);
+# tests/close-feedback compares the two.
+PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
+    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
+    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility and""".split())
+
+
 def may_be_public(value, entry):
     """Refuses a finding that is, or may be, about security: an issue is public."""
     if not entry.get("dimension"):
         raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
     if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    if re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry:
+    unknown = set(re.split(r"[\W_]+", entry["dimension"].lower())) - {""} - PUBLIC_DIMENSIONS
+    if (re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry
+            or entry.get("status") == "pre-existing" and unknown):
         raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
 
 
@@ -251,6 +263,8 @@ def source_of(number, pr, authors, kind, value):
     newest, entry = finding(pr, authors, value)
     if entry is None:
         raise Stop(1, "the verdict at the head names no finding %s" % value)
+    if value.startswith("C") and entry.get("status") != "pre-existing":
+        raise Stop(1, "%s is a CRITICAL of this change, which is fixed, never filed" % value)
     may_be_public(value, entry)
     return "review finding %s, %s" % (value, newest["url"]), "%s#%s" % (number, value), False
 
@@ -352,7 +366,7 @@ def main(argv):
     sources = [k for k in ("--comment", "--check", "--finding") if k in opts]
     if (cmd != "issue" or len(rest) != 2 * len(opts) or not sources
             or set(opts) != {"--kind", "--title", "--body-file", sources[0]} or opts["--kind"] not in LABELS
-            or not re.fullmatch(r"[WN][0-9]+", opts.get("--finding", "W1"), re.ASCII)):
+            or not re.fullmatch(r"[CWN][0-9]+", opts.get("--finding", "W1"), re.ASCII)):
         raise Stop(2, "usage: close-feedback.py resolve|issue <pr> ... (see the header)")
     return cmd_issue(number, opts, dry)
 

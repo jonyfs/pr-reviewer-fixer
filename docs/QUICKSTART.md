@@ -106,6 +106,7 @@ Open the pull request. The newest comment from the reviewer starts with `🤖 Wr
 | You see | What to do |
 |---|---|
 | `review:needs-human` label | Read the last comment, then decide: push a correction, grant more cycles, or close the PR |
+| A pull request you want the skills to leave alone | Put the label `review:off` on it. It still needs a `PASSED` verdict to merge |
 | A merge report that says "escalated" | Decide the one conflict it names, then push |
 | A `⛔ BLOCKED` verdict you disagree with | Reply on the PR, or push a fix. The reviewer checks the new head |
 

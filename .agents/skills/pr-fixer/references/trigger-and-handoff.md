@@ -14,7 +14,7 @@ The fixer starts when any of these holds at the **current head**:
    below the allowed budget (`max_review_cycles`, 5, plus any granted extension), which
    `review-cycle.sh budget` computes. When the budget is spent it does not start: the person is
    asked in the session (see Termination).
-2. A trusted marker says `verdict=PASSED` with `warning+note > 0`: **debt-only mode**. No code
+2. A trusted marker says `verdict=PASSED` with `warning+note > 0`, or a findings block with `status: pre-existing` entries: **debt-only mode**. No code
    edits, no commits, no label change, no `review-cycle.sh fix <pr>`; only the owners into the `pr-debt`
    block, an issue for each WARNING (`close-feedback.py issue --finding`), or a named person when it is about security or the script refuses it, and one closure comment.
 3. A report carries WARNINGS the owner asked to close, with a `findings` block.
@@ -45,7 +45,7 @@ The loop is dispatched by the review loop agent in the person's session, as desc
 
 ## Install
 
-- Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the six `review:*`
+- Run `scripts/review-cycle.sh ensure-labels` once per repository. It creates the seven `review:*`
   labels, needs no PR number, and is safe to repeat.
 - Set `REVIEW_MARKER_AUTHORS` to the login the session publishes as (`gh api user --jq .login`).
   Also set it as a repository variable for the gate.

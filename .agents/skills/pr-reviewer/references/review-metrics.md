@@ -108,7 +108,7 @@ first rule that applies:
 | `resolved` | `verified` on a later pass with no trusted closure in between (someone else fixed it) |
 | `refused` | `refused-accepted`: the fixer refused it and the reviewer accepted the refusal |
 | `fixed` | a non-blocking finding only: `not-applicable`, with a trusted closure between the pass before its final not-applicable run and the first pass of that run; or open, then no longer listed by the next pass, with a trusted closure between the two |
-| `withdrawn` | `not-applicable` and not `fixed`: every blocking `not-applicable`, and a non-blocking one with no such closure |
+| `withdrawn` | `not-applicable` and not `fixed`: every blocking `not-applicable`, and a non-blocking one with no such closure; also a finding a later pass judged `pre-existing`. An entry `pre-existing` from its first listing is not counted at all |
 | `debt` | still open when the newest trusted verdict is PASSED (declared debt) |
 | `open` | still open, or `refused-rejected`, under a BLOCKED newest verdict |
 

@@ -72,6 +72,8 @@ r=$(run --findings "$W/rep.md"); check "fix touches finding file and a test -> o
 echo e >>"$W/repo/src/b.ts"; g commit -q -am "creep"
 r=$(run --findings "$W/rep.md"); check "touches a file no finding names -> refused" eval '[ $r = 1 ] && grep -q "src/b.ts" "$W/out"'
 r=$(run --findings "$W/rep.md" --allow src/b.ts); check "same file with --allow -> ok" eq "$r" 0
+printf '## r\n\n```findings\nversion: 1\nfindings:\n  - id: C1\n    severity: CRITICAL\n    file: src/a.ts\n    line: 1\n  - id: W1\n    severity: WARNING\n    status: pre-existing\n    file: src/b.ts\n    line: 1\n```\n' >"$W/rep-pe.md"
+r=$(run --findings "$W/rep-pe.md"); check "a pre-existing entry does not widen the scope -> refused" eval '[ $r = 1 ] && grep -q "src/b.ts" "$W/out"'
 r=$(run); check "no --findings and no --allow -> refused" eq "$r" 1
 
 mkdir -p "$W/repo/src/test_cases_not_tests"; echo g >"$W/repo/src/test_cases_not_tests/deploy.ts"
