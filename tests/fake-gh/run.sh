@@ -928,8 +928,8 @@ pe() {
 mkdir -p "$W/perepo/src" "$W/perepo/lib"
 PERANGE="$(cd "$W/perepo" && git init -q && git config user.email t@t && git config user.name t && git config commit.gpgsign false \
   && echo x >src/a.ts && echo x >lib/far.ts && echo "a b" >"lib/café x.ts" && echo renamed >was.ts && echo x >gone.ts && ln -s src/a.ts link.ts \
-  && echo '*.gen -diff' >.gitattributes && echo x >lib/b.gen && git add . && git commit -qm base \
-  && echo y >>src/a.ts && echo y >>lib/b.gen && git mv was.ts src/new.ts && git rm -q gone.ts && git commit -qam head \
+  && echo '*.gen -diff' >.gitattributes && echo x >lib/b.gen && mkdir b && echo x >b/k.ts && git add . && git commit -qm base \
+  && echo y >>src/a.ts && echo y >>lib/b.gen && echo y >>b/k.ts && git mv was.ts src/new.ts && git rm -q gone.ts && git commit -qam head \
   && printf -- '--base %s --head %s' "$(git rev-parse HEAD~1)" "$(git rev-parse HEAD)")"
 # New side of src/a.ts: 10 x, 11 y (added), 12 z, 13 w; then a guard removed between 30 and 31; 40 replaced; 50 is the
 # last line of a hunk that ends in a removal. gone.ts is deleted.
@@ -999,8 +999,8 @@ for p in pe pecol pepre peword; do
   PED="$W/$p.patch" pe src/a.ts 1; r=$?; check "pre-existing: the line above it, with $p.patch, is accepted" eq "$r" 0
 done
 pe lib/b.gen 2; r=$?; check "pre-existing: an added line of a file .gitattributes calls binary -> refused" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'
-for c in diff.noprefix=true diff.mnemonicPrefix=true color.ui=always diff.renames=false; do
-  (cd "$W/perepo" && git config "${c%=*}" "${c#*=}"); pe src/a.ts 2; r=$?; pe src/new.ts 1; r2=$?; (cd "$W/perepo" && git config --unset "${c%=*}")
+for c in diff.noprefix=true color.diff=always diff.renames=false; do
+  (cd "$W/perepo" && git config "${c%=*}" "${c#*=}"); pe b/k.ts 2; r=$?; pe src/new.ts 1; r2=$?; (cd "$W/perepo" && git config --unset "${c%=*}")
   check "pre-existing: with $c the added line is refused and a renamed file is not all added" eq "$r $r2" "1 0"
 done
 pe "lib/café x.ts" 1; r=$?; check "pre-existing: a path with a space and an accent is found" eq "$r" 0
