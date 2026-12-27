@@ -190,16 +190,17 @@ sequenceDiagram
   principle name alone (SRP, DRY, KISS, YAGNI, SOLID in capitals, or a spelled-out name such as single
   responsibility; "open/closed", "clean code" and "keep it simple" only right before "principle"). It
   refuses a sixth open NOTE: the report lists the five that matter most, and `Notes omitted: N.` says how
-  many were left out. It refuses a `status` outside its vocabulary, which would drop a finding from the
-  counts. Its scope comes from `--files <file>` or from
+  many were left out. It refuses a `status` or a `severity` outside its vocabulary, which would drop a
+  finding from the counts. Its scope comes from `--files <file>` or from
   `--base`/`--head`. The findings are read from the report's `findings` block through the
   `review-cycle.sh findings-block` subcommand, which the fixer's `push-guard.sh` also uses. A diff it
   cannot read a path from makes the floor unknown, never empty.
 - Lists a defect the base already has apart, as `status: pre-existing`: it is not counted and does not
   block. `lint-report` refuses that status on a line the change adds or beside one it removes and does not
-  replace, without a `scenario:`, for a path that is not a file of the head commit, and under any dimension
+  replace, without a `scenario:`, for a path that is a symbolic link or not a file of the head commit, and under any dimension
   not known to be safe in public: a security, dependency or privacy defect goes to a person in the
-  session, because the report is public. It reads the head commit from the local repository. After a `PASSED` verdict the fixer files each one as an issue.
+  session, because the report is public. It reads the head commit from the local repository, and the changed
+  lines from git or GitHub besides `--diff`. After a `PASSED` verdict the fixer files each one as an issue.
 - Publishes the verdict through `scripts/review-cycle.sh`, which binds it to the head commit. When
   the verdict is `PASSED` and the pull request is a draft, the script marks it ready for review.
 - Runs a tool step before the agents with `scripts/tool-step.py`: which linters the repository configures

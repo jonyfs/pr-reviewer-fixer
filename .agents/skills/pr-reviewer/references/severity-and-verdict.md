@@ -37,7 +37,8 @@ The rest is yours to judge: a script sees neither a new caller nor a guard repla
 
 A security, dependency or privacy defect of this kind never goes in the report, which is public, and never gets this
 status: tell a person in the session, and say in the coverage note only that something was escalated to a person. `lint-report`
-accepts the status only under a dimension it knows to be safe in public, so `authorization` or `secrets` is refused too.
+accepts the status only under a dimension it knows to be safe in public, so `authorization`, `secrets` or `data handling` is
+refused too.
 
 ### Project invariants are read, not assumed
 

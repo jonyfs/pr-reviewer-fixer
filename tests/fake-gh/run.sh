@@ -922,13 +922,14 @@ pe() {
   { printf '## Review\n\nDeclined to judge: none\nReview mode: single session\n\n```findings\nversion: 1\ncounts: {critical: 0, warning: 0, note: 0}\nfindings:\n'
     printf '  - id: C1\n    severity: %s\n    status: %s\n    file: %s\n    line: %s\n' "${4:-CRITICAL}" "${3:-pre-existing}" "$1" "$2"
     printf '%b    claim: "x"\n```\n' "${5-    dimension: correctness\n}${6-    scenario: \"n=0 throws at base too\"\n}"; } >"$W/pe.md"
-  (cd "$W/perepo" && "$RCABS" lint-report ${PEPR:-} --report "$W/pe.md" --diff "${PED:-$W/pe.patch}" ${PEARGS-$PERANGE}) >"$W/out" 2>&1
+  (cd "${PEDIR:-$W/perepo}" && "$RCABS" lint-report ${PEPR:-} --report "$W/pe.md" --diff "${PED:-$W/pe.patch}" ${PEARGS-$PERANGE}) >"$W/out" 2>&1
 }
 # The head commit the path of an entry is looked up in: was.ts became src/new.ts, and gone.ts was deleted.
 mkdir -p "$W/perepo/src" "$W/perepo/lib"
 PERANGE="$(cd "$W/perepo" && git init -q && git config user.email t@t && git config user.name t && git config commit.gpgsign false \
-  && echo x >src/a.ts && echo x >lib/far.ts && echo "a b" >"lib/café x.ts" && echo renamed >was.ts && echo x >gone.ts && git add . && git commit -qm base \
-  && echo y >>src/a.ts && git mv was.ts src/new.ts && git rm -q gone.ts && git commit -qam head \
+  && echo x >src/a.ts && echo x >lib/far.ts && echo "a b" >"lib/café x.ts" && echo renamed >was.ts && echo x >gone.ts && ln -s src/a.ts link.ts \
+  && echo '*.gen -diff' >.gitattributes && echo x >lib/b.gen && git add . && git commit -qm base \
+  && echo y >>src/a.ts && echo y >>lib/b.gen && git mv was.ts src/new.ts && git rm -q gone.ts && git commit -qam head \
   && printf -- '--base %s --head %s' "$(git rev-parse HEAD~1)" "$(git rev-parse HEAD)")"
 # New side of src/a.ts: 10 x, 11 y (added), 12 z, 13 w; then a guard removed between 30 and 31; 40 replaced; 50 is the
 # last line of a hunk that ends in a removal. gone.ts is deleted.
@@ -988,13 +989,28 @@ pe src/a.ts 14-13; r=$?; check "pre-existing: a backwards range -> refused" eval
 for p in ./src/a.ts b/src/a.ts src//a.ts /src/a.ts SRC/a.ts src/a.ts:11 "src/a.ts # new" '`src/a.ts`' a.ts src/../src/a.ts was.ts no/such.ts src; do
   pe "$p" 11; r=$?; check "pre-existing: path $p is not a file of the head -> refused" eval '[ $r = 1 ] && grep -q "is not a file of the head commit" "$W/out"'
 done
+pe link.ts 11; r=$?; check "pre-existing: a symbolic link -> refused, it hides the lines of its target" eval '[ $r = 1 ] && grep -q "is a symbolic link" "$W/out"'
+PEDIR="$W/perepo/src" pe lib/far.ts 210; r=$?; check "pre-existing: run from a subfolder, a path from the root is found" eq "$r" 0
+# Line 2 of src/a.ts is added between the two commits, and no text given with --diff may hide that. pe.patch leaves it out.
+(cd "$W/perepo" && git diff --color=always HEAD~1 HEAD >"$W/pecol.patch"; git diff --src-prefix=old/ --dst-prefix=new/ HEAD~1 HEAD >"$W/pepre.patch"
+ git diff --word-diff HEAD~1 HEAD >"$W/peword.patch")
+for p in pe pecol pepre peword; do
+  PED="$W/$p.patch" pe src/a.ts 2; r=$?; check "pre-existing: an added line that $p.patch does not show -> refused" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'
+  PED="$W/$p.patch" pe src/a.ts 1; r=$?; check "pre-existing: the line above it, with $p.patch, is accepted" eq "$r" 0
+done
+pe lib/b.gen 2; r=$?; check "pre-existing: an added line of a file .gitattributes calls binary -> refused" eval '[ $r = 1 ] && grep -q "is not pre-existing" "$W/out"'
+for c in diff.noprefix=true diff.mnemonicPrefix=true color.ui=always diff.renames=false; do
+  (cd "$W/perepo" && git config "${c%=*}" "${c#*=}"); pe src/a.ts 2; r=$?; pe src/new.ts 1; r2=$?; (cd "$W/perepo" && git config --unset "${c%=*}")
+  check "pre-existing: with $c the added line is refused and a renamed file is not all added" eq "$r $r2" "1 0"
+done
 pe "lib/café x.ts" 1; r=$?; check "pre-existing: a path with a space and an accent is found" eq "$r" 0
 pe src/new.ts 1; r=$?; check "pre-existing: the new name of a renamed file is found" eq "$r" 0
-for d in authorization secrets "data protection" "API security" cryptography "correctness, auth"; do
+for d in authorization secrets "data protection" "API security" cryptography "correctness, auth" - / '???' _ and data "data handling" handling "error / data handling" \
+  "data, integrity of errors, data"; do
   pe lib/far.ts 210 pre-existing CRITICAL "    dimension: $d\n"; r=$?
   check "pre-existing: dimension $d is not known to be public -> refused" eval '[ $r = 1 ] && grep -q "goes to a person in the session" "$W/out"'
 done
-for d in "Error handling" api-compat "API / backward-compat" data_integrity "Correctness / functionality" Docs; do
+for d in "Error handling" api-compat "API / backward-compat" "Errors handling" "Data integrity / migrations" data-migration data_integrity "Correctness / functionality" Docs; do
   pe lib/far.ts 210 pre-existing CRITICAL "    dimension: $d\n"; r=$?; check "pre-existing: dimension $d is accepted" eq "$r" 0
 done
 PEARGS="--files $NOF" pe lib/far.ts 210; r=$?; check "pre-existing: --files names no head -> 2, not a pass" eval '[ $r = 2 ] && grep -q INCONCLUSIVE "$W/out"'
@@ -1002,10 +1018,49 @@ PEARGS="--files $NOF" pe src/a.ts 11 verified; r=$?; check "lint-report: with no
 # With a pull request number the head comes from gh: a commit this repository has, then one it does not have.
 for h in "${PERANGE##* }" $D; do
   ( FAKE_DIR="$W/pestate"; reset "$(mk 7 "$h" '[]' '[]' OPEN)"; echo '[{"filename":"src/a.ts","status":"modified"}]' >"$FAKE_DIR/files.json"
+    (cd "$W/perepo" && git diff HEAD~1 HEAD) >"$FAKE_DIR/diff.patch"
     PEPR=7 PEARGS="" pe lib/far.ts 210; echo $? >"$W/r1"; PEPR=7 PEARGS="" pe ./src/a.ts 11; echo $? >"$W/r2" )
   if [ "$h" = $D ]; then check "pre-existing: a head that was not fetched -> 2, with the command" eval '[ "$(cat "$W/r1" "$W/r2" | tr "\n" " ")" = "2 2 " ] && grep -q "git fetch origin refs/pull/7/head" "$W/out"'
   else check "pre-existing: by pull request number, a file of the head passes and another spelling does not" eval '[ "$(cat "$W/r1" "$W/r2" | tr "\n" " ")" = "0 1 " ]'; fi
 done
+# By number, the lines come from GitHub too, whatever --diff says. A read that fails is 2, and says which one failed.
+( FAKE_DIR="$W/pestate"; reset "$(mk 7 "${PERANGE##* }" '[]' '[]' OPEN)"; echo '[{"filename":"src/a.ts","status":"modified"}]' >"$FAKE_DIR/files.json"
+  PEPR=7 PEARGS="" pe lib/far.ts 210; echo $? >"$W/r1"; cp "$W/out" "$W/out1"
+  (cd "$W/perepo" && git diff HEAD~1 HEAD) >"$FAKE_DIR/diff.patch"; PEPR=7 PEARGS="" pe src/a.ts 2; echo $? >"$W/r2" )
+check "pre-existing: the diff of the pull request cannot be read -> 2" eval '[ "$(cat "$W/r1")" = 2 ] && grep -q "the diff of the change could not be read" "$W/out1"'
+check "pre-existing: by number, an added line --diff does not show -> refused" eval '[ "$(cat "$W/r2")" = 1 ] && grep -q "is not pre-existing" "$W/out"'
+# head_tree on its own: a command that does not end, or is not there, and a head GitHub does not give.
+python3 -I - "$RCABS" >"$W/out" 2>&1 <<'PY'
+import contextlib, io, os, re, subprocess, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+code = src[src.index("def output_of("):src.index("def pre_existing(")]
+def run(fail, pr):
+    def fake(argv, **kw):
+        if argv[0] == fail and isinstance(exc, Exception):
+            raise exc
+        return subprocess.CompletedProcess(argv, 0, b"" if argv[0] == fail else b"a" * 40)
+    os.environ.update(X_PR=pr, X_BASE="b", X_HEAD="" if pr else "h")
+    err, real = io.StringIO(), subprocess.run
+    subprocess.run = fake
+    try:
+        with contextlib.redirect_stderr(err):
+            exec(code + "\nhead_tree()", {"os": os, "re": re, "subprocess": subprocess, "sys": sys, "read_diff": None})
+    except SystemExit as e:
+        return e.code, err.getvalue()
+    finally:
+        subprocess.run = real
+for exc in (subprocess.TimeoutExpired("x", 1), FileNotFoundError(), None):
+    code_, err = run("git", "")
+    assert code_ == 2 and "INCONCLUSIVE" in err and "h is not in this repository" in err, (exc, code_, err)
+    code_, err = run("gh", "7")
+    assert code_ == 2 and "GitHub did not give the head of #7" in err and "git fetch" not in err, (exc, code_, err)
+print("ok")
+PY
+check "pre-existing: a read that hangs, is missing or is empty -> 2, and only a missing commit names git fetch" eq "$(tail -1 "$W/out")" ok
+# A severity nothing counts passed too, whatever the status: `CRTICAL` with zero counts read as no finding.
+for s in CRTICAL critical Blocker '""'; do for st in open verified pre-existing not-applicable; do
+  pe src/a.ts 12 $st "$s"; r=$?; check "lint-report: severity $s with status $st is not in the vocabulary -> refused" eval '[ $r = 1 ] && grep -q "is not one of CRITICAL, WARNING, NOTE" "$W/out"'
+done; done
 # A status nothing counts used to pass: `preexisting` on a blocking finding read as no finding.
 for s in preexisting closed Open; do pe src/a.ts 11 $s; r=$?; check "lint-report: status $s is not in the vocabulary -> refused" eval '[ $r = 1 ] && grep -q "is not one of open, verified" "$W/out"'; done
 for s in verified refused-accepted not-applicable; do pe src/a.ts 11 $s; r=$?; check "lint-report: status $s is still accepted" eq "$r" 0; done
