@@ -2484,9 +2484,10 @@ PY
 # `status: pre-existing` marks a defect the base already has. It may name a file outside the diff and is not
 # counted, so it is refused on a line the change adds or beside one it removes and does not replace, without a
 # `scenario:`, for a path that is not, letter for letter, a file of the head commit (another spelling would miss the
-# diff), and for any `dimension:` not known to be safe in public (this report is). The head commit is read from the
-# local repository: `git fetch` it first, or this is exit 2, as it is with `--files`, which names no head.
-# A status outside the vocabulary is refused.
+# diff) or is a symbolic link, and for any `dimension:` not known to be safe in public (this report is). The head commit
+# is read from the local repository: `git fetch` it first, or this is exit 2, as it is with `--files`, which names no
+# head. The lines the change touches are read from git (`--base`/`--head`) or `gh pr diff`, besides `--diff`.
+# A status or a severity outside the vocabulary is refused; the severity is written in capitals.
 # At most five open notes are listed; `Notes omitted: N.` says how many were left out.
 #
 # The floor comes from a structured file list, never from diff text: with a pull request number, the
@@ -2593,15 +2594,15 @@ cmd_lint_report() {
     echo "  - ${block#review-cycle: }"
     return 1
   fi
-  X_PR="$pr" X_HEAD="$fhead" X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
+  X_PR="$pr" X_BASE="$fbase" X_HEAD="$fhead" X_REPORT="$report" X_DIFF="$diff" X_FLOOR="$floor" X_LEVEL="$want_level" X_BLOCK="$block" X_BLOCK_AT="${REVIEW_BLOCK_AT:-critical}" python3 -I - <<'PY'
 import json, os, re, subprocess, sys
 
 report = open(os.environ["X_REPORT"], encoding="utf-8", errors="replace").read()
 # Only \n ends a line, as in git (path-floor.sh splits the same way): splitlines() would also break
 # on \f, \v, a lone \r, \x1c-\x1e, U+0085 and U+2028/2029 inside a changed line, and the piece after
 # it could read as a hunk header that swallows the next files. A trailing \r (CRLF) is dropped.
-diff = [ln[:-1] if ln.endswith("\r") else ln
-        for ln in open(os.environ["X_DIFF"], encoding="utf-8", errors="replace", newline="").read().split("\n")]
+def diff_lines(text):
+    return [ln[:-1] if ln.endswith("\r") else ln for ln in text.split("\n")]
 
 def git_path(name, side):
     """A path from a `--- ` or `+++ ` line as git prints it: one trailing tab (git adds it after a
@@ -2623,55 +2624,60 @@ def git_path(name, side):
         name = out.decode("utf-8", "replace")
     return name[2:] if name.startswith(side) else name
 
-# New-side line ranges per file, and the files the diff deletes (no new side to check).
-# `touched` holds the new-side lines the change answers for: each added line, and the lines on both sides of a
-# removal nothing replaced (a guard that was deleted leaves its defect on the next line, which did not change).
-ranges, deleted, cur, old = {}, set(), None, None
-touched, newno, gone = {}, 0, False
-rem_old = rem_new = 0
-for ln in diff:
-    if rem_old > 0 or rem_new > 0:
-        # Inside a hunk: a removed line that reads "-- x" shows as "--- x", so only count lines here.
-        if ln.startswith("+"):
-            rem_new -= 1
-            touched.setdefault(cur, set()).add(newno)
-            newno, gone = newno + 1, False
-        elif ln.startswith("-"):
-            rem_old -= 1
-            gone = True
-        elif not ln.startswith("\\"):
-            rem_old -= 1
-            rem_new -= 1
-            if gone:
+def read_diff(text):
+    """New-side line ranges per file, the files the diff deletes (no new side to check), and `touched`: the new-side
+    lines the change answers for, which are each added line and the lines on both sides of a removal nothing replaced
+    (a guard that was deleted leaves its defect on the next line, which did not change)."""
+    ranges, deleted, cur, old = {}, set(), None, None
+    touched, newno, gone = {}, 0, False
+    rem_old = rem_new = 0
+    for ln in diff_lines(text):
+        if rem_old > 0 or rem_new > 0:
+            # Inside a hunk: a removed line that reads "-- x" shows as "--- x", so only count lines here.
+            if ln.startswith("+"):
+                rem_new -= 1
+                touched.setdefault(cur, set()).add(newno)
+                newno, gone = newno + 1, False
+            elif ln.startswith("-"):
+                rem_old -= 1
+                gone = True
+            elif not ln.startswith("\\"):
+                rem_old -= 1
+                rem_new -= 1
+                if gone:
+                    touched.setdefault(cur, set()).update((newno - 1, newno))
+                newno, gone = newno + 1, False
+            if gone and rem_old <= 0 and rem_new <= 0:
                 touched.setdefault(cur, set()).update((newno - 1, newno))
-            newno, gone = newno + 1, False
-        if gone and rem_old <= 0 and rem_new <= 0:
-            touched.setdefault(cur, set()).update((newno - 1, newno))
-            gone = False
-        continue
-    if ln.startswith("--- "):
-        old = git_path(ln[4:], "a/")
-    elif ln.startswith("+++ "):
-        new = git_path(ln[4:], "b/")
-        if new == "/dev/null":
-            deleted.add(old)
-            cur = None
-        else:
-            cur = new
-            ranges.setdefault(cur, [])
-    elif ln.startswith("@@") and cur is not None:
-        m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln, re.ASCII)
-        if m:
-            start, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
-            ranges[cur].append((start, start + max(n, 1) - 1))
-    if ln.startswith("@@"):
-        h = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", ln, re.ASCII)
-        if h:
-            rem_old = int(h.group(1)) if h.group(1) is not None else 1
-            rem_new = int(h.group(2)) if h.group(2) is not None else 1
-            newno, gone = int(re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", ln, re.ASCII).group(1)), False
-            # `+0,0` and `+N,0` name the line before the removal, not the one after it.
-            newno += rem_new == 0
+                gone = False
+            continue
+        if ln.startswith("--- "):
+            old = git_path(ln[4:], "a/")
+        elif ln.startswith("+++ "):
+            new = git_path(ln[4:], "b/")
+            if new == "/dev/null":
+                deleted.add(old)
+                cur = None
+            else:
+                cur = new
+                ranges.setdefault(cur, [])
+        elif ln.startswith("@@") and cur is not None:
+            m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln, re.ASCII)
+            if m:
+                start, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+                ranges[cur].append((start, start + max(n, 1) - 1))
+        if ln.startswith("@@"):
+            h = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", ln, re.ASCII)
+            if h:
+                rem_old = int(h.group(1)) if h.group(1) is not None else 1
+                rem_new = int(h.group(2)) if h.group(2) is not None else 1
+                newno, gone = int(re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", ln, re.ASCII).group(1)), False
+                # `+0,0` and `+N,0` name the line before the removal, not the one after it.
+                newno += rem_new == 0
+    return ranges, deleted, touched
+
+
+ranges, deleted, touched = read_diff(open(os.environ["X_DIFF"], encoding="utf-8", errors="replace", newline="").read())
 
 
 blk = json.loads(os.environ["X_BLOCK"])
@@ -2700,45 +2706,73 @@ def principle_name(text):
     return m.group(1) if m else None
 
 
+SEVERITIES = ("CRITICAL", "WARNING", "NOTE")
 STATUSES = ("open", "verified", "refused-accepted", "refused-rejected", "not-applicable", "pre-existing")
 
 
 # The words a `dimension:` may be made of when the entry is public and nobody counts it. A list of what is safe, not
 # of what is not: `authorization`, `secrets` or `data protection` is refused without being named here. The same list is
-# in close-feedback.py; tests/close-feedback compares the two.
+# and function are in close-feedback.py; tests/close-feedback compares the two copies, and the list with dimensions.md.
 PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
-    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
-    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
-    accessibility and""".split())
+    testing tests test coverage error errors concurrency api backward backwards compat compatibility docs doc documentation
+    observability integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility""".split())
 
 
-def head_files():
-    """The paths of the head commit as git spells them. Exit 2 when they cannot be read, never an empty list."""
-    def out(*argv):
-        try:
-            r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            return ""
-        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
-    pr, head = os.environ.get("X_PR"), os.environ.get("X_HEAD") or ""
-    if pr:
-        head = out("gh", "pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid").strip()
-    names = out("git", "ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head and head[0] != "-" else ""
-    if not names:
-        print("review-cycle: a `status: pre-existing` entry is checked against the files of the head commit, and %s. INCONCLUSIVE"
-              % ("%s is not in this repository: run `git fetch origin refs/pull/%s/head`" % (head or "the head", pr) if pr
-                 else "it could not be read: give a pull request number, or --base and --head"), file=sys.stderr)
+def public_dimension(dim):
+    """Whether every word of `dim` is known to be safe in public, and there is one. `data` and `handling` count only in
+    these phrases: alone, or together, they can name a privacy defect."""
+    words = " %s " % " ".join(re.findall(r"[^\W_]+", dim.lower()))
+    words = re.sub(r" data (?=integrity |migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
+    words = set(words.split()) - {"and"}
+    return bool(words) and words <= PUBLIC_DIMENSIONS
+
+
+def output_of(*argv):
+    """What the command prints, or None when it fails or does not end."""
+    try:
+        r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+
+def head_tree():
+    """(the files of the head commit as git spells them, its symbolic links, the lines the change touches). Exit 2 when
+    one cannot be read, never an empty list. The lines come from git or GitHub and are added to those of `--diff`, whose
+    text may be coloured, use another prefix or leave a file out, and then shows no added line."""
+    def stop(why):
+        print("review-cycle: a `status: pre-existing` entry is checked against the head commit, and %s. INCONCLUSIVE" % why,
+              file=sys.stderr)
         sys.exit(2)
-    return set(names.split("\0")) - {""}
+    pr, base, head = os.environ.get("X_PR"), os.environ.get("X_BASE"), os.environ.get("X_HEAD")
+    if pr:
+        head = (output_of("gh", "pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid") or "").strip()
+        if not head:
+            stop("GitHub did not give the head of #%s" % pr)
+    elif not head:
+        stop("no head is named: give a pull request number, or --base and --head")
+    tree = output_of("git", "ls-tree", "-r", "-z", "--full-tree", head)
+    if not tree:
+        stop("%s is not in this repository%s" % (head, ": run `git fetch origin refs/pull/%s/head`" % pr if pr else ""))
+    modes = {name: meta[:6] for meta, _, name in (e.partition("\t") for e in tree.split("\0") if e)}
+    # --text: a file .gitattributes calls binary still shows its lines. -M: a renamed file is not all added lines.
+    change = (output_of("gh", "pr", "diff", "--color=never", pr) if pr else
+              output_of("git", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--text", "-M",
+                        "--src-prefix=a/", "--dst-prefix=b/", "%s...%s" % (base, head), "--"))
+    if change is None:
+        stop("the diff of the change could not be read")
+    return ({n for n, m in modes.items() if m.startswith("100")}, {n for n, m in modes.items() if m == "120000"},
+            read_diff(change)[2])
 
 
-def pre_existing(fid, f, files):
+def pre_existing(fid, f, files, links, changed):
     """A defect the base already has. It is not counted, so what makes it one is checked, not taken on trust."""
     out = []
-    dim = (f.get("dimension") or "").lower()
+    dim = f.get("dimension") or ""
     if not dim:
         out.append("%s: a pre-existing entry needs a `dimension:`, since a security one never goes in this public report" % fid)
-    elif not set(re.split(r"[\W_]+", dim)) - {""} <= PUBLIC_DIMENSIONS or "owasp" in f or "cwe" in f:
+    elif not public_dimension(dim) or "owasp" in f or "cwe" in f:
         out.append("%s: a security, dependency or privacy defect already on the base goes to a person in the session, never "
                    "in this public report; when the change made it reachable, it is an ordinary finding. When it is none of "
                    "these, name a dimension of dimensions.md" % fid)
@@ -2750,26 +2784,31 @@ def pre_existing(fid, f, files):
         return out
     if path in deleted:
         out.append("%s: %s is deleted by this change, so nothing in it is pre-existing" % (fid, path))
+    elif path in links:
+        out.append("%s: `%s` is a symbolic link; name the file it points to" % (fid, path))
     elif path not in files:
         out.append("%s: `%s` is not a file of the head commit; write the path as git does, from the root of the repository, "
                    "and the new name of a renamed file" % (fid, path))
     lo, hi = int(lm.group(1)), int(lm.group(2) or lm.group(1))
     if lo > hi:
         out.append("%s: line range '%s' runs backwards; write the lower line first" % (fid, f["line"]))
-    elif any(lo <= n <= hi for n in touched.get(path, ())):
+    elif any(lo <= n <= hi for n in touched.get(path, set()) | changed.get(path, set())):
         out.append("%s: %s:%s is a line this change adds, or stands beside one it removes, so it is not pre-existing; "
                    "report it as an ordinary finding" % (fid, path, f["line"]))
     return out
 
 
 problems = []
-files = head_files() if any(f.get("status") == "pre-existing" for f in entries) else set()
+head = head_tree() if any(f.get("status") == "pre-existing" for f in entries) else ()
 for f in entries:
     fid = f["id"]
     # `repro:` is optional evidence from repro-sandbox.sh; when written it is one of three words.
     # It is checked before any skip below, so a not-applicable entry cannot carry another value.
     if "repro" in f and f["repro"] not in ("reproduced", "not-reproduced", "skipped"):
         problems.append("%s: repro `%s` is not one of reproduced, not-reproduced, skipped" % (fid, f["repro"]))
+    # A severity outside the vocabulary is not counted either. The case matters: fix-ledger.sh reads the exact words.
+    if f.get("severity") not in SEVERITIES:
+        problems.append("%s: severity `%s` is not one of %s" % (fid, f.get("severity") or "", ", ".join(SEVERITIES)))
     path, line = f.get("file"), f.get("line")
     # A status outside the vocabulary is not counted by anything, so a typo would hide a blocking finding.
     if (f.get("status") or "open") not in STATUSES:
@@ -2778,7 +2817,7 @@ for f in entries:
     if (f.get("status") or "open") in ("not-applicable",):
         continue
     if f.get("status") == "pre-existing":
-        problems += pre_existing(fid, f, files)
+        problems += pre_existing(fid, f, *head)
         continue
     if (os.environ.get("X_BLOCK_AT") == "warning" and f.get("severity", "").upper() == "WARNING"
             and (f.get("status") or "open") in ("open", "refused-rejected") and not f.get("scenario")):

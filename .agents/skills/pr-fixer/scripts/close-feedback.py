@@ -204,12 +204,21 @@ def finding(pr, authors, value):
     return newest, entry
 
 
-# The words the dimension of a pre-existing finding may be made of. The same list is in review-cycle.sh (lint-report);
-# tests/close-feedback compares the two.
+# The words the dimension of a pre-existing finding may be made of. The same list and function are in review-cycle.sh
+# (lint-report); tests/close-feedback compares the two copies, and the list with dimensions.md.
 PUBLIC_DIMENSIONS = set("""correctness functionality design architecture complexity readability maintainability style performance
-    testing tests test coverage error errors handling concurrency api backward backwards compat compatibility docs doc documentation
-    observability data integrity migration migrations reliability resilience scalability capacity operability deployability
-    accessibility and""".split())
+    testing tests test coverage error errors concurrency api backward backwards compat compatibility docs doc documentation
+    observability integrity migration migrations reliability resilience scalability capacity operability deployability
+    accessibility""".split())
+
+
+def public_dimension(dim):
+    """Whether every word of `dim` is known to be safe in public, and there is one. `data` and `handling` count only in
+    these phrases: alone, or together, they can name a privacy defect."""
+    words = " %s " % " ".join(re.findall(r"[^\W_]+", dim.lower()))
+    words = re.sub(r" data (?=integrity |migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
+    words = set(words.split()) - {"and"}
+    return bool(words) and words <= PUBLIC_DIMENSIONS
 
 
 def may_be_public(value, entry):
@@ -218,9 +227,8 @@ def may_be_public(value, entry):
         raise Stop(1, "%s names no dimension, so it may be a security finding: name a person as its owner" % value)
     if "security" in entry["dimension"].lower():
         raise Stop(1, "%s is a security finding, and an issue is public: name a person as its owner" % value)
-    unknown = set(re.split(r"[\W_]+", entry["dimension"].lower())) - {""} - PUBLIC_DIMENSIONS
     if (re.search("dependenc|supply|privacy", entry["dimension"].lower()) or "owasp" in entry or "cwe" in entry
-            or entry.get("status") == "pre-existing" and unknown):
+            or entry.get("status") == "pre-existing" and not public_dimension(entry["dimension"])):
         raise Stop(1, "%s may be about security, and an issue is public: name a person as its owner" % value)
 
 

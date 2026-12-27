@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.42.1
+
+Closes the notes N7 to N10 the PR 210 review left as debt.
+
+- **`lint-report` reads the changed lines of a `pre-existing` entry from git or GitHub, besides `--diff`.** A `--diff` file that
+  was coloured, had another prefix or left the changed file out let a new defect pass as one the base already had. An
+  entry that names a symbolic link is refused, since the diff shows the file it points to (N7).
+- **A `pre-existing` entry needs a dimension that says something.** `-`, `data` and `data handling` were accepted as safe in
+  public by `lint-report` and `close-feedback.py`. `data integrity`, `data migrations` and `error handling` still are (N8).
+- **`lint-report` refuses a `severity` other than CRITICAL, WARNING or NOTE, in capitals.** A typo such as `CRTICAL` took the
+  finding out of the counts, and with it the block.
+- When GitHub does not give the head of the pull request, the message says so and no longer advises `git fetch`.
+- Tests cover four branches that had none, and compare the list of public dimensions with `dimensions.md` (N9, N10).
+
 ## 0.42.0
 
 Four ideas taken from Claude's own review and fix commands, after a comparison with these skills.

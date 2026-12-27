@@ -191,15 +191,27 @@ def crit(status, dim="reliability"):
 for n, st in enumerate(("", "    status: open\n", "    status: refused-rejected\n", "    status: verified\n")):
     no_source("s40-%d" % n, "a CRITICAL of this change (%s) -> refused" % (st.strip() or "no status"), "fixed, never filed", "--finding", "C1", comments=[crit(st)])
 no_source("s41", "a pre-existing security CRITICAL -> refused", "public", "--finding", "C1", comments=[crit("    status: pre-existing\n", "Security")])
-for n, dim in enumerate(("authorization", "secrets", "data protection")):
+for n, dim in enumerate(("authorization", "secrets", "data protection", "-", "data handling", "naming")):
     no_source("s43-%d" % n, "a pre-existing CRITICAL of the dimension %r -> refused" % dim, "may be about security", "--finding", "C1",
               comments=[crit("    status: pre-existing\n", dim)])
 @row
 def f():
     here = os.path.dirname(CF)
-    lists = [re.search(r'PUBLIC_DIMENSIONS = set\("""(.*?)"""', open(os.path.join(here, n), encoding="utf-8").read(), re.S)
-             for n in ("close-feedback.py", "review-cycle.sh")]
-    return "the public dimensions are the same list as lint-report's", all(lists) and lists[0].group(1) == lists[1].group(1), lists
+    rule = [re.search(r"^PUBLIC_DIMENSIONS = .*?^    return [^\n]*\n", open(os.path.join(here, n), encoding="utf-8").read(), re.S | re.M)
+            for n in ("close-feedback.py", "review-cycle.sh")]
+    if not all(rule) or rule[0].group() != rule[1].group():
+        return "the public dimensions are the same rule as lint-report's", False, rule
+    ns = {"re": re}
+    exec(rule[0].group(), ns)
+    table = os.path.join(HERE, "..", "..", ".agents", "skills", "pr-reviewer", "references", "dimensions.md")
+    names = re.findall(r"^\| \*\*(.+?)\*\*", open(table, encoding="utf-8").read(), re.M)
+    refused = [n for n in names if not ns["public_dimension"](n)]
+    return "the public dimensions are the same rule as lint-report's, and fit the table of dimensions.md", \
+        len(names) == 18 and refused == ["Security", "Dependencies", "Privacy / data protection"], (names, refused)
+@row
+def f():  # only a pre-existing finding needs a dimension of the list: an ordinary one is filed under any harmless name
+    k = Case("s44", comments=[verdict(dim="naming")]).issue("--finding", "W2")
+    return "an ordinary finding of a dimension outside the list is filed", k.rc == 0 and k.out[0]["result"] == "created", (k.rc, k.out, k.err)
 @row
 def f():
     k = Case("s42", comments=[crit("    status: pre-existing\n")]).issue("--finding", "C1")

@@ -259,7 +259,7 @@ In the person-facing part these go in a group of their own after the notes, `###
 with the columns of the notes table. After a PASSED verdict `pr-fixer` files each as an issue; it never fixes one here.
 It reads them only from the PASSED report at the head, so every later pass copies these entries from the last report, with
 their ids, and leaves one out only when it no longer fails or has become an ordinary finding. `lint-report` compares `file` with the
-files of the head commit in the local repository, so fetch that commit first.
+files of the head commit in the local repository, so fetch that commit first. A symbolic link is named by the file it points to.
 
 The fixer's closure comment uses a smaller vocabulary per finding: `closed`, `refused`,
 `escalated`, or `open` (not reached). `refused` is the fixer's claim; only the reviewer turns it into
@@ -342,7 +342,7 @@ refuses to file a finding that carries either, since an issue is public.
 Field rules: an `id` names one finding for the life of the pull request: a later pass keeps it and never gives a used id to
 another finding, because the fixer files one issue per id. `line` is the line in the new version of `file`, counted from the hunk header's
 `+start` ([targets-and-context.md](targets-and-context.md)), never the line of a patch file.
-`severity` is one of CRITICAL, WARNING, NOTE. `failure_scenario` is mandatory for CRITICAL.
+`severity` is one of CRITICAL, WARNING, NOTE, in capitals, and `lint-report` refuses anything else. `failure_scenario` is mandatory for CRITICAL.
 `testable: no` is allowed only for a NOTE; a CRITICAL nobody can reproduce goes back to the
 reviewer rather than to the fixer. `owner_proposed` is mandatory for WARNING and NOTE. `refusal`
 is mandatory for `refused-accepted` and `refused-rejected`. Counts equal the number of entries per
