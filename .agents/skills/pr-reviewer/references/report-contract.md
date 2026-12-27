@@ -262,6 +262,7 @@ their ids, and leaves one out only when it no longer fails or has become an ordi
 files of the head commit in the local repository, so fetch that commit first. A symbolic link is named by the file it points to.
 By pull request number it reads the changed lines from GitHub, which shows none for a file it takes for binary (`-diff` in
 `.gitattributes`): check such an entry with `--diff`, `--base` and `--head` in place of the number, which read git.
+`--base` is the commit of the base branch, never one of the pull request: the review policy is read from it.
 
 The fixer's closure comment uses a smaller vocabulary per finding: `closed`, `refused`,
 `escalated`, or `open` (not reached). `refused` is the fixer's claim; only the reviewer turns it into

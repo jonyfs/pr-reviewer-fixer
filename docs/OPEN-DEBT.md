@@ -46,7 +46,7 @@ Nothing. The 20 golden cases were validated by a person on 2026-11-29 (`golden.p
 
 Checked against `main` after release 0.28.1.
 
-- Closed in 0.28.1 or in this change: PR 152 N5, N6 and N7; PR 156 N1 and N2 (the guard regex and the CODEOWNERS sentence, closed in PR 156); PR 157 N1 and N2 (the 0.28.1 bullets restyled and the pinned phrase listed here, the v0.28.1 release body corrected too); PR 154 N1 and N3 (closed in PR 155); PR 155 N1 and N2 (the changelog line; the GitHub release body of v0.28.0 was corrected too); PR 149 N2 (`REVIEW_GATE_MODE` in `docs/index.html` and `docs/llms.txt`); PR 151 N2 (the watch without `pr-fixer`); PR 151 N4 (step 7 no longer starts after a delivery, 0.28.0).
+- Closed in 0.28.1 or 0.28.2: PR 152 N5, N6 and N7; PR 156 N1 and N2 (the guard regex and the CODEOWNERS sentence, closed in PR 156); PR 157 N1 and N2 (the 0.28.1 bullets restyled and the pinned phrase listed here, the v0.28.1 release body corrected too); PR 154 N1 and N3 (closed in PR 155); PR 155 N1 and N2 (the changelog line; the GitHub release body of v0.28.0 was corrected too); PR 149 N2 (`REVIEW_GATE_MODE` in `docs/index.html` and `docs/llms.txt`); PR 151 N2 (the watch without `pr-fixer`); PR 151 N4 (step 7 no longer starts after a delivery, 0.28.0).
 - Accepted by design, nothing to do: PR 149 N1 (the observe-mode notice says "no trusted PASSED marker"; exit 1 also covers a BLOCKED marker, and changing the text means editing the workflow, both templates and their test fixtures for no change in behaviour), PR 149 N3, PR 150 N3 and N4, PR 151 N1, N3 and N5, PR 152 N1 and N4, PR 153 N4 and N5, PR 155 N3 and N4, PR 154 N2, PR 156 N3 to N5, PR 157 N3 to N5, PR 158 N5. PR 158 N1 to N4 (pass 1) and N6 and N7 (pass 2) were closed in the pull request itself.
 
 ## Notes from pull requests 165 to 168 (2026-12-14)
@@ -122,7 +122,7 @@ Checked against `main` after release 0.31.1.
 
 ## Notes from pull requests 190, 200 and 203 to 207 (2026-12-24)
 
-- Closed in 0.40.2: PR 190 N11, N12 and N13; PR 203 N6 to N11; PR 204 N1 and N2. The notes of PR 200 were closed in 0.40.1.
+- Closed in 0.40.2: PR 190 N11, N12 and N13; PR 203 N6 to N11; PR 204 N1 and N2. PR 200 N11 to N17 were closed in 0.40.1.
 - Closed in 0.40.3: PR 205 N14 to N19. One case of N14, the base-merge banner, was left and is closed in 0.40.4 (PR 206 N5).
 - Closed in 0.40.4: PR 206 N1 to N8. N7 is closed as a stated limit: the check of the suites proves that a line is in the file,
   not that it runs before the first git call.
@@ -139,13 +139,25 @@ Checked against `main` after release 0.31.1.
 
 ## Notes of older pull requests this list had left out (2026-12-27)
 
-The pull requests from 159 to 211 were read again for notes that no section above names. Each was checked against `main`.
+A script compared the last findings block of every pull request from 159 to 211 with this file. Each note no section above
+named was checked against `main`.
 
-- Closed in 0.42.2: PR 172 N4 (`max_severity` in the lens cases), PR 175 N5 (the 0.32.0 bullet), PR 179 N4 (the link in
+- Closed in 0.42.2: PR 159 N1 (a lead line for 0.28.2 in `CHANGELOG.md`) and N2 ("in this change", above); PR 160 N15 (rows for
+  the deadline of `context-pack.py`); PR 172 N4 (`max_severity` in the lens cases), PR 175 N5 (the 0.32.0 bullet), PR 179 N4 (the link in
   `harness-loop.md`) and PR 180 N8 (the note on a list that may be cut).
-- Already closed on `main`: PR 177 N5 (`--inter-hunk-context=0`), N7 (`# ruff: disable[...]`) and N8 (`disable=all`); PR 181 N3 (a
+- Already closed on `main`: PR 159 N4 and PR 161 N2 (v0.28.2 and v0.29.0 are published from the merge commits); PR 176 N1 (X382
+  is a reject, see 2026-12-16); PR 177 N5 (`--inter-hunk-context=0`), N7 (`# ruff: disable[...]`) and N8 (`disable=all`); PR 181 N3 (a
   person merged that pull request).
 - Accepted by design, nothing to do:
+  - PR 159 N3: the severity table of `docs/index.html` is a summary; `docs/llms.txt` says the gate stays red on an error.
+  - PR 160 N3: past the cap on edited rule files the constitution keeps its name and an omitted line, so the loss is seen.
+  - PR 160 N13: a child of git that starts its own session can hold the pipes past the deadline. The author of a pull request
+    cannot cause it, and it fails closed.
+  - PR 161 N1: the ligature limit is part of the non-ASCII limit; the 0.29.0 text names both, and both are true.
+  - PR 162 N2 and N4: `context-check.py` relies on `context-pack.py` to leave out tainted files; and its heading anchors differ
+    from GitHub's in rare forms, where it refuses.
+  - PR 164 N1: the headings of `CHANGELOG.md` carry no date; the GitHub releases do.
+  - PR 164 N2: the four version strings agree through a check in `tests/run-all.sh`, which every release runs.
   - PR 174 N7: a plain-body review by the reviewer's login costs one comment-only cycle, and the loop then ends.
   - PR 175 N4: an assumption that was checked.
   - PR 177 N6 and PR 178 N1: `tool-step.py linters` can count an `echo`-like line as CI running a tool. Since 0.38.0 its lines
@@ -155,7 +167,13 @@ The pull requests from 159 to 211 were read again for notes that no section abov
   - PR 181 N4: the list of shared test logic in `AGENTS.md` gives examples; the rule covers all of it.
   - PR 182 N1 to N4: assumptions about a stall seen under load on macOS. Every fake of that suite is warmed.
   - PR 185 N6: that script fails loudly where `GIT_EXEC_PATH` is needed.
-- The known limits of 0.29.0 and 0.30.0 (PR 160 and PR 162) stay as `CHANGELOG.md` states them.
+- Limits that stay as `CHANGELOG.md` states them: PR 160 N5, N7, N17 and N21 (0.29.0), PR 162 N10 and N11 (0.30.0).
+
+## Notes from pull request 212 (2026-12-27)
+
+- Closed in the pull request itself: PR 212 N1 and N2.
+- Accepted by design: PR 212 N3. `sweep-prs.sh` reads a list of exactly 1000 as cut, since GitHub stops a search there. The two
+  numbers stand side by side in the script and change together.
 
 ## How to use this list
 

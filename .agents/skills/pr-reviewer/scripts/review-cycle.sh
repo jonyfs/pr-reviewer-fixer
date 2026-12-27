@@ -2559,7 +2559,7 @@ cmd_lint_report() {
     tmp="$(mktemp)"; diff="$tmp"
     # --color=never: with CLICOLOR_FORCE=1 gh colours even a redirected diff, and an escape code
     # before each `diff --git` hides every path from the anchors.
-    gh pr diff --color=never "$pr" >"$diff" 2>/dev/null || { rm -f "$tmp"; echo "review-cycle: could not read the diff of #$pr" >&2; return 2; }
+    gh pr diff --color=never "$pr" >"$diff" 2>/dev/null || { rm -f "$tmp"; echo "review-cycle: could not read the diff of #$pr: GitHub did not give it. Fetch both commits and run again with --diff, --base (the commit of the base branch) and --head in place of the number" >&2; return 2; }
   fi
   [ -s "$diff" ] || { rm -f "$tmp"; echo "review-cycle: the diff is empty or unreadable, so no finding can be checked against it" >&2; return 2; }
   local leaked lrc
@@ -2764,7 +2764,7 @@ def head_tree():
                         "--src-prefix=a/", "--dst-prefix=b/", "%s...%s" % (base, head), "--"))
     if change is None:
         stop("the diff of the change could not be read" + (": GitHub did not give it. Fetch both commits and run again with "
-             "--diff, --base and --head in place of the number" if pr else ""))
+             "--diff, --base (the commit of the base branch) and --head in place of the number" if pr else ""))
     return ({n for n, m in modes.items() if m.startswith("100")}, {n for n, m in modes.items() if m == "120000"},
             read_diff(change)[2])
 

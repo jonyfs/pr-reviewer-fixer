@@ -1035,7 +1035,10 @@ done
 ( FAKE_DIR="$W/pestate"; reset "$(mk 7 "${PERANGE##* }" '[]' '[]' OPEN)"; echo '[{"filename":"src/a.ts","status":"modified"}]' >"$FAKE_DIR/files.json"
   PEPR=7 PEARGS="" pe lib/far.ts 210; echo $? >"$W/r1"; cp "$W/out" "$W/out1"
   (cd "$W/perepo" && git diff HEAD~1 HEAD) >"$FAKE_DIR/diff.patch"; PEPR=7 PEARGS="" pe src/a.ts 2; echo $? >"$W/r2" )
-check "pre-existing: the diff of the pull request cannot be read -> 2" eval '[ "$(cat "$W/r1")" = 2 ] && grep -q "the diff of the change could not be read" "$W/out1" && grep -q "with --diff, --base and --head in place of the number" "$W/out1"'
+check "pre-existing: the diff of the pull request cannot be read -> 2" eval '[ "$(cat "$W/r1")" = 2 ] && grep -q "the diff of the change could not be read" "$W/out1" && grep -q "with --diff, --base (the commit of the base branch) and --head in place of the number" "$W/out1"'
+( FAKE_DIR="$W/pestate"; rm -f "$FAKE_DIR/diff.patch"; cd "$W/perepo" && "$RCABS" lint-report 7 --report "$W/pe.md" ) >"$W/out1" 2>&1; r=$?
+check "lint-report: by number alone, a diff GitHub does not give -> 2, and the way out is named (PR 212 W1)" \
+  eval '[ $r = 2 ] && grep -q "could not read the diff of #7: GitHub did not give it" "$W/out1" && grep -q "with --diff, --base (the commit of the base branch) and --head in place of the number" "$W/out1"'
 check "pre-existing: by number, an added line --diff does not show -> refused" eval '[ "$(cat "$W/r2")" = 1 ] && grep -q "is not pre-existing" "$W/out"'
 # head_tree on its own: a command that does not end, or is not there, and a head GitHub does not give.
 python3 -I - "$RCABS" >"$W/out" 2>&1 <<'PY'
@@ -1044,9 +1047,9 @@ src = open(sys.argv[1], encoding="utf-8").read()
 code = src[src.index("def output_of("):src.index("def pre_existing(")]
 def run(fail, pr):
     def fake(argv, **kw):
-        if argv[0] == fail and isinstance(exc, Exception):
+        if fail in argv and isinstance(exc, Exception):
             raise exc
-        return subprocess.CompletedProcess(argv, 0, b"" if argv[0] == fail else b"a" * 40)
+        return subprocess.CompletedProcess(argv, 0, b"" if fail in argv else b"a" * 40)
     os.environ.update(X_PR=pr, X_BASE="b", X_HEAD="" if pr else "h")
     err, real = io.StringIO(), subprocess.run
     subprocess.run = fake
@@ -1062,6 +1065,11 @@ for exc in (subprocess.TimeoutExpired("x", 1), FileNotFoundError(), None):
     assert code_ == 2 and "INCONCLUSIVE" in err and "h is not in this repository" in err, (exc, code_, err)
     code_, err = run("gh", "7")
     assert code_ == 2 and "GitHub did not give the head of #7" in err and "git fetch" not in err, (exc, code_, err)
+# Only the diff fails. By number the way out is named; with --base and --head it is what the person already gave (PR 212 W3).
+exc = FileNotFoundError()
+for pr in ("", "7"):
+    code_, err = run("diff", pr)
+    assert code_ == 2 and "the diff of the change could not be read" in err and ("in place of the number" in err) == bool(pr), (pr, code_, err)
 print("ok")
 PY
 check "pre-existing: a read that hangs, is missing or is empty -> 2, and only a missing commit names git fetch" eq "$(tail -1 "$W/out")" ok

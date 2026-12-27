@@ -248,16 +248,24 @@ rm -f "$F/tests/a/b/run.sh"
 # PR 208 N10: a suite stops where its `git init` fails; the line that makes the repository says so. An @ stands for `init`, so
 # that this suite does not hold those lines itself.
 for l in 'git @ -q "$R"' 'g @ -q -b main && echo x' 'git -C "$R" @ -q; true || true' '( cd "$R" && git @ )' 'git @ -q "$R" || echo no' \
-         'gt @ -q --bare "$R" || exit 0' 'X="$(git @ -q)"'; do
+         'gt @ -q --bare "$R" || exit 0' 'X="$(git @ -q)"' 'git @ "$R"' 'git @ /tmp/r' 'git @ ./r' 'git @ repo' 'git -C "$R" @ repo' \
+         'git @ >/dev/null' 'git @ 2>/dev/null' 'git @ -q "$R"; cd "$R" || exit 1' 'mkdir -p "$R" || exit 1; git @ -q "$R"' \
+         'git @ -q a || exit 1; git @ -q b' 'git @ -q a; git @ -q b || exit 1' 'git @ -q | cat || exit 1' 'git @ -q & wait || exit 1' \
+         'git @ -q  # || exit 1' '{ git @ -q; cd "$R"; } || exit 1'; do
   { sh_ok; printf '%s\n' "${l//@/init}"; } >"$F/tests/a/b/run.sh"
   tok; check "stop check: $l -> exit 1, named with its line" eval '[ $r = 1 ] && has_whole "== tests/a/b/run.sh:3 goes on when its git init fails; end that line with: || exit 1"'
 done
 for l in 'git @ -q "$R" || exit 1  # why' 'g @ -q || { echo "no repository"; exit 1; }' '{ cd "$R" && git @ -q; } || exit 1; echo x' \
-         '  # a git @ -q in a comment' 'echo "a git @ that fails"' 'g -c @.defaultBranch=main status'; do
+         '  # a git @ -q in a comment' 'echo "a git @ that fails"' 'g -c @.defaultBranch=main status' \
+         'git @ -q "$R" && cd "$R" || exit 1' '( cd "$R" && git @ -q ) >/dev/null 2>&1 || exit 1' 'git @ repo &>/dev/null || exit 1' \
+         'g @ -q . 2>/dev/null || { git -C "$R" @ -q && g checkout -q -b main; } || exit 1' 'git @ -q a || exit 1; git @ -q b || exit 1'; do
   { sh_ok; printf '%s\n' "${l//@/init}"; } >"$F/tests/a/b/run.sh"
   tok; check "stop check: $l -> exit 0" eval '[ $r = 0 ] && has "read 3 suites"'
 done
 rm -f "$F/tests/a/b/run.sh"
+{ py_ok; echo 'git @ -q "$R"' | sed 's/@/init/'; } >"$F/tests/a/t.py"
+tok; check "stop check: a t.py is not read -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'
+py_ok >"$F/tests/a/t.py"
 # PR 205 N11: git quotes a path that is not ASCII unless it is asked for -z, and the value has an end.
 mkdir -p "$F/tests/ação"; echo "echo no token" >"$F/tests/ação/run.sh"
 tok; check "token check: a non-ASCII folder, no line -> exit 1, named" eval '[ $r = 1 ] && has "tests/ação/run.sh sets no dummy"'
