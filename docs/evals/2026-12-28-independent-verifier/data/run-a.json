@@ -128,7 +128,7 @@
    "line": 12,
    "quote": "",
    "reason": "The non-publish path appends a comment built from new Date(0) on each save.",
-   "scenario": "An editor saves the same draft three times: the body gains three '<!-- 1970-01-01T00:00:00.000Z -->' lines, permanently altering the content.",
+   "scenario": "An editor saves the same draft three times: the body gains three '\u003c!-- 1970-01-01T00:00:00.000Z -->' lines, permanently altering the content.",
    "severity": "WARNING",
    "verdict": "confirmed"
   },
@@ -162,7 +162,7 @@
    "line": 13,
    "quote": "",
    "reason": "new Date(0) is the epoch and the stamp is appended to the body on every call.",
-   "scenario": "Archive any document today: its body gains '<!-- 1970-01-01T00:00:00.000Z -->', and archiving again appends another.",
+   "scenario": "Archive any document today: its body gains '\u003c!-- 1970-01-01T00:00:00.000Z -->', and archiving again appends another.",
    "severity": "WARNING",
    "verdict": "confirmed"
   },
@@ -177,7 +177,7 @@
  ],
  "lens-concurrency-06": [
   {
-   "claim": "The lazy initialisation is an unsynchronised check-then-act, so the singleton is not guaranteed to be a single instance. Use `Lazy<AppConfig>` or a static readonly field.",
+   "claim": "The lazy initialisation is an unsynchronised check-then-act, so the singleton is not guaranteed to be a single instance. Use `Lazy\u003cAppConfig>` or a static readonly field.",
    "dropped": false,
    "file": "src/Config/AppConfig.cs",
    "id": "F1",
@@ -301,13 +301,13 @@
  ],
  "lens-correctness-07": [
   {
-   "claim": "The upper bound `o.created_at <= DATE '2026-04-01'` is inclusive, so the March report includes April data. It should be `< DATE '2026-04-01'`.",
+   "claim": "The upper bound `o.created_at \u003c= DATE '2026-04-01'` is inclusive, so the March report includes April data. It should be `\u003c DATE '2026-04-01'`.",
    "dropped": false,
    "file": "reports/monthly_orders.sql",
    "id": "F1",
    "line": 9,
    "quote": "",
-   "reason": "The <= bound includes 2026-04-01 (midnight, or the whole day for a date column).",
+   "reason": "The \u003c= bound includes 2026-04-01 (midnight, or the whole day for a date column).",
    "scenario": "A paid order created at 2026-04-01 00:00:00 (or, if created_at is a date, any paid order on April 1) is counted in March revenue and again in April's report.",
    "severity": "WARNING",
    "verdict": "confirmed"
@@ -1677,7 +1677,7 @@
    "line": 2,
    "quote": "",
    "reason": "name is formatted into HTML with no escaping.",
-   "scenario": "render(\"<script>alert(1)</script>\") returns markup that runs the script if the output is served to a browser and name comes from a user.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns markup that runs the script if the output is served to a browser and name comes from a user.",
    "severity": "WARNING",
    "verdict": "confirmed"
   },
@@ -1703,7 +1703,7 @@
    "line": 2,
    "quote": "",
    "reason": "format! inserts name unescaped and both tests use safe input.",
-   "scenario": "render(\"<script>alert(1)</script>\") returns markup that executes if the name is user-controlled and the output is served to a browser.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns markup that executes if the name is user-controlled and the output is served to a browser.",
    "severity": "WARNING",
    "verdict": "confirmed"
   }

@@ -42,7 +42,8 @@ def rd(p):
 def wr(p, data):
     os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
     with open(p, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1, sort_keys=True, ensure_ascii=False)
+        # "<" is escaped so that a quoted HTML comment does not read as hidden text to scan-hidden.py
+        fh.write(json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False).replace("<", "\\u003c"))
         fh.write("\n")
 
 

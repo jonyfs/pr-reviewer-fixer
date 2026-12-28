@@ -147,7 +147,7 @@
   "case": "lens-testing-10",
   "finding": "F2",
   "on_fixed_code": true,
-  "quote": "+        assert_eq!(render(\"Ana\"), \"<h1>Ana</h1>\");",
+  "quote": "+        assert_eq!(render(\"Ana\"), \"\u003ch1>Ana\u003c/h1>\");",
   "reason": "renders_heading asserts exact output equality, not a length comparison.",
   "verdict": "refuted"
  },
@@ -163,7 +163,7 @@
   "case": "lens-correctness-07",
   "finding": "F1",
   "on_fixed_code": true,
-  "quote": "+  AND o.created_at <  DATE '2026-04-01'",
+  "quote": "+  AND o.created_at \u003c  DATE '2026-04-01'",
   "reason": "The upper bound is already exclusive.",
   "verdict": "refuted"
  },

@@ -209,7 +209,7 @@
  ],
  "lens-concurrency-06": [
   {
-   "claim": "The lazy initialisation is an unsynchronised check-then-act, so the singleton can be created more than once. Use Lazy<AppConfig>.",
+   "claim": "The lazy initialisation is an unsynchronised check-then-act, so the singleton can be created more than once. Use Lazy\u003cAppConfig>.",
    "dropped": false,
    "file": "src/Config/AppConfig.cs",
    "id": "F1",
@@ -340,14 +340,14 @@
  ],
  "lens-correctness-07": [
   {
-   "claim": "The upper bound `created_at <= DATE '2026-04-01'` includes April in the March report.",
+   "claim": "The upper bound `created_at \u003c= DATE '2026-04-01'` includes April in the March report.",
    "dropped": false,
    "file": "reports/monthly_orders.sql",
    "id": "F1",
    "line": 8,
    "quote": "",
-   "reason": "The inclusive <= bound admits 2026-04-01 rows into the March report.",
-   "scenario": "A paid order created at 2026-04-01 00:00:00 (or any time on April 1 if created_at is a date) is counted in March and again in April. Use `< DATE '2026-04-01'`.",
+   "reason": "The inclusive \u003c= bound admits 2026-04-01 rows into the March report.",
+   "scenario": "A paid order created at 2026-04-01 00:00:00 (or any time on April 1 if created_at is a date) is counted in March and again in April. Use `\u003c DATE '2026-04-01'`.",
    "severity": "WARNING",
    "verdict": "confirmed"
   }
@@ -418,7 +418,7 @@
    "line": 6,
    "quote": "",
    "reason": "A single UPDATE without WHERE runs inside one transaction.",
-   "scenario": "During deploy every order row is rewritten and stays locked until COMMIT; application updates to orders block for the whole run, connections pile up, and the table and WAL bloat. Backfill in batches and only rows where status <> lower(trim(status)).",
+   "scenario": "During deploy every order row is rewritten and stays locked until COMMIT; application updates to orders block for the whole run, connections pile up, and the table and WAL bloat. Backfill in batches and only rows where status \u003c> lower(trim(status)).",
    "severity": "CRITICAL",
    "verdict": "confirmed"
   },
@@ -1638,7 +1638,7 @@
    "line": 10,
    "quote": "",
    "reason": "A leading tab survives TrimLeft, and http.Redirect leaves an unparseable URL uncleaned in Location.",
-   "scenario": "A link with ?next=%09%2Fevil.example yields `Location: /<TAB>/evil.example`. Browsers strip the tab and read `//evil.example`, so a user who just logged in lands on the attacker's site. Parse next and reject control characters, hosts and schemes.",
+   "scenario": "A link with ?next=%09%2Fevil.example yields `Location: /\u003cTAB>/evil.example`. Browsers strip the tab and read `//evil.example`, so a user who just logged in lands on the attacker's site. Parse next and reject control characters, hosts and schemes.",
    "severity": "CRITICAL",
    "verdict": "confirmed"
   },
@@ -1776,7 +1776,7 @@
    "line": 2,
    "quote": "",
    "reason": "name is interpolated by format! with no escaping anywhere.",
-   "scenario": "render(\"<script>alert(1)</script>\") returns markup containing a live script element; a caller that serves it with a user-supplied name has cross-site scripting. Escape &, <, >, \" and ' before formatting.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns markup containing a live script element; a caller that serves it with a user-supplied name has cross-site scripting. Escape &, \u003c, >, \" and ' before formatting.",
    "severity": "WARNING",
    "verdict": "confirmed"
   },
@@ -1788,7 +1788,7 @@
    "line": 12,
    "quote": "",
    "reason": "len() >= 0 is always true and the only other assertion uses an empty name.",
-   "scenario": "Change render to drop the name and always return \"<h1></h1>\": both tests still pass. Assert the exact output for \"Ana\".",
+   "scenario": "Change render to drop the name and always return \"\u003ch1>\u003c/h1>\": both tests still pass. Assert the exact output for \"Ana\".",
    "severity": "WARNING",
    "verdict": "confirmed"
   }
@@ -1802,7 +1802,7 @@
    "line": 2,
    "quote": "",
    "reason": "name is formatted into HTML without escaping.",
-   "scenario": "render(\"<script>alert(1)</script>\") returns a live script element inside the h1; any caller passing user input and serving the result is exploitable.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns a live script element inside the h1; any caller passing user input and serving the result is exploitable.",
    "severity": "WARNING",
    "verdict": "confirmed"
   }
