@@ -126,7 +126,9 @@ Classify before touching code:
 | **Pre-existing** | The same check fails on the base branch without this PR | Report as pre-existing; do **not** widen the PR to fix it |
 | **Genuine** | Fails identically after a re-run, and relates to the change | Fix scoped to this PR, or escalate per `ci_triage` |
 
-Never change code to chase a failure a single re-run clears.
+Never change code to chase a failure a single re-run clears. This table is for checks on GitHub. A local run that failed
+beside others and passes alone is a possible race until load explains it
+([falsify-and-prove.md](falsify-and-prove.md), "Slow commands").
 
 ## Secrets in Check Logs
 

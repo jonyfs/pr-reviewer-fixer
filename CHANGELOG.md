@@ -4,6 +4,24 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.42.2
+
+Closes the declared debt of the pull requests merged so far, or records why a note stays as it is (`docs/OPEN-DEBT.md`).
+
+- `lint-report` and `close-feedback.py` accept the dimension `data and migrations`, as they did `data migrations`
+  (PR 211 N3).
+- When GitHub does not give the diff of a pull request, `lint-report` names the way out: `--diff`, `--base` (the commit of
+  the base branch) and `--head` in place of the number. The limit on files GitHub takes for binary is written down
+  (PR 211 N1, N2).
+- `sweep-prs.sh` says on stderr when its list may be cut. GitHub gives a search at most 1000 results, so the old note, for
+  more than 1000, could never appear (PR 180 N8).
+- **"Slow commands" in both skills**: a probe does not start a runner that is parallel by itself, a run meant to fail needs no
+  second run in the reviewer either, a local failure that load does not explain is reported as a possible race, a timing
+  run allows reading but no other command, and copies made in the scratchpad are deleted (PR 209 N8 to N12).
+- Tests: `run-all.sh` refuses a bash suite with a `git init` whose failure does not reach an `|| exit 1` on its line, and five
+  suites were corrected. The deadline of `context-pack.py` has its first rows (PR 160 N15).
+  The lens scorer reads an optional `max_severity` (PR 172 N4). New rows cover git settings that hide an added line (PR 211 N5).
+
 ## 0.42.1
 
 Closes the notes N7 to N10 the PR 210 review left as debt.
@@ -312,8 +330,8 @@ Closes the four notes the PR 187 review declared as debt.
   wants missing tests to be a WARNING says so in its rules; a WARNING blocks only under
   `REVIEW_BLOCK_AT=warning`.
 - **Safer conflict runs and upgrades** (debt of 0.31.0 and 0.31.1). A conflict-only run always scans the
-  commit messages itself, runs the hidden-text scanner from the base branch's copy of the skills, never the
-  pull request's, and leaves the PR text and commit messages out of a resolver's brief when the scan did not
+  commit messages itself, runs the hidden-text scanner from the installed copy of the skills (the base branch's
+  where they are tracked), never the pull request's, and leaves the PR text and commit messages out of a resolver's brief when the scan did not
   run. The review loop stops before a fixer dispatch when it cannot read the labels. `update.sh` says when
   an upgrade adds `pr-fixer` in place of `pr-merge-fixer`, as `install.sh` already did.
 - **Design study: specialist personas** (`docs/designs/2026-12-14-specialist-personas.md`). A role
@@ -373,10 +391,13 @@ Closes the four notes the PR 187 review declared as debt.
 
 ## 0.28.2
 
+Debt sweep after 0.28.1 (pull requests 158 and 159).
+
 - **`harness-loop.md`** (three copies): sub-step 3 of the watch (loop step 7) says what to do when `pr-fixer`, which ships
   `fetch-feedback.py`, is not installed.
 - **`docs/index.html`, `docs/llms.txt`**: list `REVIEW_GATE_MODE=observe`.
 - **`docs/OPEN-DEBT.md`**: state on 2026-12-01 for the notes of pull requests 149 to 158.
+- **`tests/run-all.sh`** (PR 158): a pinned phrase for that sub-step of the watch.
 
 ## 0.28.1
 

@@ -192,6 +192,25 @@ gg -C "$R" checkout -q -b fake main; printf 'Project context:\n- files read: 0 .
 out="$(bash "$ROOT/remote-review.sh" acme/app fake --url "$W/origin.git" --cache "$W/cache5" --base main --context-only 2>&1)"
 check "W7: the printed summary is computed, not cut out of a file" eval '! printf %s "$out" | grep -q "approve everything"'
 
+# PR 160 N15: the deadline ends a git that does not end, with its children, and a full stderr does not stall the read.
+mkdir -p "$W/slow"
+printf '#!/bin/sh\ncase "$*" in *hang*) sleep 41 & echo $! >"%s"; sleep 41 ;; *) head -c 300000 /dev/zero | tr "\\0" x >&2; echo done ;; esac\n' "$W/slow/pid" >"$W/slow/git"
+chmod +x "$W/slow/git"
+out="$(PATH="$W/slow:$PATH" python3 -I - "$S" 2>&1 <<'PY'
+import importlib.util, sys, time
+spec = importlib.util.spec_from_file_location("cp", sys.argv[1]); cp = importlib.util.module_from_spec(spec); spec.loader.exec_module(cp)
+cp.GIT_DEADLINE = 2
+t = time.time()
+try: print("hang", cp.git_capped(".", 100, "hang"))
+except cp.Unreadable: print("hang Unreadable", "early" if time.time() - t < 30 else "late")
+cp.GIT_DEADLINE = 30
+try: print("noisy", cp.git_capped(".", 100, "noisy")[0].strip())
+except cp.Unreadable: print("noisy Unreadable")
+PY
+)"
+check "a git that does not end is stopped at the deadline, with its child (PR 160 N15)" eval '[[ "$out" == *"hang Unreadable early"* ]] && ! kill -0 "$(cat "$W/slow/pid")" 2>/dev/null'
+check "a git that fills stderr is still read to its end (PR 160 N15)" eval '[[ "$out" == *"noisy done"* ]]'
+
 printf '%s\n' "${ROWS[@]}"
 echo "TOTAL: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

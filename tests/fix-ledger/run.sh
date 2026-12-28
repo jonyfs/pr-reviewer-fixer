@@ -37,6 +37,7 @@ row() { if [ "$2" = ok ]; then PASS=$((PASS+1)); ROWS+=("PASS | $1"); else FAIL=
 # ---- the scratch repository ----------------------------------------------------------------------
 R="$W/repo"
 git init -q "$R" && cd "$R" || { echo "cannot make the scratch repository"; exit 1; }
+O2="$W/other"; git init -q "$O2" || exit 1  # the clone that lacks the commits, made here so a failure stops the suite early
 git checkout -q -b main
 for i in 1 2 3 4 5 6 7 8 9 10; do echo "line $i"; done >f.txt
 for i in 1 2 3 4 5 6 7 8 9 10; do echo "g $i"; done >g.txt
@@ -309,8 +310,7 @@ ql "$M" "PR 13: the cycle's own fixer_commits holds the same one commit, not the
 ql "$M" "PR 13: a later merge that rewrites a fixer line is not judged" 13 '.fixer_commits[0].status == "kept"'
 
 # ---- a clone that lacks the pull request's commits (PR 79 W2) -------------------------------------
-O2="$W/other"
-git init -q "$O2" && git -C "$O2" commit -q --allow-empty -m other
+git -C "$O2" commit -q --allow-empty -m other
 NG="$W/nogit.jsonl"
 out=$(cd "$O2" && bash "$FL" --prs 3 --ledger "$NG" 2>&1); rc=$?
 [ "$rc" = 0 ] && row "record 3 from a clone without its commits: exit 0" ok || row "record 3 from a clone without its commits: exit 0" bad "exit $rc: $out"

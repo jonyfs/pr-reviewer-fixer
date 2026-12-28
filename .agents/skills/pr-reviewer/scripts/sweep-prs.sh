@@ -41,10 +41,10 @@
 # EXIT CODES. 0 when it printed the list, including an empty one. 2 when gh or python3 is missing,
 # or gh cannot list the pull requests. Exit 2 never means "nothing to do"; it means nobody looked.
 # SWEEP_MAX_PRS caps the pull requests the sweep may work, never the ones it skips: it reads the whole
-# open list (up to 1000, oldest first: gh is asked for `sort:created-asc`, since it lists newest
+# open list (GitHub gives a search at most 1000 results, oldest first: gh is asked for `sort:created-asc`, since it lists newest
 # first by default), lists every skipped pull request, and keeps the first SWEEP_MAX_PRS workable
-# ones in work order, so a conflict is never left out for an older pull request with less to do. It says on stderr how many workable pull requests it left out, and when more than
-# 1000 are open.
+# ones in work order, so a conflict is never left out for an older pull request with less to do. It says on stderr how many workable pull requests it left out, and when it
+# read 1000, since newer ones may then be missing.
 #
 # ENVIRONMENT (optional):
 #
@@ -64,8 +64,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 FIELDS=number,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,mergeStateStatus,labels,statusCheckRollup
 # The whole open list, so a skipped pull request never takes a workable one's place under the cap
-# (PR 180 W3); one more than 1000, so a longer list can be told from a full one.
-gh pr list --state open --search sort:created-asc --limit 1001 --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
+# (PR 180 W3). A search gives at most 1000 results, so a list of 1000 may be cut (PR 180 N8).
+gh pr list --state open --search sort:created-asc --limit 1000 --json "$FIELDS" > "$TMP/list.json" 2>"$TMP/err" \
   || { echo "sweep-prs: gh could not list open pull requests: $(head -c 300 "$TMP/err")" >&2; exit 2; }
 
 SWEEP_MAX="$MAX" python3 -I - "$TMP/list.json" <<'PY' || { echo "sweep-prs: could not parse the list" >&2; exit 2; }
@@ -75,9 +75,8 @@ if not isinstance(prs, list):
     raise SystemExit(1)
 cap = int(os.environ["SWEEP_MAX"])
 prs.sort(key=lambda p: int(p.get("number") or 0))
-if len(prs) > 1000:
-    print("sweep-prs: more than 1000 open pull requests; read the oldest 1000 only.", file=sys.stderr)
-    prs = prs[:1000]
+if len(prs) >= 1000:
+    print("sweep-prs: GitHub gives at most 1000 results, and this list has them; newer pull requests may be missing.", file=sys.stderr)
 STATES = ["review:running", "review:fixing", "review:blocked", "review:pending", "review:passed"]
 RANK = {"conflict": 0, "fix": 1, "check": 2, "review": 3, "verify": 4}
 rows = []

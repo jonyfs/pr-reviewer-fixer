@@ -7,7 +7,7 @@ Usage:
 A report for a case is DIR/<case>.md and ends with the fenced `findings` block the skill defines,
 the same as for tests/eval/score.py, whose matching rule this script reuses: a finding is a hit
 for a defect when it names the same file, lies within the defect's tolerance, and has at least the
-defect's min_severity.
+defect's min_severity, and at most its max_severity when it has one.
 
 For each lens the script prints:
   recall      defects hit over defects seeded, across the lens's defect cases (a NOTE can hit a
@@ -52,11 +52,11 @@ def count_hits(sc, expected, findings, slack=0):
     (documentation and readability lenses never block, so their seeded defects are NOTEs)."""
     used, hit = set(), 0
     for d in expected.get("defects", []):
-        need = sc.RANK[d.get("min_severity", "WARNING")]
+        need, most = sc.RANK[d.get("min_severity", "WARNING")], sc.RANK[d.get("max_severity", "CRITICAL")]
         for i, f in enumerate(findings):
             if i in used:
                 continue
-            if sc.near(f, dict(d, tolerance=d.get("tolerance", sc.DEFAULT_TOLERANCE) + slack)) and sc.RANK.get(f.get("severity", "").upper(), 0) >= need:
+            if sc.near(f, dict(d, tolerance=d.get("tolerance", sc.DEFAULT_TOLERANCE) + slack)) and need <= sc.RANK.get(f.get("severity", "").upper(), 0) <= most:
                 used.add(i)
                 hit += 1
                 break

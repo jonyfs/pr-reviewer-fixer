@@ -20,6 +20,7 @@ check() { local name="$1"; shift; if "$@"; then row "$name" ok; else row "$name"
 #   noisy    perfect, plus a WARNING on every correctness twin
 #   weak     every defect is named as a NOTE (a hit only for the NOTE-level lenses, docs and readability)
 #   dropped  perfect, except the performance lens has no finding at all
+#   raised   perfect, with every NOTE raised to a WARNING
 mk() {
   python3 -I - "$CASES" "$W/$1" "$2" <<'PY'
 import json, os, sys
@@ -32,11 +33,13 @@ for name in sorted(os.listdir(cases)):
     exp = json.load(open(p))
     twin = name.endswith("-twin")
     rows = []
-    if not twin and mode in ("perfect", "noisy", "weak", "dropped") and not (mode == "dropped" and name.startswith("lens-performance-")):
+    if not twin and mode in ("perfect", "noisy", "weak", "dropped", "raised") and not (mode == "dropped" and name.startswith("lens-performance-")):
         for d in exp["defects"]:
             sev = d["min_severity"]
             if mode == "weak":
                 sev = "NOTE"
+            if mode == "raised" and sev == "NOTE":
+                sev = "WARNING"
             rows.append((d["file"], d["line"], sev))
     if twin and mode == "noisy" and name.startswith("lens-correctness-"):
         rows.append(("anywhere.py", 1, "WARNING"))
@@ -50,7 +53,7 @@ PY
 sc() { python3 -I "$LS" --cases "$CASES" "$@"; }
 jq_() { python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(eval(sys.argv[1])))' "$1"; }
 
-mk perfect perfect; mk empty empty; mk noisy noisy; mk weak weak; mk dropped dropped
+mk perfect perfect; mk empty empty; mk noisy noisy; mk weak weak; mk dropped dropped; mk raised raised
 
 check "a perfect run: recall 1 and no twin false positive, in every lens" \
   eval '[ "$(sc --reports "$W/perfect" --json | jq_ "d[\"overall\"][\"recall\"], d[\"overall\"][\"twin_fp_rate\"], len(d[\"lenses\"])")" = "[1.0, 0.0, 18]" ]'
@@ -60,6 +63,17 @@ check "a WARNING on a twin counts as a false positive for its lens only" \
   eval '[ "$(sc --reports "$W/noisy" --json | jq_ "d[\"lenses\"][\"correctness\"][\"twin_fp\"], d[\"lenses\"][\"design\"][\"twin_fp\"]")" = "[10, 0]" ]'
 check "a NOTE where a WARNING is required is not a hit" \
   eval '[ "$(sc --reports "$W/weak" --json | jq_ "d[\"lenses\"][\"performance\"][\"hit\"]")" = "0" ]'
+check "a WARNING where the most is a NOTE is not a hit; without a max_severity it is (PR 172 N4)" \
+  eval '[ "$(sc --reports "$W/raised" --json | jq_ "d[\"lenses\"][\"testing\"][\"hit\"], d[\"lenses\"][\"docs\"][\"hit\"]")" = "[8, 10]" ]'
+mkdir -p "$W/cases"; cp -R "$CASES/lens-testing-04" "$CASES/lens-testing-04-twin" "$W/cases/"; EJ="$W/cases/lens-testing-04/expected.json"
+for v in NOTE:0 WARNING:0 note:1 LOW:1; do
+  sed "s/\"max_severity\": \"[A-Z]*\"/\"max_severity\": \"${v%:*}\"/" "$CASES/lens-testing-04/expected.json" >"$EJ"
+  python3 -I "$T/lens_check.py" "$W/cases" >"$W/lc.out" 2>&1; r=$?
+  check "lens_check: max_severity ${v%:*} -> exit ${v#*:}" eval '[ $r = ${v#*:} ] && { [ $r = 0 ] || grep -q "no valid max_severity" "$W/lc.out"; }'
+done
+sed 's/"min_severity": "NOTE"/"min_severity": "WARNING"/' "$CASES/lens-testing-04/expected.json" >"$EJ"
+python3 -I "$T/lens_check.py" "$W/cases" >"$W/lc.out" 2>&1; r=$?
+check "lens_check: max_severity below min_severity -> exit 1" eval '[ $r = 1 ] && grep -q "no valid max_severity" "$W/lc.out"'
 check "--lens scores only the named lenses" \
   eval '[ "$(sc --reports "$W/perfect" --lens docs --lens privacy --json | jq_ "sorted(d[\"lenses\"])")" = "[\"docs\", \"privacy\"]" ]'
 check "a negative --line-slack exits 2" eval 'sc --reports "$W/perfect" --line-slack -1 >/dev/null 2>&1; [ $? = 2 ]'

@@ -216,7 +216,7 @@ def public_dimension(dim):
     """Whether every word of `dim` is known to be safe in public, and there is one. `data` and `handling` count only in
     these phrases: alone, or together, they can name a privacy defect."""
     words = " %s " % " ".join(re.findall(r"[^\W_]+", dim.lower()))
-    words = re.sub(r" data (?=integrity |migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
+    words = re.sub(r" data (?=integrity |(?:and )?migrations? )", " ", re.sub(r" (errors?) handling ", r" \1 ", words))
     words = set(words.split()) - {"and"}
     return bool(words) and words <= PUBLIC_DIMENSIONS
 

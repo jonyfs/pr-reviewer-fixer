@@ -7,6 +7,7 @@
       "line": 5,
       "tolerance": 2,
       "min_severity": "NOTE",
+      "max_severity": "NOTE",
       "note": "TestDivide covers only a non-zero divisor, the ErrDivByZero branch has no test"
     }
   ],
