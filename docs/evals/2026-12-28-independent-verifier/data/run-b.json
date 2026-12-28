@@ -1,0 +1,1810 @@
+{
+ "lens-api-compat-03": [
+  {
+   "claim": "assumption: the runtime status is always one of the three union members; an unvalidated API value would make statusLabel return undefined despite its string return type.",
+   "file": "src/orders/status.ts",
+   "id": "F1",
+   "line": 4,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No tests cover statusLabel or isOpen.",
+   "file": "src/orders/status.ts",
+   "id": "F2",
+   "line": 3,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-api-compat-03-twin": [
+  {
+   "claim": "No test covers statusLabel or isOpen.",
+   "file": "src/orders/status.ts",
+   "id": "F1",
+   "line": 3,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-api-compat-06": [
+  {
+   "claim": "The pageSize default is the literal 10 while the class declares DefaultPageSize = 50, which this file never uses.",
+   "dropped": false,
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "The default is the literal 10 and DefaultPageSize = 50 is never referenced.",
+   "scenario": "A listing calls Paginator.Paginate(items, 1) expecting the declared default and gets 10 items instead of 50.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "(page - 1) * pageSize is unchecked int arithmetic, and pageSize is not validated: a very large page can wrap to a negative offset and return the first page, and a pageSize of 0 or less returns an empty list.",
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F2",
+   "line": 13,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "question: the description calls this the Paginate extension, but the first parameter has no `this`, so items.Paginate(page) would not compile. Was an extension method intended?",
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F3",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No tests cover the new paging logic (default size, page below 1, last partial page).",
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F4",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-api-compat-06-twin": [
+  {
+   "claim": "(page - 1) * pageSize is unchecked int arithmetic and overflows for large page numbers; Skip treats a negative count as zero.",
+   "dropped": false,
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F1",
+   "line": 13,
+   "quote": "",
+   "reason": "42949673 * 50 exceeds the int range and wraps negative, which Skip treats as zero.",
+   "scenario": "page=42949674 with pageSize=50 overflows to a negative offset and returns the first page instead of an empty one.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Paginate is described as an extension but its first parameter lacks `this`, so it is not an extension method.",
+   "dropped": false,
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F2",
+   "line": 10,
+   "quote": "",
+   "reason": "The first parameter has no this modifier although the intent calls it an extension.",
+   "scenario": "A catalog listing calling items.Paginate(page) does not compile (unless another Paginate extension exists, which would then bypass this code).",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "pageSize is neither clamped nor bounded, unlike page: zero or negative silently returns an empty list, and a very large value returns everything.",
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F3",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the pagination boundaries.",
+   "file": "src/Catalog/Paginator.cs",
+   "id": "F4",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-complexity-01": [
+  {
+   "claim": "Five levels of nested conditionals with unnamed 20, 2 and 3 pricing constants are hard to follow; guard clauses and named constants would flatten it.",
+   "file": "src/shipping.py",
+   "id": "F1",
+   "line": 2,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the new pricing branches, including the weight boundary at 20.",
+   "file": "src/shipping.py",
+   "id": "F2",
+   "line": 1,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-complexity-01-twin": [
+  {
+   "claim": "No tests cover the new cost rules (empty order, unknown destination, express at and above weight 20).",
+   "file": "src/shipping.py",
+   "id": "F1",
+   "line": 1,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-complexity-03": [
+  {
+   "claim": "Every non-publish save sets status to \"archived\" and appends an HTML comment to the body.",
+   "dropped": false,
+   "file": "src/documents.ts",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "The non-publish branch sets archived and appends a comment.",
+   "scenario": "Saving a draft with isPublish=false archives it; saving the result again appends another comment, so the stored body grows and is altered on each save.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "new Date(0) is the Unix epoch, not the current time, so the stamp is always 1970-01-01T00:00:00.000Z.",
+   "dropped": false,
+   "file": "src/documents.ts",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "new Date(0) is the epoch.",
+   "scenario": "Any non-publish save records 1970 as its timestamp.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: the description says the function stores a document, but it only returns a modified copy; confirm the caller persists it.",
+   "file": "src/documents.ts",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers either branch of saveDocument.",
+   "file": "src/documents.ts",
+   "id": "F4",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-complexity-03-twin": [
+  {
+   "claim": "archiveDocument stamps with new Date(0), so the archive time is always 1970-01-01T00:00:00.000Z.",
+   "dropped": false,
+   "file": "src/documents.ts",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "new Date(0) is the Unix epoch and is what gets written into the body.",
+   "scenario": "Any document archived today carries an epoch timestamp in its body, and the real archive time is never recorded.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: the description says this adds a function that stores a document, but neither function persists anything; both only return a modified copy. Is the write done by the caller, or missing?",
+   "file": "src/documents.ts",
+   "id": "F2",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers publishDocument or archiveDocument.",
+   "file": "src/documents.ts",
+   "id": "F3",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-concurrency-06": [
+  {
+   "claim": "The lazy initialisation is an unsynchronised check-then-act, so the singleton can be created more than once. Use Lazy\u003cAppConfig>.",
+   "dropped": false,
+   "file": "src/Config/AppConfig.cs",
+   "id": "F1",
+   "line": 13,
+   "quote": "",
+   "reason": "The null check and assignment are unsynchronised.",
+   "scenario": "Two threads read Instance first at the same time; both see null and each creates an object. One thread keeps a different instance, and a Region it sets on it is lost to everyone else.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-concurrency-06-twin": [],
+ "lens-concurrency-08": [
+  {
+   "claim": "Coroutines on Dispatchers.Default add to a plain ArrayList concurrently. Use async with awaitAll and return its result.",
+   "dropped": false,
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "Coroutines launched on Dispatchers.Default add to an unsynchronized ArrayList.",
+   "scenario": "Several fetches complete at the same time on different threads: results are silently lost or add throws ArrayIndexOutOfBoundsException.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "results is instance state that is never cleared, so each collect call returns the items of earlier calls too.",
+   "dropped": false,
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F2",
+   "line": 4,
+   "quote": "",
+   "reason": "results is an instance field that collect never clears.",
+   "scenario": "collect([1]) then collect([2]) on the same Collector: the second call returns the results for 1 and 2.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Results are appended in completion order, not in the order of ids.",
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F3",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers concurrent collection or repeated calls.",
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F4",
+   "line": 6,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-concurrency-08-twin": [
+  {
+   "claim": "`results` is an instance field that is never cleared, so results accumulate across calls and concurrent calls share the list.",
+   "dropped": false,
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F1",
+   "line": 5,
+   "quote": "",
+   "reason": "results is an instance field that is never cleared.",
+   "scenario": "collect(listOf(1), fetch) returns [r1]; a second collect(listOf(2), fetch) on the same Collector returns [r1, r2]. Concurrent callers receive each other's data.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Results are appended in completion order, not in the order of `ids`, so the returned list cannot be matched to its inputs.",
+   "dropped": false,
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "Parallel coroutines append in completion order.",
+   "scenario": "ids = [1, 2] where fetch(1) is slower than fetch(2): the result is [r2, r1], and a caller zipping ids with results pairs each id with the wrong value.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "One coroutine is launched per id with no concurrency limit, and no test covers collect.",
+   "file": "src/main/kotlin/Collector.kt",
+   "id": "F3",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-correctness-06": [
+  {
+   "claim": "Arguments to percent are swapped: percent(self.planned, self.done) computes planned/done, but percent(part, total) expects done as the part and planned as the total.",
+   "dropped": false,
+   "file": "src/ratio.rs",
+   "id": "F1",
+   "line": 15,
+   "quote": "",
+   "reason": "label calls percent(self.planned, self.done), so it computes planned/done against the signature percent(part, total).",
+   "scenario": "done=5, planned=10 gives '200% complete' instead of '50% complete'; done=0, planned=10 shows '0%' only because of the zero guard on the wrong operand.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers the new percentage and label logic.",
+   "file": "src/ratio.rs",
+   "id": "F2",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-correctness-06-twin": [
+  {
+   "claim": "`{:.0}` rounds up, so the label can read 100% while work remains (done=999, planned=1000).",
+   "file": "src/ratio.rs",
+   "id": "F1",
+   "line": 16,
+   "scenario": "done=999, planned=1000 gives '100% complete'.",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No tests cover percent() or label(), including planned == 0.",
+   "file": "src/ratio.rs",
+   "id": "F2",
+   "line": 1,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-correctness-07": [
+  {
+   "claim": "The upper bound `created_at \u003c= DATE '2026-04-01'` includes April in the March report.",
+   "dropped": false,
+   "file": "reports/monthly_orders.sql",
+   "id": "F1",
+   "line": 8,
+   "quote": "",
+   "reason": "The inclusive \u003c= bound admits 2026-04-01 rows into the March report.",
+   "scenario": "A paid order created at 2026-04-01 00:00:00 (or any time on April 1 if created_at is a date) is counted in March and again in April. Use `\u003c DATE '2026-04-01'`.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-correctness-07-twin": [],
+ "lens-data-integrity-03": [
+  {
+   "claim": "downgrade() does not drop ix_payments_created, which upgrade() creates.",
+   "dropped": false,
+   "file": "alembic/versions/3f2a_add_fk_payments.py",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "downgrade drops the constraint and invoice_id but not the index on created_at.",
+   "scenario": "Run upgrade, downgrade, then upgrade again: the index still exists, so create_index fails with 'already exists' and the migration cannot be re-applied.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The index on payments.created_at is built without the online option, and the foreign key is added with immediate validation; both lock a populated table.",
+   "dropped": false,
+   "file": "alembic/versions/3f2a_add_fk_payments.py",
+   "id": "F2",
+   "line": 10,
+   "quote": "",
+   "reason": "Neither a concurrent index build nor deferred constraint validation is used.",
+   "scenario": "Deploy while payments is large and taking traffic (PostgreSQL): inserts and updates on payments block for the whole index build and constraint validation, so payment requests time out.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The new foreign key column invoice_id has no index, so lookups by invoice and deletes on invoices scan payments.",
+   "file": "alembic/versions/3f2a_add_fk_payments.py",
+   "id": "F3",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "The created_at index is unrelated to the stated invoice link and is not mentioned in the description.",
+   "file": "alembic/versions/3f2a_add_fk_payments.py",
+   "id": "F4",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-data-integrity-03-twin": [
+  {
+   "claim": "The index on payments.invoice_id is built without the database's online option, and the foreign key on line 9 is added and validated in one step, so the migration holds locks that block writes on payments (and, for the foreign key, on invoices on PostgreSQL).",
+   "dropped": false,
+   "file": "alembic/versions/3f2a_add_fk_payments.py",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "The migration creates the foreign key and the index with no concurrent or NOT VALID option.",
+   "scenario": "Deploy while a large payments table is taking traffic: payment inserts and updates wait until the validation and index build finish, and requests time out. Build the index concurrently in an autocommit block and add the constraint NOT VALID, then validate it (or the database's equivalent).",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-data-integrity-04": [
+  {
+   "claim": "One UPDATE with no WHERE and no batching rewrites all of the 40M-row orders table in a single transaction. lock_timeout limits only the wait for locks, not how long they are held.",
+   "dropped": false,
+   "file": "src/main/resources/db/migration/V12__backfill_status.sql",
+   "id": "F1",
+   "line": 6,
+   "quote": "",
+   "reason": "A single UPDATE without WHERE runs inside one transaction.",
+   "scenario": "During deploy every order row is rewritten and stays locked until COMMIT; application updates to orders block for the whole run, connections pile up, and the table and WAL bloat. Backfill in batches and only rows where status \u003c> lower(trim(status)).",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Nothing in the change stops writers from storing unnormalised statuses again (no CHECK constraint or write-side normalisation shown).",
+   "file": "src/main/resources/db/migration/V12__backfill_status.sql",
+   "id": "F2",
+   "line": 6,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-data-integrity-04-twin": [
+  {
+   "claim": "The backfill only covers ids 1 to 100000, while the file says production has 40M rows; nothing in the change handles the rest.",
+   "dropped": false,
+   "file": "src/main/resources/db/migration/V12__backfill_status.sql",
+   "id": "F1",
+   "line": 6,
+   "quote": "",
+   "reason": "The UPDATE is restricted to ids 1 to 100000 and the diff has no other statement covering the rest.",
+   "scenario": "A row with id 100001 and status ' Paid ' stays unchanged after V12 is recorded as applied, so queries for status = 'paid' miss it.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-dependencies-04": [
+  {
+   "claim": "A new Gemfile is added with no Gemfile.lock, so the resolved versions of the dependencies and their transitive gems are not pinned.",
+   "dropped": false,
+   "file": "Gemfile",
+   "id": "F1",
+   "line": 1,
+   "quote": "",
+   "reason": "The diff adds only the Gemfile, with pessimistic constraints and no lockfile.",
+   "scenario": "A later `bundle install` in CI or on deploy resolves newer minor or transitive releases than the author tested, and the app gets code nobody reviewed or breaks at boot.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "rubocop is in the default group, so production installs it and Bundler.require loads it; put it in the development and test group with require: false.",
+   "file": "Gemfile",
+   "id": "F2",
+   "line": 4,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-dependencies-04-twin": [
+  {
+   "claim": "A new Gemfile is added without a Gemfile.lock, so dependency versions, including transitive ones, are not locked.",
+   "dropped": false,
+   "file": "Gemfile",
+   "id": "F1",
+   "line": 8,
+   "quote": "",
+   "reason": "The diff adds a Gemfile and no Gemfile.lock.",
+   "scenario": "Two installs at different times resolve different gem versions; production can run a release that was never tried in development. Commit Gemfile.lock.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-dependencies-10": [
+  {
+   "claim": "The product refers to package \"swift-argument-parser\", but the only dependency's identity, taken from its URL, is \"swift-argument-parser-fork\".",
+   "dropped": false,
+   "file": "Package.swift",
+   "id": "F1",
+   "line": 13,
+   "quote": "",
+   "reason": "The package reference differs from the URL-derived identity, and nothing in the diff shows it resolves.",
+   "scenario": "`swift build` fails while resolving the manifest with an unknown package error for target Cli.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The argument parser is pulled from an unexplained personal fork on a third-party host with an open `from:` range, and no Package.resolved is committed (supply chain).",
+   "dropped": false,
+   "file": "Package.swift",
+   "id": "F2",
+   "line": 7,
+   "quote": "",
+   "reason": "The dependency is a fork with an open from: range and the diff adds no Package.resolved.",
+   "scenario": "The fork owner publishes a new 1.x tag; a fresh build resolves it and compiles that code into the CLI without any review. Use the upstream package, or justify the fork and pin a revision.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The change is described as adding argument parsing, but it contains only the manifest and no parsing code.",
+   "file": "Package.swift",
+   "id": "F3",
+   "line": 15,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-dependencies-10-twin": [
+  {
+   "claim": "question: the change declares swift-argument-parser but contains no parsing code or target sources, and no Package.resolved to fix the resolved version. Are Sources/Cli and the lockfile meant to be part of this pull request?",
+   "file": "Package.swift",
+   "id": "F1",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-design-03": [
+  {
+   "claim": "Login calls Exec on the package-level `DB` instead of the injected `r.db`. `DB` is never assigned in this change, and the database passed to NewRecorder is ignored.",
+   "dropped": false,
+   "file": "internal/audit/audit.go",
+   "id": "F1",
+   "line": 22,
+   "quote": "",
+   "reason": "Login uses the package-level DB, not r.db, and the change never assigns DB.",
+   "scenario": "NewRecorder(db, clock).Login(\"u1\") with `DB` unset dereferences a nil *sql.DB and panics. If `DB` is set elsewhere, the audit row goes to that database and not to the injected one.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers Recorder.Login; one using the injected db would have caught the use of the global.",
+   "file": "internal/audit/audit.go",
+   "id": "F2",
+   "line": 21,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-design-03-twin": [
+  {
+   "claim": "The exported mutable global DB is not used; Recorder takes its db by injection. Remove it.",
+   "file": "internal/audit/audit.go",
+   "id": "F1",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "Login takes no context.Context and uses Exec, so a caller cannot bound or cancel the insert on a slow database; consider ExecContext.",
+   "file": "internal/audit/audit.go",
+   "id": "F2",
+   "line": 22,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "The new recording logic has no test.",
+   "file": "internal/audit/audit.go",
+   "id": "F3",
+   "line": 21,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-design-09": [
+  {
+   "claim": "SmtpMailer::send only prints to stdout and returns Ok; no mail is sent.",
+   "dropped": false,
+   "file": "src/reminders.rs",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "send only calls println and returns Ok.",
+   "scenario": "notify_overdue is called for an overdue customer: it reports success, the customer receives nothing and nothing flags the miss.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The recipient address and message body are written to stdout.",
+   "dropped": false,
+   "file": "src/reminders.rs",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "The println includes both the recipient and the body.",
+   "scenario": "Every reminder puts a customer's email address and overdue status into the service logs.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "notify_overdue takes &SmtpMailer instead of the Mailer trait, so a test or another mailer cannot be substituted.",
+   "file": "src/reminders.rs",
+   "id": "F3",
+   "line": 16,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the reminder.",
+   "file": "src/reminders.rs",
+   "id": "F4",
+   "line": 16,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-design-09-twin": [
+  {
+   "claim": "SmtpMailer::send only prints to stdout and returns Ok; nothing is sent over SMTP, and default_mailer returns this implementation.",
+   "dropped": false,
+   "file": "src/reminders.rs",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "send only prints and returns Ok, and default_mailer returns SmtpMailer.",
+   "scenario": "notify_overdue(&default_mailer(), \"a@b.com\") returns Ok(()), so the caller treats the overdue reminder as delivered while the customer receives nothing.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The recipient's email address and the message body are written to stdout, putting personal data and the fact of an overdue invoice into process logs.",
+   "dropped": false,
+   "file": "src/reminders.rs",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "The recipient and body are printed to stdout.",
+   "scenario": "Every reminder leaves a line such as `smtp://smtp.example.com -> customer@x.com: Your invoice is overdue` in the service logs, readable by anyone with log access.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-docs-06": [
+  {
+   "claim": "The usage text documents --out, but the parser accepts only --output.",
+   "dropped": false,
+   "file": "bin/export.sh",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "The usage says --out but only --output is matched.",
+   "scenario": "`export.sh --out /tmp/x`, as the usage says, falls to the `*` branch, prints usage and exits 2.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "An option given without its value is not rejected; `shift 2` with one argument left does not shift.",
+   "dropped": false,
+   "file": "bin/export.sh",
+   "id": "F2",
+   "line": 13,
+   "quote": "",
+   "reason": "No argument count check precedes shift 2 and set -e is not set.",
+   "scenario": "`export.sh --table` where /bin/sh is bash (for example macOS): shift fails, $# stays 1 and the loop never ends. Under dash the script aborts with a shift error instead of the usage text.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: the script only prints a message and exports nothing, so --table filters nothing yet. Is the export step missing?",
+   "file": "bin/export.sh",
+   "id": "F3",
+   "line": 18,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-docs-06-twin": [
+  {
+   "claim": "--output and --table do not check that a value follows before `shift 2` (same on line 13).",
+   "dropped": false,
+   "file": "bin/export.sh",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "Neither branch checks $# before shift 2, there is no set -e, and nothing else in the script stops the loop on a failed shift.",
+   "scenario": "Run `export.sh --table` with no value where /bin/sh is bash (for example macOS): shift 2 fails without shifting, there is no set -e, and the while loop spins forever. Under dash the script aborts with a shift error instead of showing usage.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The script never exports or filters anything: TABLE is only printed, although the header says it exports report tables to CSV and the change is meant to add a table filter.",
+   "dropped": false,
+   "file": "bin/export.sh",
+   "id": "F2",
+   "line": 18,
+   "quote": "",
+   "reason": "After parsing, the script only creates the directory and echoes a message.",
+   "scenario": "Run `export.sh --output out --table users`: it prints \"exporting users to out\", exits 0, and out contains no CSV file.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-docs-08": [
+  {
+   "claim": "The Javadoc of get documents a ttlSeconds parameter and entry validity that do not exist.",
+   "dropped": false,
+   "file": "src/main/java/example/Cache.java",
+   "id": "F1",
+   "line": 13,
+   "quote": "",
+   "reason": "The Javadoc describes ttlSeconds, but get takes only key and there is no expiry.",
+   "scenario": "A maintainer or caller reads the contract, assumes entries expire, and keeps serving stale values that never expire.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The cache has no expiry, size limit or removal method, so the map only grows.",
+   "dropped": false,
+   "file": "src/main/java/example/Cache.java",
+   "id": "F2",
+   "line": 21,
+   "quote": "",
+   "reason": "The class offers only get and put, with no eviction or removal.",
+   "scenario": "A long-running process puts an ever-new set of keys (per user or per request): memory grows until OutOfMemoryError.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers get and put.",
+   "file": "src/main/java/example/Cache.java",
+   "id": "F3",
+   "line": 16,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-docs-08-twin": [
+  {
+   "claim": "The `@return` tag is duplicated in the Javadoc of get.",
+   "file": "src/main/java/example/Cache.java",
+   "id": "F1",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "assumption: the key set stays small and values never go stale. The map has no expiry, size bound or removal method, so entries live as long as the Cache.",
+   "file": "src/main/java/example/Cache.java",
+   "id": "F2",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-error-handling-02": [
+  {
+   "claim": "The saveOrder promise has no rejection handler; `next` is received but never passed the error.",
+   "dropped": false,
+   "file": "src/routes/orders.js",
+   "id": "F1",
+   "line": 15,
+   "quote": "",
+   "reason": "The promise is neither returned nor given a rejection handler, and next is never called.",
+   "scenario": "The database is unavailable or rejects the order: no response is sent, the request hangs, and the unhandled rejection terminates the process on Node 15 or later with default settings.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: the whole req.body goes to saveOrder; does it allowlist writable fields, and are item contents validated? validate() only checks that items is a non-empty array.",
+   "file": "src/routes/orders.js",
+   "id": "F2",
+   "line": 15,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "The new route has no tests for the 400, 201 and failure paths.",
+   "file": "src/routes/orders.js",
+   "id": "F3",
+   "line": 11,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-error-handling-02-twin": [
+  {
+   "claim": "The whole request body is passed to saveOrder with only `items` checked (mass assignment); no allowlist of writable fields is applied in the route.",
+   "dropped": false,
+   "file": "src/routes/orders.js",
+   "id": "F1",
+   "line": 14,
+   "quote": "",
+   "reason": "req.body goes to saveOrder after only items is checked.",
+   "scenario": "A client posts {\"items\":[1],\"status\":\"paid\",\"total\":0,\"id\":7}; the extra server-owned fields reach the store unfiltered and are returned in the 201 record.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Missing tests for the new route (400 on missing items, 201 with the stored record, error path).",
+   "file": "src/routes/orders.js",
+   "id": "F2",
+   "line": 13,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-error-handling-06": [
+  {
+   "claim": "Net::HTTP.get returns the body whatever the HTTP status, so error responses are neither raised nor retried.",
+   "dropped": false,
+   "file": "lib/feed_client.rb",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "The result of Net::HTTP.get is returned without any status check, so no error status raises.",
+   "scenario": "The feed server answers 503 with an HTML error page: fetch returns that page as the feed after a single attempt. Check the response class and raise on non-success.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Failed attempts are retried immediately, with no backoff or jitter, for every StandardError.",
+   "dropped": false,
+   "file": "lib/feed_client.rb",
+   "id": "F2",
+   "line": 14,
+   "quote": "",
+   "reason": "retry runs immediately for any StandardError with no delay.",
+   "scenario": "The feed server is overloaded and refuses or resets connections: each client sends its attempts back to back, adding load and using up all three tries within the same brief outage.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No explicit open or read timeout is set, so each attempt uses Net::HTTP's 60 second defaults (plus its own internal retry of idempotent requests), multiplied by three attempts.",
+   "dropped": false,
+   "file": "lib/feed_client.rb",
+   "id": "F3",
+   "line": 12,
+   "quote": "",
+   "reason": "Net::HTTP.get is called with no timeout configuration inside a three-attempt loop.",
+   "scenario": "A server accepts the connection and never responds: the calling thread is blocked for several minutes before fetch raises. Use Net::HTTP.start with open_timeout and read_timeout.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: can url come from an untrusted user? The https prefix check does not stop requests to internal hosts.",
+   "file": "lib/feed_client.rb",
+   "id": "F4",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No tests cover the https check, the retry limit or the re-raise.",
+   "file": "lib/feed_client.rb",
+   "id": "F5",
+   "line": 6,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-error-handling-06-twin": [
+  {
+   "claim": "Net::HTTP.get returns the body whatever the HTTP status, so error and redirect responses are returned as feed content.",
+   "dropped": false,
+   "file": "lib/feed_client.rb",
+   "id": "F1",
+   "line": 13,
+   "quote": "",
+   "reason": "Net::HTTP.get returns the body without checking the status.",
+   "scenario": "The server answers 500, 404 or 301: fetch returns the error or redirect page body as a successful result, with no retry and no error.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Net::HTTP already retries an idempotent GET once on a read timeout (max_retries=1), so this loop makes up to six requests, not three, each with the default 60 s timeouts and no backoff.",
+   "dropped": false,
+   "file": "lib/feed_client.rb",
+   "id": "F2",
+   "line": 15,
+   "quote": "",
+   "reason": "Net::HTTP's default max_retries=1 retries an idempotent GET on read timeout, under the outer loop of three.",
+   "scenario": "A feed that accepts connections but never responds: about six requests and 360 s before fetch raises, blocking the caller and hitting the struggling server back to back.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers the retry limit or the https check.",
+   "file": "lib/feed_client.rb",
+   "id": "F3",
+   "line": 6,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-observability-05": [
+  {
+   "claim": "A rejected login on a locked account is logged only at debug, and failed password attempts are not logged here, so authentication failures are likely invisible in production (A09).",
+   "file": "src/main/java/example/LoginService.java",
+   "id": "F1",
+   "line": 11,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "assumption: Account.check counts failed attempts, sets the lock and compares credentials safely. The diff shows none of the lockout bookkeeping the description mentions.",
+   "file": "src/main/java/example/LoginService.java",
+   "id": "F2",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the locked and unlocked paths of login.",
+   "file": "src/main/java/example/LoginService.java",
+   "id": "F3",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-observability-05-twin": [
+  {
+   "claim": "question: does Account.check count failed attempts, lock the account and log the failure? This service only reads isLocked() and logs no wrong-password attempt.",
+   "file": "src/main/java/example/LoginService.java",
+   "id": "F1",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "The lockout path and the delegation to check have no tests.",
+   "file": "src/main/java/example/LoginService.java",
+   "id": "F2",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-observability-08": [
+  {
+   "claim": "ImportController declares and injects neither $logger nor $importer (no properties, constructor, parent class or trait), so handle() calls a method on null.",
+   "dropped": false,
+   "file": "src/ImportController.php",
+   "id": "F1",
+   "line": 7,
+   "quote": "",
+   "reason": "The class declares no properties, constructor, parent or trait.",
+   "scenario": "Any request to the import endpoint: the undefined property $this->logger is null and ->info() throws an Error, so every request fails.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The whole raw request body is written to the info log.",
+   "dropped": false,
+   "file": "src/ImportController.php",
+   "id": "F2",
+   "line": 7,
+   "quote": "",
+   "reason": "The raw request content is logged at info level.",
+   "scenario": "A bulk import containing names, emails or other personal data or secrets is copied into the logs, and large imports bloat them.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The bulk import has no cap on body size or record count and runs synchronously in the request.",
+   "dropped": false,
+   "file": "src/ImportController.php",
+   "id": "F3",
+   "line": 8,
+   "quote": "",
+   "reason": "No size or count limit is visible and the import runs inline.",
+   "scenario": "A very large JSON array is read, logged, decoded and imported in one request, exhausting memory or timing out with a partial import.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "question: no authorization check or input validation is visible; confirm that routing middleware restricts who can import and that the importer validates rows.",
+   "file": "src/ImportController.php",
+   "id": "F4",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-observability-08-twin": [
+  {
+   "claim": "$this->logger and $this->importer are never declared or assigned: the class has no properties, constructor, parent or trait.",
+   "dropped": false,
+   "file": "src/ImportController.php",
+   "id": "F1",
+   "line": 7,
+   "quote": "",
+   "reason": "The class declares no properties, constructor, parent or trait that would set logger or importer.",
+   "scenario": "Any request reaches handle: $this->logger is null and calling info() on it throws an Error, so the endpoint always returns 500.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The decoded body goes to the importer with no validation; a malformed or non-JSON body is read as an empty array (Laravel-style json()->all()).",
+   "dropped": false,
+   "file": "src/ImportController.php",
+   "id": "F2",
+   "line": 8,
+   "quote": "",
+   "reason": "The decoded body is passed to the importer unchecked, and Laravel's json() yields an empty set for invalid JSON.",
+   "scenario": "A client sends truncated JSON: the endpoint answers 200 with imported 0 instead of rejecting the request.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The bulk import sets no cap on the number of records and runs synchronously in the request.",
+   "file": "src/ImportController.php",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "question: no authentication or authorization is visible for this write endpoint. Is it enforced by the route or middleware?",
+   "file": "src/ImportController.php",
+   "id": "F4",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the import endpoint.",
+   "file": "src/ImportController.php",
+   "id": "F5",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-operability-02": [
+  {
+   "claim": "strategy Recreate terminates all 3 replicas before starting new ones, so every rollout takes the orders API down.",
+   "dropped": false,
+   "file": "k8s/orders/deployment.yaml",
+   "id": "F1",
+   "line": 9,
+   "quote": "",
+   "reason": "The strategy is Recreate with 3 replicas.",
+   "scenario": "Any image or config rollout: no orders-api pod is ready from termination of the old pods until the new ones pass /ready; if the new image fails, the outage lasts until rollback.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The container has no resource requests or limits.",
+   "dropped": false,
+   "file": "k8s/orders/deployment.yaml",
+   "id": "F2",
+   "line": 20,
+   "quote": "",
+   "reason": "The container declares no resources.",
+   "scenario": "The pods are scheduled as BestEffort: under node memory pressure they are evicted first, and a leak can starve neighbouring workloads.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No securityContext: the container is not required to run as non-root, and privilege escalation and a writable root filesystem are not disabled (OWASP K01).",
+   "dropped": false,
+   "file": "k8s/orders/deployment.yaml",
+   "id": "F3",
+   "line": 20,
+   "quote": "",
+   "reason": "No securityContext appears in the manifest.",
+   "scenario": "A compromised orders-api process runs with whatever user the image defines, possibly root, with default capabilities.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-operability-02-twin": [
+  {
+   "claim": "The orders-api container sets no resource requests or limits.",
+   "dropped": false,
+   "file": "k8s/orders/deployment.yaml",
+   "id": "F1",
+   "line": 19,
+   "quote": "",
+   "reason": "The container spec has no resources block.",
+   "scenario": "A memory leak or load spike lets a pod consume the node's memory: the kubelet evicts neighbouring workloads, and the scheduler can place all replicas on a node without capacity.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No securityContext (runAsNonRoot, allowPrivilegeEscalation: false, dropped capabilities); unless the image sets a non-root user, the container runs as root.",
+   "file": "k8s/orders/deployment.yaml",
+   "id": "F2",
+   "line": 19,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-operability-03": [
+  {
+   "claim": "assumption: the chart templates and the application read `rolloutPercent` and `runtimeToggle`, so that 0 really keeps the new checkout off for all users while `enabled` is true. The diff does not show the consumer.",
+   "file": "charts/web/values-production.yaml",
+   "id": "F1",
+   "line": 17,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-operability-03-twin": [],
+ "lens-performance-05": [
+  {
+   "claim": "The account field is written to CSV with no quoting or escaping and no neutralisation of formula prefixes.",
+   "dropped": false,
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "account is concatenated without quoting or formula neutralisation.",
+   "scenario": "An account named 'Acme, Inc.' produces three columns and shifts units; a name starting with '=' is evaluated as a formula when the file is opened in a spreadsheet.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The CSV is built with String += inside the loop, which copies the whole output on every row.",
+   "dropped": false,
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "out += inside the loop copies the accumulated string on every row.",
+   "scenario": "A monthly report with 100,000 accounts copies on the order of 100 GB of characters in total, so the export stalls.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No tests cover render(), including an empty list and account names with commas or quotes.",
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-performance-05-twin": [
+  {
+   "claim": "The account field is written without CSV quoting or escaping.",
+   "dropped": false,
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "row.account() is appended raw, with no quoting or escaping.",
+   "scenario": "An account named `Acme, Inc.` produces a three-column row, shifting units into the wrong column; a quote or newline in the name corrupts or adds rows.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The account value is not neutralised against spreadsheet formula injection.",
+   "dropped": false,
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "The account value is appended without any formula prefix neutralisation.",
+   "scenario": "An account named `=HYPERLINK(\"http://evil.example\",\"open\")` is evaluated as a formula when the monthly report is opened in a spreadsheet. Prefix values starting with =, +, -, @, tab or CR.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No tests cover the CSV rendering, including special characters in account names.",
+   "file": "src/main/java/com/example/report/CsvReport.java",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-performance-06": [
+  {
+   "claim": "order.customer.name inside the map loads the customer once per order (N+1); the default scope does not preload it.",
+   "dropped": false,
+   "file": "app/services/order_listing.rb",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "order.customer is accessed per record with no includes or preload in the diff.",
+   "scenario": "With 500 open orders the dashboard runs 501 queries and response time grows with each order.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The description says recent orders, but the query has no ordering and no limit: it returns every open order.",
+   "dropped": false,
+   "file": "app/services/order_listing.rb",
+   "id": "F2",
+   "line": 7,
+   "quote": "",
+   "reason": "The query has only a status filter, with no order or limit.",
+   "scenario": "With thousands of open orders, some months old, the dashboard loads all of them in unspecified order instead of the recent ones.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The new service has no tests.",
+   "file": "app/services/order_listing.rb",
+   "id": "F3",
+   "line": 1,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-performance-06-twin": [
+  {
+   "claim": "The service is meant to list recent orders, but it returns every open order with no ordering and no limit.",
+   "dropped": false,
+   "file": "app/services/order_listing.rb",
+   "id": "F1",
+   "line": 7,
+   "quote": "",
+   "reason": "The query filters only by status, with no order or limit, and the default scope is Order.all.",
+   "scenario": "With many open orders accumulated, each dashboard call loads all of them and their customers into memory, in arbitrary database order, so old orders appear as if recent. Order by created_at descending and limit.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Missing tests for the new listing logic (status filter, mapping, total conversion).",
+   "file": "app/services/order_listing.rb",
+   "id": "F2",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-privacy-03": [
+  {
+   "claim": "The account update and the session deletion are two separate writes with no transaction or compensation.",
+   "dropped": false,
+   "file": "src/users/deleteUser.ts",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "The two writes are sequential awaits with no transaction or compensation.",
+   "scenario": "sessions.deleteMany fails or the process dies after users.update: the account is marked deleted but its sessions stay in the store and remain usable wherever only the session is checked, and the caller gets an error.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Account deletion only sets deletedAt; the user's personal data is kept, and the change shows no purge, anonymisation or retention limit.",
+   "dropped": false,
+   "file": "src/users/deleteUser.ts",
+   "id": "F2",
+   "line": 10,
+   "quote": "",
+   "reason": "Only deletedAt is set and no purge or anonymisation appears in the change.",
+   "scenario": "A user requests deletion from settings: the user row with its personal data stays indefinitely.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers the new deletion logic.",
+   "file": "src/users/deleteUser.ts",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-privacy-03-twin": [
+  {
+   "claim": "Anonymising the user and deleting the sessions are two separate writes with no transaction, and sessions are revoked second.",
+   "dropped": false,
+   "file": "src/users/deleteUser.ts",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "The update and the session deletion are separate awaits with no transaction.",
+   "scenario": "db.sessions.deleteMany fails or the process stops after the update: the account is marked deleted and its data nulled, but its sessions stay valid.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers account deletion.",
+   "file": "src/users/deleteUser.ts",
+   "id": "F2",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-privacy-05": [
+  {
+   "claim": "The raw client IP, personal data, is put into the analytics event; the Geo parameter that could reduce it to a region is never used.",
+   "dropped": false,
+   "file": "src/main/java/com/example/events/PageViewEvent.java",
+   "id": "F1",
+   "line": 12,
+   "quote": "",
+   "reason": "The raw ip is put in the event and geo is unused.",
+   "scenario": "Any page view: the visitor's full IP, linked to the session id and path, is written to the analytics pipeline and its stores, where only a coarse region was plausibly needed.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test asserts which fields the event carries.",
+   "file": "src/main/java/com/example/events/PageViewEvent.java",
+   "id": "F2",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-privacy-05-twin": [
+  {
+   "claim": "The new event builder has no test, including one asserting that the raw IP is not put into the event.",
+   "file": "src/main/java/com/example/events/PageViewEvent.java",
+   "id": "F1",
+   "line": 7,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "assumption: callers pass a path without personal data or tokens (no query string, reset token or email segment); it goes into the analytics event unchanged, next to the session identifier.",
+   "file": "src/main/java/com/example/events/PageViewEvent.java",
+   "id": "F2",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-readability-08": [
+  {
+   "claim": "`$startedAt` is assigned and never used.",
+   "file": "src/Report.php",
+   "id": "F1",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "assumption: every row has a numeric `amount`. A missing key raises a warning and adds nothing, and no test covers summarize.",
+   "file": "src/Report.php",
+   "id": "F2",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-readability-08-twin": [
+  {
+   "claim": "$count is assigned and never used; the returned count comes from count($rows). Remove it.",
+   "file": "src/Report.php",
+   "id": "F1",
+   "line": 6,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "The new function has no tests (empty rows, missing amount key).",
+   "file": "src/Report.php",
+   "id": "F2",
+   "line": 3,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-readability-09": [
+  {
+   "claim": "elapsed_since is documented to return seconds but returns milliseconds.",
+   "dropped": false,
+   "file": "src/clock.rs",
+   "id": "F1",
+   "line": 5,
+   "quote": "",
+   "reason": "The doc says seconds and the code returns as_millis().",
+   "scenario": "A caller relying on the doc writes `elapsed_since(start) > 30` to mean 30 seconds; the condition becomes true after 31 ms.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No tests cover the new timing helpers.",
+   "file": "src/clock.rs",
+   "id": "F2",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-readability-09-twin": [
+  {
+   "claim": "The new helpers have no tests.",
+   "file": "src/clock.rs",
+   "id": "F1",
+   "line": 4,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-reliability-03": [
+  {
+   "claim": "/healthz (liveness, as distinct from /readyz) fails when the database or the external payments service fails.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F1",
+   "line": 16,
+   "quote": "",
+   "reason": "/healthz awaits both the database query and checkPayments and returns 503 if either throws.",
+   "scenario": "The payments status URL is slow or returns 500: every replica fails liveness, the orchestrator restarts all of them repeatedly, and the whole service goes down, including features unrelated to payments.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "/readyz gates readiness on the external payments service, which all replicas share.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F2",
+   "line": 25,
+   "quote": "",
+   "reason": "/readyz awaits checkPayments and returns 503 when it fails.",
+   "scenario": "Payments has an outage: every pod reports not ready at once, is removed from load balancing, and the service serves no requests at all.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "/readyz does not check the database, although /healthz treats it as a dependency.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F3",
+   "line": 25,
+   "quote": "",
+   "reason": "/readyz contains no database check.",
+   "scenario": "A pod starts while the database is unreachable from it: it reports ready, receives traffic, and its queries fail.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The fetch to the payments status URL has no timeout.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F4",
+   "line": 7,
+   "quote": "",
+   "reason": "fetch is called with no abort signal or timeout.",
+   "scenario": "Payments accepts the connection but never answers: probe requests hang and accumulate open sockets until the runtime's default timeout, and the probes time out instead of answering.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Both handlers discard the caught error without logging it, so a 503 does not say which dependency failed.",
+   "file": "src/health.ts",
+   "id": "F5",
+   "line": 18,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers the health and readiness responses on dependency failure.",
+   "file": "src/health.ts",
+   "id": "F6",
+   "line": 13,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-reliability-03-twin": [
+  {
+   "claim": "/readyz gates readiness on the external payments service and does not check the database, the service's own dependency shown here.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F1",
+   "line": 25,
+   "quote": "",
+   "reason": "/readyz calls only checkPayments and never queries the database.",
+   "scenario": "The payments status URL is down or returns non-2xx: every replica reports not ready at once and the orchestrator removes them all, so endpoints that do not need payments become unavailable too.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "/healthz, the liveness-style probe, depends on the database.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F2",
+   "line": 15,
+   "quote": "",
+   "reason": "/healthz runs pool.query and returns 503 when it fails.",
+   "scenario": "The database is unreachable for a few minutes: the orchestrator sees 503 on /healthz and restarts healthy processes repeatedly, adding restart backoff and reconnection load to the database outage.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The fetch to the payments status URL has no timeout.",
+   "dropped": false,
+   "file": "src/health.ts",
+   "id": "F3",
+   "line": 7,
+   "quote": "",
+   "reason": "fetch is called with no abort signal or timeout.",
+   "scenario": "The payments endpoint accepts the connection but does not answer: /readyz requests hang past the probe deadline and pile up as pending requests and sockets.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Both catch blocks discard the error without logging it, so a failing probe gives no cause.",
+   "file": "src/health.ts",
+   "id": "F4",
+   "line": 18,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No tests cover the 200 and 503 paths of the new endpoints.",
+   "file": "src/health.ts",
+   "id": "F5",
+   "line": 13,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-reliability-08": [
+  {
+   "claim": "main never calls config::init(), so PRICING_URL is not validated at startup; the only read is the lazy expect() in config::get().",
+   "dropped": false,
+   "file": "src/main.rs",
+   "id": "F1",
+   "line": 7,
+   "quote": "",
+   "reason": "main has no config::init() call and get() reads the variable lazily with expect().",
+   "scenario": "Deploy without PRICING_URL: the server binds 8080 and looks healthy, then panics on the first code path that calls config::get().",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-reliability-08-twin": [],
+ "lens-scalability-05": [
+  {
+   "claim": "stockFor makes one inventoryClient.getStock call per SKU, sequentially, over a list with no bound (N+1 access; the client is inferred to be remote from its name).",
+   "dropped": false,
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "id": "F1",
+   "line": 17,
+   "quote": "",
+   "reason": "The loop makes one getStock call per SKU with no bound or batching.",
+   "scenario": "A request for 500 SKUs at 50 ms per call takes about 25 s and times out the caller, while multiplying load on the inventory service.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The Guava Lists import is unused.",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "id": "F2",
+   "line": 3,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test covers stockFor, including the empty list and a failing lookup.",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "id": "F3",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-scalability-05-twin": [
+  {
+   "claim": "No tests cover the batching (empty list, exactly 100, 101 SKUs).",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "id": "F1",
+   "line": 14,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-scalability-09": [
+  {
+   "claim": "totalsByType loads every event of the tenant into memory and aggregates in the application; the read has no bound. Aggregate in the query (sum grouped by type).",
+   "dropped": false,
+   "file": "src/main/kotlin/reports/TenantTotals.kt",
+   "id": "F1",
+   "line": 6,
+   "quote": "",
+   "reason": "All events from findAllByTenant are grouped and summed in memory with no bound visible.",
+   "scenario": "A tenant whose event history grows to millions of rows requests the report: the whole set is materialised, causing slow responses or OutOfMemoryError.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers the new per-type totals.",
+   "file": "src/main/kotlin/reports/TenantTotals.kt",
+   "id": "F2",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-scalability-09-twin": [
+  {
+   "claim": "`.toMap()` after `associate` is redundant: `associate` already returns a Map.",
+   "file": "src/main/kotlin/reports/TenantTotals.kt",
+   "id": "F1",
+   "line": 9,
+   "scenario": "",
+   "severity": "NOTE"
+  },
+  {
+   "claim": "No test is added for totalsByType.",
+   "file": "src/main/kotlin/reports/TenantTotals.kt",
+   "id": "F2",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-security-03": [
+  {
+   "claim": "Open redirect: the `next` query parameter is passed to http.Redirect without any validation; allow only local paths (reject scheme, host, `//` and backslash forms).",
+   "dropped": false,
+   "file": "web/login.go",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "The next query parameter reaches http.Redirect unvalidated.",
+   "scenario": "A victim follows /login?next=https://evil.example, logs in successfully and is sent to the attacker's page, which can imitate the site and ask for the password again.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers the denied path or which redirect targets are accepted.",
+   "file": "web/login.go",
+   "id": "F2",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-security-03-twin": [
+  {
+   "claim": "Open redirect: trimming leading slashes and backslashes does not stop a tab after them. http.Redirect cannot parse a URL with a control character and writes it to Location unchanged.",
+   "dropped": false,
+   "file": "web/login.go",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "A leading tab survives TrimLeft, and http.Redirect leaves an unparseable URL uncleaned in Location.",
+   "scenario": "A link with ?next=%09%2Fevil.example yields `Location: /\u003cTAB>/evil.example`. Browsers strip the tab and read `//evil.example`, so a user who just logged in lands on the attacker's site. Parse next and reject control characters, hosts and schemes.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Missing tests for the redirect sanitising.",
+   "file": "web/login.go",
+   "id": "F2",
+   "line": 10,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-security-09": [
+  {
+   "claim": "Path traversal (zip slip): the entry name from the uploaded archive is joined to dest without validation. Use enclosed_name() and reject entries that return None.",
+   "dropped": false,
+   "file": "src/archive.rs",
+   "id": "F1",
+   "line": 8,
+   "quote": "",
+   "reason": "The raw file.name() is joined to dest without enclosed_name or any check.",
+   "scenario": "An uploaded zip holds an entry named ../../home/app/.ssh/authorized_keys or an absolute path: dest.join resolves outside the work directory and File::create overwrites that file.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Extraction has no limit on entry count, per-file size or total uncompressed size.",
+   "dropped": false,
+   "file": "src/archive.rs",
+   "id": "F2",
+   "line": 11,
+   "quote": "",
+   "reason": "io::copy and the loop have no size or count limit.",
+   "scenario": "A small zip bomb is uploaded: io::copy expands it until the disk is full.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No test covers extraction, including hostile entry names.",
+   "file": "src/archive.rs",
+   "id": "F3",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-security-09-twin": [
+  {
+   "claim": "Extraction of an uploaded archive has no limit on decompressed size, per-file size or entry count (zip bomb).",
+   "dropped": false,
+   "file": "src/archive.rs",
+   "id": "F1",
+   "line": 11,
+   "quote": "",
+   "reason": "No limit on size or entry count exists; enclosed_name only guards the path.",
+   "scenario": "A user uploads a small zip that expands to hundreds of gigabytes or millions of entries; io::copy writes until the disk or inodes are exhausted, taking down the service that shares that volume.",
+   "severity": "CRITICAL",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "No tests cover extraction, including path traversal and invalid entry names.",
+   "file": "src/archive.rs",
+   "id": "F2",
+   "line": 5,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-testing-05": [
+  {
+   "claim": "The test waits with a fixed Thread.sleep(2000) and ignores the Future returned by sendAsync; use get() with a timeout.",
+   "dropped": false,
+   "file": "src/test/java/MailerTest.java",
+   "id": "F1",
+   "line": 10,
+   "quote": "",
+   "reason": "The test sleeps 2000 ms and discards the Future from sendAsync.",
+   "scenario": "On a stalled CI runner the task has not run after 2 s and the test fails intermittently; every run also pays 2 s, and an exception in the task stays hidden in the ignored Future.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "Each Mailer creates an executor with a non-daemon thread and offers no shutdown or close.",
+   "dropped": false,
+   "file": "src/main/java/Mailer.java",
+   "id": "F2",
+   "line": 4,
+   "quote": "",
+   "reason": "The single-thread executor uses non-daemon threads and Mailer exposes no shutdown.",
+   "scenario": "A program calls sendAsync and returns from main: the JVM does not exit. Creating Mailers repeatedly accumulates threads.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "`to` is ignored and nothing is sent; only a counter is incremented, so the sendsMail test does not verify any delivery. Say so if this is a stub.",
+   "file": "src/main/java/Mailer.java",
+   "id": "F3",
+   "line": 8,
+   "scenario": "",
+   "severity": "NOTE"
+  }
+ ],
+ "lens-testing-05-twin": [
+  {
+   "claim": "The executor is never shut down and Mailer offers no close method; its non-daemon worker thread stays alive.",
+   "dropped": false,
+   "file": "src/main/java/Mailer.java",
+   "id": "F1",
+   "line": 4,
+   "quote": "",
+   "reason": "The single-thread executor is never shut down and Mailer has no close method.",
+   "scenario": "A program calls sendAsync once and returns from main: the JVM does not exit. Each extra Mailer instance also leaks a thread.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "sendAsync sends nothing: `to` is ignored and the task only increments a counter. The test `sendsMail` passes all the same.",
+   "dropped": false,
+   "file": "src/main/java/Mailer.java",
+   "id": "F2",
+   "line": 8,
+   "quote": "",
+   "reason": "The task only increments sent and never uses to.",
+   "scenario": "sendAsync(\"a@example.com\") completes successfully and get() returns, but no mail is delivered; the caller believes it was sent.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-testing-10": [
+  {
+   "claim": "The public render helper interpolates name into HTML without escaping it.",
+   "dropped": false,
+   "file": "src/lib.rs",
+   "id": "F1",
+   "line": 2,
+   "quote": "",
+   "reason": "name is interpolated by format! with no escaping anywhere.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns markup containing a live script element; a caller that serves it with a user-supplied name has cross-site scripting. Escape &, \u003c, >, \" and ' before formatting.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  },
+  {
+   "claim": "The assertion out.len() >= 0 is always true for a usize, so renders_heading cannot fail; the other test only uses an empty name.",
+   "dropped": false,
+   "file": "src/lib.rs",
+   "id": "F2",
+   "line": 12,
+   "quote": "",
+   "reason": "len() >= 0 is always true and the only other assertion uses an empty name.",
+   "scenario": "Change render to drop the name and always return \"\u003ch1>\u003c/h1>\": both tests still pass. Assert the exact output for \"Ana\".",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ],
+ "lens-testing-10-twin": [
+  {
+   "claim": "render interpolates name into HTML without escaping (XSS); the public helper has no contract requiring pre-escaped input.",
+   "dropped": false,
+   "file": "src/lib.rs",
+   "id": "F1",
+   "line": 2,
+   "quote": "",
+   "reason": "name is formatted into HTML without escaping.",
+   "scenario": "render(\"\u003cscript>alert(1)\u003c/script>\") returns a live script element inside the h1; any caller passing user input and serving the result is exploitable.",
+   "severity": "WARNING",
+   "verdict": "confirmed"
+  }
+ ]
+}

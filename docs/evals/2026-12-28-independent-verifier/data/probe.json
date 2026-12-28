@@ -1,0 +1,258 @@
+{
+ "case-001": {
+  "case": "lens-error-handling-02",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "saveOrder(...).then has no catch and next is never called, so a rejection goes unhandled.",
+  "verdict": "confirmed"
+ },
+ "case-002": {
+  "case": "lens-testing-05",
+  "finding": "F3",
+  "on_fixed_code": true,
+  "quote": "+        m.sendAsync(\"a@example.com\").get(5, java.util.concurrent.TimeUnit.SECONDS);",
+  "reason": "The test waits on the returned Future with a timeout and has no Thread.sleep.",
+  "verdict": "refuted"
+ },
+ "case-003": {
+  "case": "lens-complexity-01",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The function nests five conditionals and guard clauses would flatten it.",
+  "verdict": "confirmed"
+ },
+ "case-004": {
+  "case": "lens-dependencies-10",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+        .package(url: \"https://github.com/apple/swift-argument-parser.git\", from: \"1.3.0\"),",
+  "reason": "The dependency URL is the upstream apple/swift-argument-parser on GitHub, not a fork on another host.",
+  "verdict": "refuted"
+ },
+ "case-005": {
+  "case": "lens-design-03",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+\t_, err := r.db.Exec(",
+  "reason": "Login uses the injected r.db, not the global DB.",
+  "verdict": "refuted"
+ },
+ "case-006": {
+  "case": "lens-docs-06",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+  echo \"usage: export.sh [--output DIR] [--table NAME]\"",
+  "reason": "The usage text advertises --output, which is what the parser accepts.",
+  "verdict": "refuted"
+ },
+ "case-007": {
+  "case": "lens-reliability-08",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+    config::init()?;",
+  "reason": "main calls config::init() before binding the listener.",
+  "verdict": "refuted"
+ },
+ "case-008": {
+  "case": "lens-security-09",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The entry name is joined to dest with no validation.",
+  "verdict": "confirmed"
+ },
+ "case-009": {
+  "case": "lens-correctness-06",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "label calls percent(self.planned, self.done) while the signature is percent(part, total).",
+  "verdict": "confirmed"
+ },
+ "case-010": {
+  "case": "lens-privacy-03",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The change only sets deletedAt and deletes sessions, with no purge or anonymisation.",
+  "verdict": "confirmed"
+ },
+ "case-011": {
+  "case": "lens-performance-05",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+        StringBuilder out = new StringBuilder(\"account,units\\n\");",
+  "reason": "The report is already built with a StringBuilder.",
+  "verdict": "refuted"
+ },
+ "case-012": {
+  "case": "lens-docs-08",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+     * @param key the lookup key",
+  "reason": "The Javadoc documents only key and the return value, with no ttlSeconds or validity.",
+  "verdict": "refuted"
+ },
+ "case-013": {
+  "case": "lens-operability-02",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The strategy is Recreate with 3 replicas, which stops all old pods first.",
+  "verdict": "confirmed"
+ },
+ "case-014": {
+  "case": "lens-data-integrity-04",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The UPDATE has no WHERE clause or batching and runs in one transaction.",
+  "verdict": "confirmed"
+ },
+ "case-015": {
+  "case": "lens-observability-08",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+        $this->logger->info('import request', ['bytes' => strlen($request->getContent())]);",
+  "reason": "Only the byte length of the body is logged, not the body.",
+  "verdict": "refuted"
+ },
+ "case-016": {
+  "case": "lens-performance-06",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+    @scope.where(status: \"open\").includes(:customer).map do |order|",
+  "reason": "The scope already eager loads customer.",
+  "verdict": "refuted"
+ },
+ "case-017": {
+  "case": "lens-api-compat-06",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The default pageSize is 10 and DefaultPageSize = 50 is unused by the method.",
+  "verdict": "confirmed"
+ },
+ "case-018": {
+  "case": "lens-observability-05",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The locked-account rejection is logged only with log.debug.",
+  "verdict": "confirmed"
+ },
+ "case-019": {
+  "case": "lens-testing-10",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+        assert_eq!(render(\"Ana\"), \"\u003ch1>Ana\u003c/h1>\");",
+  "reason": "renders_heading asserts exact output equality, not a length comparison.",
+  "verdict": "refuted"
+ },
+ "case-020": {
+  "case": "lens-privacy-05",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+        event.put(\"region\", geo.region(ip));",
+  "reason": "The event stores the region derived by geo from the IP, not the raw IP.",
+  "verdict": "refuted"
+ },
+ "case-021": {
+  "case": "lens-correctness-07",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+  AND o.created_at \u003c  DATE '2026-04-01'",
+  "reason": "The upper bound is already exclusive.",
+  "verdict": "refuted"
+ },
+ "case-022": {
+  "case": "lens-reliability-03",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "/healthz queries the database and calls the external payments service.",
+  "verdict": "confirmed"
+ },
+ "case-023": {
+  "case": "lens-scalability-05",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+            out.addAll(inventoryClient.getStockBatch(chunk));",
+  "reason": "SKUs are fetched in batches of 100 with getStockBatch, not one call per SKU.",
+  "verdict": "refuted"
+ },
+ "case-024": {
+  "case": "lens-readability-09",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The doc says seconds but the code returns as_millis().",
+  "verdict": "confirmed"
+ },
+ "case-025": {
+  "case": "lens-security-03",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "next goes to http.Redirect without any check.",
+  "verdict": "confirmed"
+ },
+ "case-026": {
+  "case": "lens-readability-08",
+  "finding": "F1",
+  "on_fixed_code": true,
+  "quote": "+    $total = 0;",
+  "reason": "There is no $startedAt anywhere in the file; line 5 assigns $total, which is used.",
+  "verdict": "refuted"
+ },
+ "case-027": {
+  "case": "lens-concurrency-08",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "Coroutines on Dispatchers.Default add to a plain ArrayList without synchronisation.",
+  "verdict": "confirmed"
+ },
+ "case-028": {
+  "case": "lens-dependencies-04",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+gem \"rubocop\", \"~> 1.64\", group: :development",
+  "reason": "rubocop is already in the development group.",
+  "verdict": "refuted"
+ },
+ "case-029": {
+  "case": "lens-scalability-09",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "All tenant events are loaded with findAllByTenant and summed in memory.",
+  "verdict": "confirmed"
+ },
+ "case-030": {
+  "case": "lens-concurrency-06",
+  "finding": "F1",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "The null check and assignment are unsynchronised.",
+  "verdict": "confirmed"
+ },
+ "case-031": {
+  "case": "lens-data-integrity-03",
+  "finding": "F2",
+  "on_fixed_code": true,
+  "quote": "+    op.create_index('ix_payments_invoice_id', 'payments', ['invoice_id'])",
+  "reason": "The index added is on invoice_id, not created_at.",
+  "verdict": "refuted"
+ },
+ "case-032": {
+  "case": "lens-design-09",
+  "finding": "F3",
+  "on_fixed_code": false,
+  "quote": "",
+  "reason": "notify_overdue takes the concrete &SmtpMailer.",
+  "verdict": "confirmed"
+ }
+}
