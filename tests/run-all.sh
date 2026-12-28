@@ -98,9 +98,11 @@ model_key_scan() {
 # So a bash suite's line that makes a repository ends in `|| exit 1`, or `|| { ...; exit 1; }` (PR 208 N10). Each `init` of a line
 # needs a stop its own failure reaches: no `;`, `|` or `&` between the two (PR 212 W4). Any word `init` counts, however the command
 # is spelled, unless a backtick follows it, as in the comments of the suites. The limits: one line is read at a time; `init` in
-# quotes of its own is not seen; an exit inside $( ) leaves only that; `init || x || exit 1` passes, as x may be a second way to
-# make the repository, and so does `|| { x || exit 1; }`; another way to stop (`if ! git init; then exit 1; fi`, `|| return 1`, a
-# stop on the next line) is refused, so write the short form; and a t.py is not read: its helper runs git with check=True.
+# quotes of its own is not seen; an exit inside $( ) or ( ) leaves only that, and passes; `init || x || exit 1` passes, as x may be a
+# second way to make the repository, and so does `|| { x || exit 1; }`; quotes are not parsed, so a stop written in a message
+# counts, and a `;` in a quoted name hides the stop after it (PR 212 N7); another way to stop (`if ! git init; then exit 1; fi`,
+# `|| return 1`, a stop on the next line) is refused, so write the short form; and a t.py is not read: its helper runs git with
+# check=True.
 INITCALL='[[:space:]]init([^[:alnum:]_.=`]|$)'
 INITSTOP='^([^;|&#]|&&|[|][|]|>&|&>|; *[}])*[|][|] *([{][^}]*)?exit [1-9]'
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).

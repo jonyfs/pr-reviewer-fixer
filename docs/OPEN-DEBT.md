@@ -173,6 +173,7 @@ named was checked against `main`.
 
 - Closed in the pull request itself: PR 212 N1, N2 and N4 to N6. N4 is closed by a simpler rule: any word `init` of a command counts,
   and the comment above the stop check in `tests/run-all.sh` states what it does not see.
+- Closed on 2026-12-28: PR 212 N7 (the same comment names two more forms the check accepts).
 - Accepted by design: PR 212 N3. `sweep-prs.sh` reads a list of exactly 1000 as cut, since GitHub stops a search there. The two
   numbers stand side by side in the script and change together.
 
