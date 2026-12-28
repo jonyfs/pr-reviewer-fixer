@@ -155,7 +155,7 @@ pinned "a whitespace-only edit (an empty line after name:)"
 # PR 207 N1: when `git init` fails, a suite whose scratch folder is in the checkout must not work in the checkout. This git
 # writes down each `init` and fails the one INITN names (the first, by default).
 mkdir -p "$X/noinit"; RG="$(command -v git)"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != init ] || { echo x >>"%s"; [ "$(wc -l <"%s")" -lt "${INITN:-1}" ] || exit 1; }; done\nexec "%s" "$@"\n' \
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != "init" ] || { echo x >>"%s"; [ "$(wc -l <"%s")" -lt "${INITN:-1}" ] || exit 1; }; done\nexec "%s" "$@"\n' \
   "$X/inits" "$X/inits" "$RG" >"$X/noinit/git"; chmod +x "$X/noinit/git"
 # The second copy has a colon in its path, where git finds no ceiling: there the suite itself has to stop (PR 208 W1).
 tg() { git -C "$C" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
@@ -168,7 +168,7 @@ stops() {
   : >"$X/inits"; mkdir -p "$C/tmp"; S0="$(state)"
   ( cd "$C" && TMPDIR="$C/tmp" PATH="$X/noinit:$PATH" "$run" "$f" ${a[@]+"${a[@]}"} ) >"$X/out" 2>&1; r=$?
   S1="$(state)"; N="$(wc -l <"$X/inits" | tr -d ' ')"
-  check "$f, started in ${C##*/} with git init number $n failing: it stops there, exit 1, the checkout and TMPDIR as they were" \
+  check "$f, started in ${C##*/} with git-init number $n failing: it stops there, exit 1, the checkout and TMPDIR as they were" \
     eval '[ $r = 1 ] && [ "$N" = "$n" ] && [ "$S0" = "$S1" ] && [ "$(tg status --porcelain | wc -l | tr -d " ")" = 2 ] && [ -z "$(ls -A "$C/tmp")" ] && ! has "TOTAL"'
 }
 RUNS=(preflight/run.sh merge-integration/run.sh release/run.sh run-cache/run.sh tool-step/run.sh behaviour-diff/run.sh remote-review/run.sh
@@ -183,7 +183,7 @@ for C in "$X/t" "$X/a:b"; do
   stops tests/proof-check/run.sh 2  # it tries a second form of the command before it stops
   INITN=2 stops tests/fix-ledger/run.sh 2  # its second repository (PR 208 N8)
 done
-IC="$(sed -n "s/^INIT[CW][A-Z]*='\(.*\)'\$/\1/p" "$ROOT/tests/run-all.sh" | paste -sd '|' -)"
+IC="$(sed -n "s/^INITCALL='\(.*\)'\$/\1/p" "$ROOT/tests/run-all.sh")"
 ( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- tests | grep -E '/(run\.sh|[^/]*selftest\.sh|t\.py)$' \
     | xargs grep -lE -- "$IC|\"init\"" | sed 's,^tests/,,' | sort ) >"$X/have"
 printf '%s\n' "${RUNS[@]}" "${NOTRUN[@]}" proof-check/run.sh | sort >"$X/named"

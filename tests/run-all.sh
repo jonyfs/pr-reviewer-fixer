@@ -96,14 +96,12 @@ model_key_scan() {
 # `git init` that fails (PR 208 W1). The limit of this check: it knows a scratch folder only as `$T/work-`, `$T/state-` or the
 # same through os.path.join(HERE, ...) (PR 208 N3).
 # So a bash suite's line that makes a repository ends in `|| exit 1`, or `|| { ...; exit 1; }` (PR 208 N10). Each `init` of a line
-# needs a stop its own failure reaches: no `;`, `|` or `&` between the two (PR 212 W4). The limits: one line is read at a time;
-# an exit inside $( ) leaves only that; `init || x || exit 1` passes, as x may be a second way to make the repository; a folder
-# name in single quotes or with `~` is not seen, nor is a bare one after a shell word (`then git init r`), an assignment or an option
-# of git other than -C and -c; an exit inside `|| { x || exit 1; }` counts, though x may succeed; another way to stop (`if ! git
-# init; then exit 1; fi`, `|| return 1`, a stop on the next line) is refused, so write the short form; and a t.py is not read:
-# its helper runs git with check=True.
-INITWORD='(^|[;&|({])[[:space:]]*[^[:space:]]+([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+init[[:space:]]+[A-Za-z0-9_]'
-INITCALL='[[:space:]]init([[:space:]]+[-"$./]|[[:space:]]*($|[;&|)>]))'
+# needs a stop its own failure reaches: no `;`, `|` or `&` between the two (PR 212 W4). Any word `init` counts, however the command
+# is spelled, unless a backtick follows it, as in the comments of the suites. The limits: one line is read at a time; `init` in
+# quotes of its own is not seen; an exit inside $( ) leaves only that; `init || x || exit 1` passes, as x may be a second way to
+# make the repository, and so does `|| { x || exit 1; }`; another way to stop (`if ! git init; then exit 1; fi`, `|| return 1`, a
+# stop on the next line) is refused, so write the short form; and a t.py is not read: its helper runs git with check=True.
+INITCALL='[[:space:]]init([^[:alnum:]_.=`]|$)'
 INITSTOP='^([^;|&#]|&&|[|][|]|>&|&>|; *[}])*[|][|] *([{][^}]*)?exit [1-9]'
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
 has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
@@ -125,10 +123,9 @@ token_scan() {
       || { echo "== $f lets git go up into the checkout; add the line: $ceil"; fail=1; }
     case "$f" in *.py) continue ;; esac
     while IFS= read -r at; do
-      echo "== $f:$at goes on when its git init fails; end that line with: || exit 1"; fail=1
-    done < <(LC_ALL=C awk -v c="$INITCALL|$INITWORD" -v s="$INITSTOP" '!/^[[:space:]]*#/ { l = $0
-      while (match(l, c)) { m = substr(l, RSTART, RLENGTH); sub(/^.*[[:space:]]init/, "", m); l = m substr(l, RSTART + RLENGTH)
-        if (l !~ s) { print NR; break } } }' "$ROOT/$f" 2>/dev/null)
+      echo "== $f:$at makes a repository and goes on when that fails; end that line with: || exit 1"; fail=1
+    done < <(LC_ALL=C awk -v c="$INITCALL" -v s="$INITSTOP" '!/^[[:space:]]*#/ { l = $0
+      while (match(l, c)) { l = substr(l, RSTART + 5); if (l !~ s) { print NR; break } } }' "$ROOT/$f" 2>/dev/null)
   done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
   if [ "$n" = 0 ]; then echo "== git lists no test suite, so the GH_TOKEN check read nothing"; fail=1
   else echo "== the GH_TOKEN check read $n suites"; fi

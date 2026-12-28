@@ -171,8 +171,8 @@ named was checked against `main`.
 
 ## Notes from pull request 212 (2026-12-27)
 
-- Closed in the pull request itself: PR 212 N1, N2 and N4 to N6. N4 is closed as stated limits: the comment above the stop check
-  in `tests/run-all.sh` names the spellings of `git init` it does not see.
+- Closed in the pull request itself: PR 212 N1, N2 and N4 to N6. N4 is closed by a simpler rule: any word `init` of a command counts,
+  and the comment above the stop check in `tests/run-all.sh` states what it does not see.
 - Accepted by design: PR 212 N3. `sweep-prs.sh` reads a list of exactly 1000 as cut, since GitHub stops a search there. The two
   numbers stand side by side in the script and change together.
 
