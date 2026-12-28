@@ -577,7 +577,7 @@ for check in \
   "pr-reviewer/scripts/path-floor.sh|A change that mixes a \`quick\` docs|the header states the mixed-change rule (Claude Ship idea 5)" \
   "pr-reviewer/references/harness-loop.md|7. **Watch (only when asked).**|the watch is a step of the loop and is opt-in (Claude Ship idea 2)" \
   "pr-reviewer/references/report-contract.md|Project context in a remote review|a remote report is held to the context pack (slice 2)" \
-  "pr-reviewer/references/report-contract.md|a \`binding\` file (instruction files, the constitution, contributing guides) can justify|a blocking finding that cites a rule needs a binding file (slice 2)" \
+  "pr-reviewer/references/report-contract.md|a \`binding\` file (instruction files, the root \`REVIEW.md\`, the constitution, contributing guides) can justify|a blocking finding that cites a rule needs a binding file (slice 2)" \
   "pr-reviewer/references/harness-loop.md|path-floor.sh --level|the dispatch prompt carries the review level of the project policy (PR 152 N5)" \
   "pr-reviewer/references/harness-loop.md|it ships with \`pr-fixer\`; without that skill, skip this sub-step|the watch says what to do without fetch-feedback.py (PR 151 N2)" \
   "pr-reviewer/references/harness-loop.md|Run \`fetch-feedback.py <pr> --pending > pending.json\`|a person's invocation sends unanswered feedback to the fixer at a PASSED head" \

@@ -145,7 +145,8 @@ sequenceDiagram
   guide, `CLAUDE.md`, `AGENTS.md`, lint configuration) as they are on the base commit, so a pull
   request cannot rewrite the rules it is judged by, then prior comments and CI results. An optional
   `REVIEW.md` at the root holds rules for the review only: extra checks, project invariants, topics that
-  get no NOTE. It cannot lower a CRITICAL or a WARNING, hide a security finding or skip a mandatory check.
+  get no NOTE. It cannot lower a CRITICAL or a WARNING, hide a security or privacy finding or skip a
+  mandatory check.
 - Fixes the acceptance conditions at pass 1, before looking for defects. Later passes check only
   those conditions and any new blocking finding, so the target does not move.
 - Dispatches one read-only agent per applicable review dimension (eighteen dimensions: correctness,

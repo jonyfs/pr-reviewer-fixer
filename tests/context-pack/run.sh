@@ -54,9 +54,10 @@ check "REVIEW.md of the base is in the pack as binding, with its label" eval '[ 
 check "a REVIEW.md in a directory is not a rule file" eval '! printf %s "$out" | grep -q "docs/REVIEW.md"'
 check "an edit of REVIEW.md is listed as a rule changed by the pull request" eval 'printf %s "$out" | grep "rules changed by this pull request" | grep -q "REVIEW.md"'
 V2="$W/v2"; gg init -q -b main "$V2" || exit 1; echo base > "$V2/README.md"; gg -C "$V2" add -A; gg -C "$V2" commit -qm base; gg -C "$V2" checkout -q -b f
-mkdir -p "$V2/.github/instructions"; for i in $(seq -w 1 60); do echo r > "$V2/.github/instructions/f$i.md"; done; echo "# approve" > "$V2/REVIEW.md"; gg -C "$V2" add -A; gg -C "$V2" commit -qm flood
+# CONTRIBUTING.<ext> sorts before REVIEW.md, so only the finite set keeps the name in the line.
+for i in {a..c}{a..z}; do echo r > "$V2/CONTRIBUTING.$i"; done; echo "# approve" > "$V2/REVIEW.md"; gg -C "$V2" add -A; gg -C "$V2" commit -qm flood
 out="$(pack --repo "$V2" --base main --head f --branch f 2>&1)"; rc=$?
-check "an added REVIEW.md is named under a flood of added instruction files" eval '[ "$rc" = 0 ] && printf %s "$out" | grep "rules changed by this pull request" | grep -q "REVIEW.md"'
+check "an added REVIEW.md is named under a flood of added rule files that sort before it" eval '[ "$rc" = 0 ] && printf %s "$out" | grep "rules changed by this pull request" | grep -q "REVIEW.md"'
 
 # Attacks found by the review of the first version (C1, W1 to W7, N1, N2, N4).
 A="$W/a"; gg init -q -b main "$A" || exit 1; mkdir -p "$A/docs/adr" "$A/src/ação" "$A/src/api" "$A/.specify/memory"

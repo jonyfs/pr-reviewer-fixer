@@ -181,7 +181,7 @@ named was checked against `main`.
 
 - The held-out sample of the study (S2) has been used, by the independent verifier (S67):
   [evals/2026-12-28-independent-verifier.md](evals/2026-12-28-independent-verifier.md). The verifiers refuted nothing, so the
-  stage is dropped. Item 21 of the reviewer's catalog still names that sample; a new attempt needs a new one.
+  stage is dropped. Item 21 of the reviewer's catalog records it; a new attempt needs a new sample.
 
 ## How to use this list
 

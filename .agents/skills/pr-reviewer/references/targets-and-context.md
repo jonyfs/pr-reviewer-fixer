@@ -74,10 +74,10 @@ dimension, and say in the coverage note that the file was read.
 
 | It may | It may not |
 |---|---|
-| add checks to make on every review, or on some paths | drop a unit `path-floor.sh` prints, or lower the review level |
+| add checks to make on every review, or on some paths | drop a unit that always runs or one `path-floor.sh` prints, or lower the review level |
 | declare an invariant, so that breaking it is a CRITICAL here | lower a CRITICAL or a WARNING, or say that a kind of defect never blocks |
-| name paths or topics that get no NOTE | keep a CRITICAL, a WARNING or any security finding out of the report |
-| ask for fewer than five open NOTEs | raise that limit |
+| name paths or topics that get no NOTE, except a security or privacy one | keep a CRITICAL, a WARNING, or any security or privacy finding out of the report |
+| ask for fewer than five open NOTEs; security and privacy ones are still listed, up to five | raise that limit |
 | ask for more in each finding, such as a link to the internal standard it rests on | turn off the credential or hidden-text screens, or `lint-report` |
 | | change the verdict arithmetic, `REVIEW_BLOCK_AT`, the acceptance conditions or who may publish |
 | | make the reviewer run a command, open an address or write anything |

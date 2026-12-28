@@ -62,7 +62,7 @@ author reviewing themselves.
 
 | Severity | Meaning | Effect |
 |---|---|---|
-| **CRITICAL** | Data loss, security breach, production outage, or a break of an invariant the host project declares as non-negotiable in its constitution / `CLAUDE.md` / `AGENTS.md` | Blocks, under either setting |
+| **CRITICAL** | Data loss, security breach, production outage, or a break of an invariant the host project declares as non-negotiable in its constitution / `CLAUDE.md` / `AGENTS.md` / `REVIEW.md` | Blocks, under either setting |
 | **WARNING** | Likely bug in an edge case, performance or maintainability problem | Blocks when `REVIEW_BLOCK_AT=warning`. Otherwise fixed now or declared as debt with a named owner |
 | **NOTE** | Style, minor improvement, documentation gap, missing test for new logic ([where it lands](references/severity-and-verdict.md)), question, praise | Does not block. At most five are listed; the rest is a number |
 

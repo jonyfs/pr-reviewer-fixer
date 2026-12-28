@@ -10,7 +10,7 @@ A project can keep rules for the review only, in a `REVIEW.md` at its root.
 
 - **`REVIEW.md` is read from the base commit, next to `AGENTS.md` and `CLAUDE.md`.** It may add checks, declare an
   invariant, name topics that get no NOTE and ask for fewer NOTEs. It may not lower a CRITICAL or a WARNING, keep a security
-  finding out of the report, skip a mandatory unit or a screen, or change the verdict: such a line is ignored and the
+  or privacy finding out of the report, skip a mandatory unit or a screen, or change the verdict: such a line is ignored and the
   coverage note names it. The table is in `references/targets-and-context.md`. These limits are instructions to the
   agent, and no script checks them. The effect on the quality of a review was not measured.
 - `path-floor.sh` makes security mandatory at `max` for a change to `REVIEW.md` at the root, `push-guard.sh` puts it in the
