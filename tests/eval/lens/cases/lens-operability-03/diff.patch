@@ -18,6 +18,6 @@
 +features:
 +  newCheckout:
 +    enabled: true
-+    rolloutPercent: 0
-+    runtimeToggle: true
++    rolloutPercent: 100
++    runtimeToggle: false
 +    owner: payments-team
