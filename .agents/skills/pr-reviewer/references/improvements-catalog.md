@@ -10,7 +10,7 @@ Tags: [#pr #review #catalog #reference]
 > no provider API key. Items about workflow triggers, Action inputs, tokens or job summaries are
 > history, not options. See `references/harness-loop.md`.
 
-Adopted since: #52 (base-branch rules) in 0.5.0.
+Adopted since: #52 (base-branch rules) in 0.5.0, #11 (`REVIEW.md`, at the root only, [targets-and-context.md](targets-and-context.md)) in 0.43.0.
 
 Researched 2026-10-14. `Target` says where an item belongs: SKILL (core rule), reference (detail file), backlog (needs tooling that does not exist), shipped (was backlog; the cell names the file that now does it and the pull request that added it). Decisions taken on the conflicts the research surfaced: severity maps to CRITICAL/WARNING/NOTE ([severity-and-verdict.md](severity-and-verdict.md)); the automatic run posts `--comment` and never auto-approves; the 13 dimensions stay, grouped by stance and batched by size ([agents-and-dispatch.md](agents-and-dispatch.md)) instead of collapsing to 5 lenses.
 
@@ -29,9 +29,9 @@ Conventions used in the tables:
 
 - SKILL (lean body): items 2, 6, 16, 22, 25, 31, 32, 39, 41, 46, 51, 52, 53, 54, 61, 63, 67, 68, 72, 73, 74, 82 (22).
 - shipped (formerly backlog): items 23, 24, 26, 64, 81, 93, 94, 96, 97 (9). 24 and 81 are `scripts/review-cycle.sh lint-report` (0.42.0). 64 is `scripts/review-cycle.sh export-sarif` (#92), 96 and 97 are `scripts/review-metrics.sh` (#90), 94 is `tests/eval/lens/` (#111 to #115), scored by `tests/eval/lens_score.py`, 23 is `scripts/repro-sandbox.sh` (#97), 26 is `scripts/review-metrics.sh suppress` (#96), 93 is `tests/golden/` (#98).
-- backlog: items 21 (1). The orchestrator checks every finding itself; a fresh-context verifier is not built. It ships only if a paired run
-  on the held-out sample lowers false alarms and loses no defect (`docs/designs/2026-12-14-specialist-personas.md`, S67, in
-  https://github.com/jonyfs/pr-reviewer-fixer).
+- backlog: items 21 (1). The orchestrator checks every finding itself; a fresh-context verifier is not built. It was measured
+  on the held-out sample on 2026-12-28 and dropped: it refuted none of 165 findings (`docs/evals/2026-12-28-independent-verifier.md`, in
+  https://github.com/jonyfs/pr-reviewer-fixer). A new attempt needs a new held-out sample.
 - reference: the remaining 68.
 
 ## 1. Trigger and automation on PR open or update

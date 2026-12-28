@@ -80,7 +80,8 @@
 #   security         max       agent instructions: AGENTS.md, AGENTS.override.md, CLAUDE.md,
 #                              CLAUDE.local.md, GEMINI.md in any directory, .github/copilot-instructions.md,
 #                              .github/{instructions,agents,skills,prompts}/** (root only, where GitHub
-#                              reads them), opencode.json(c), .cursorrules, .windsurfrules
+#                              reads them), opencode.json(c), .cursorrules, .windsurfrules, and
+#                              REVIEW.md at the root (the reviewer's own rules)
 #   security         max       authentication, authorisation and cryptography: a path segment or
 #                              file stem such as auth, authenticate, authorize, oauth, login, signin,
 #                              mfa, session, password, token, secret, crypto, cipher, hmac, signing,
@@ -300,7 +301,7 @@ SKILL_PARENTS = {".agents", ".roo", ".cline", ".kiro", ".devin", ".junie"}
 # GitHub reads .github/ only at the root.
 INSTRUCTION_PREFIXES = (".github/instructions/", ".github/agents/", ".github/skills/", ".github/prompts/")
 INSTRUCTION_FILES = {".github/copilot-instructions.md", "opencode.json", "opencode.jsonc", ".cursorrules",
-                     ".windsurfrules"}
+                     ".windsurfrules", "review.md"}
 INSTRUCTION_NAMES = {"agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md"}
 CODEOWNERS = {"codeowners", ".github/codeowners", "docs/codeowners"}
 # Auth and crypto words, matched as whole path components. The broad ones (token, secret, signature,

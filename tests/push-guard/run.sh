@@ -456,6 +456,8 @@ sens "a script release.yml runs" .github/scripts/release.sh workflows
 sens "agent instructions at the root" AGENTS.md instructions
 sens "agent instructions in a directory" sub/CLAUDE.md instructions
 sens "Gemini instructions" GEMINI.md instructions
+sens "review rules at the root" REVIEW.md instructions
+sens "review rules in other case" Review.md instructions
 sens "Copilot instructions" .github/copilot-instructions.md instructions
 sens "Copilot path instructions" .github/instructions/go.instructions.md instructions
 sens "Codex config" .codex/config.toml instructions

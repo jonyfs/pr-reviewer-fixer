@@ -1680,6 +1680,12 @@ nul .github/scripts/release.sh AGENTS.md sub/AGENTS.md CLAUDE.md pkg/CLAUDE.loca
 "$PF" --files "$W/pf-w2.z" >"$W/pf.out" 2>&1; r=$?
 check "path-floor: .github/scripts and agent instruction files -> security max (W2, PR #29)" \
   eval '[ $r = 0 ] && [ "$(grep -c "^security max " "$W/pf.out")" = 19 ] && ! grep -q agents-guide "$W/pf.out" && pfhas "security max .github/scripts/release.sh" && pfhas "security max sub/AGENTS.md"'
+# The review-only rules file is read at the root alone, so only that one is agent configuration; the
+# report path the skill writes (.pr-skill/review.md) and a document of that name are not.
+nul REVIEW.md .pr-skill/review.md docs/REVIEW.md >"$W/pf-rmd.z"
+"$PF" --files "$W/pf-rmd.z" >"$W/pf.out" 2>&1; r=$?
+check "path-floor: REVIEW.md at the root -> security max, elsewhere nothing" \
+  eval '[ $r = 0 ] && [ "$(grep -c "^security max " "$W/pf.out")" = 1 ] && pfhas "security max REVIEW.md"'
 # W7 (PR #29): every project skill folder install.sh writes, and README's .devin/skills, summons
 # security at max; agent directories count at any depth.
 ROOTS="$(awk '/^paths_for\(\) \{/{f=1;next} f&&/^\}/{f=0} f' "$T/../../install.sh" | sed -n 's/^ *[a-z-]*) *echo "\([^|]*\)|.*/\1/p' | grep -v '^$' | sort -u) .devin/skills"

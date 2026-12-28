@@ -53,7 +53,7 @@
 #        instructions  what an agent reads as instructions: AGENTS.md, AGENTS.override.md,
 #                    CLAUDE.md, CLAUDE.local.md, GEMINI.md in any directory,
 #                    .github/copilot-instructions.md, .github/{instructions,agents,skills,prompts}/**,
-#                    opencode.json(c), .cursorrules, .windsurfrules, and .codex/**, .opencode/**,
+#                    opencode.json(c), .cursorrules, .windsurfrules, REVIEW.md at the root, and .codex/**, .opencode/**,
 #                    .cursor/**, .gemini/**, .windsurf/** at any depth (the list path-floor.sh uses)
 #      A hit refuses with reason `sensitive-path`, and the change goes to a person. A person who wants
 #      the fixer to edit one class (this repository's own release pull requests edit
@@ -228,7 +228,7 @@ const fold = (b) => nfkd(nfkd(Buffer.from(b, "latin1").toString("utf8")).toLower
 // The files an agent reads as instructions (references/harness-matrix.md), as path-floor.sh lists them.
 // GitHub reads .github/ only at the root.
 const INSTR_DIRS = [".github/instructions/", ".github/agents/", ".github/skills/", ".github/prompts/"];
-const INSTR_FILES = [".github/copilot-instructions.md", "opencode.json", "opencode.jsonc", ".cursorrules", ".windsurfrules"];
+const INSTR_FILES = [".github/copilot-instructions.md", "opencode.json", "opencode.jsonc", ".cursorrules", ".windsurfrules", "review.md"];
 const INSTR_NAMES = ["agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md"];
 // Agent directories at any depth, as path-floor.sh lists them: AGENT_DIRS count whole, SKILL_PARENTS
 // through their skills/ folder (every project skill folder install.sh writes).

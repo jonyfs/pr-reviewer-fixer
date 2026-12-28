@@ -43,7 +43,7 @@ refused too.
 ### Project invariants are read, not assumed
 
 The CRITICAL definition names "an invariant the host project declares". Find them in the project's
-constitution, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, or an `invariants` section of its docs
+constitution, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, or an `invariants` section of its docs
 before the first agent runs, and pass the list to every agent. Typical examples: tenant isolation,
 money in integer minor units, an admin key that bypasses policy, environment separation. If the
 project declares none, CRITICAL is data loss, security breach and outage only. Never import another

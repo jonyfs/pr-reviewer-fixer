@@ -54,7 +54,7 @@ Tags: [#pr #github #safety #reference]
     `install.sh` writes (`.agents/skills/**`, `.roo/skills/**`, `.cline/skills/**`, `.kiro/skills/**`,
     `.devin/skills/**`, `.junie/skills/**`, class `skills`, at any depth), `.claude/**` at any depth,
     `.mcp.json`, and the files an agent reads as instructions (`AGENTS.md`,
-    `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.codex/**`, `.opencode/**`,
+    `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at the root, `.github/copilot-instructions.md`, `.codex/**`, `.opencode/**`,
     `.cursor/**` and the rest of the `instructions` class in `push-guard.sh`). Links are not
     followed; they are refused. If the pull request head or the local HEAD holds a symlink or a
     gitlink at one of those paths or at a parent of one (`.claude/skills -> ../skills`,

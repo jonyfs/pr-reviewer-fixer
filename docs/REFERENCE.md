@@ -143,7 +143,9 @@ sequenceDiagram
 
 - Reads the pull request description and linked issue, then the project's own rules (contributor
   guide, `CLAUDE.md`, `AGENTS.md`, lint configuration) as they are on the base commit, so a pull
-  request cannot rewrite the rules it is judged by, then prior comments and CI results.
+  request cannot rewrite the rules it is judged by, then prior comments and CI results. An optional
+  `REVIEW.md` at the root holds rules for the review only: extra checks, project invariants, topics that
+  get no NOTE. It cannot lower a CRITICAL or a WARNING, hide a security finding or skip a mandatory check.
 - Fixes the acceptance conditions at pass 1, before looking for defects. Later passes check only
   those conditions and any new blocking finding, so the target does not move.
 - Dispatches one read-only agent per applicable review dimension (eighteen dimensions: correctness,
@@ -168,7 +170,7 @@ sequenceDiagram
   configuration (`.mcp.json`, every project skill folder `install.sh` writes such as
   `.agents/skills/**` and `.roo/skills/**`, and `.claude/**`, `.cursor/**` and the other agent
   directories at any depth, so `packages/web/.cursor/rules/x.mdc` counts), agent instruction files
-  (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.codex/**`,
+  (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at the root, `.github/copilot-instructions.md`, `.codex/**`,
   `.opencode/**`, `.cursor/**` and the rest the script's header lists), Dockerfiles,
   authentication and cryptography (`auth/`, `AuthService.ts`) summon security at `max`;
   migrations summon security and data integrity; infrastructure and deployment files (Terraform,

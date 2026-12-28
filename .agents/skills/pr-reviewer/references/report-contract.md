@@ -351,7 +351,7 @@ reviewer rather than to the fixer. `owner_proposed` is mandatory for WARNING and
 is mandatory for `refused-accepted` and `refused-rejected`. Counts equal the number of entries per
 severity whose status is `open` or `refused-rejected`; `verified`, `refused-accepted` and
 `not-applicable` entries stay in the block for the record and are not counted, and neither is `pre-existing`. At most
-five NOTE entries are open; the coverage note says `Notes omitted: N.` when more were found.
+five NOTE entries are open, or fewer when the base's `REVIEW.md` says so; the coverage note says `Notes omitted: N.` when more were found.
 
 The block is the last thing in the report. Write a login you mention in prose without the `@`: `publish` does not rewrite the report, so a bare @login notifies that person.
 
