@@ -84,6 +84,8 @@ that only decides true or false cannot lower them.
 - Every case adds only new files, so the verifiers worked from the diff alone.
 - One case has a wrong answer key: `lens-operability-03` says there is no gradual rollout and no kill switch, while its
   file sets `rolloutPercent: 0` and `runtimeToggle: true`. No reviewer named it. It is counted as a miss.
+  The case was corrected after this result (`rolloutPercent: 100`, `runtimeToggle: false`). The re-score below prints the
+  same table, since it reads the answer keys, which did not change. The diff that the reviewers saw is at commit e2fe603.
 - One judge is the session that ran the measurement. The labels were made before any verifier ran.
 - Whether the alarms on twins are true was read by one reader who knew the result.
 

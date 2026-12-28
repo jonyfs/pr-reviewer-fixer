@@ -88,3 +88,6 @@ CRITICAL rate 0.033; run 1 recall 0.428 (0.717 at slack 6).
     # have a reviewer write DIR/reports/agent-NN/case-NNN.md for each case in DIR/agent-NN/
     python3 -I tests/eval/lens_blind.py collect --dir DIR --map MAPFILE --out REPORTS
     python3 -I tests/eval/lens_score.py --reports REPORTS [--line-slack 6]
+
+`lens-operability-03` was corrected on 2026-12-28, after this run: its key said that there was no gradual rollout and no
+kill switch, while its file had both. The recorded reports are about the old file.
