@@ -38,15 +38,16 @@ a verifier that approves everything, and say nothing about subtle errors.
 
 **The alarms on twins describe what the code does.** The session that ran this read the 59 CRITICAL and WARNING
 findings on twins against the code of the 20 twins that drew them (the same 20 in both runs). It found no statement
-about the code that the code contradicts. One scenario cannot happen as told: on `lens-observability-08-twin`, run b,
-F2 says that truncated JSON gets a 200, while F1, on the same file, says rightly that every request fails first. The
-verifier confirmed both, so it missed one finding that it could have refuted.
+about the code that the code contradicts. Two scenarios cannot happen as told, one in each run, both F2 of
+`lens-observability-08-twin`: they need the import on line 8 to run (run a: a huge import exhausts the worker; run b:
+truncated JSON gets a 200), while F1, on the same file, says rightly that every request fails on line 7. The verifiers
+confirmed both, so they missed two findings that they could have refuted. F1 stands, so the count of twins is the same.
 
 A twin has its seeded defect removed, but it is not clean code. Examples: a mailer that prints the recipient's address,
 a CSV writer that does not quote, a backfill that covers 100,000 of 40 million rows, a zip extraction with no size
 limit. Some depend on code the diff does not show, such as whether `saveOrder` filters fields.
 
-So on these cases the alarms come, with that one exception, from what a reviewer thinks deserves a WARNING, not from
+So on these cases the alarms come, with those two exceptions, from what a reviewer thinks deserves a WARNING, not from
 wrong claims. A verifier
 that only decides true or false cannot lower them.
 
