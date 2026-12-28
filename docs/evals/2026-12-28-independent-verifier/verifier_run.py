@@ -7,11 +7,14 @@
   verifier_run.py split     --run RUN.json --map MAP --blind DIR --out DIR   verifier folders (4 groups)
   verifier_run.py apply     --run RUN.json --map MAP --groups DIR      adds the verdicts to RUN.json
   verifier_run.py score     --run RUN.json ... --judges A.json B.json [--items KEY.json]
+  verifier_run.py probe     --run RUN.json --judges A.json B.json --items KEY.json --out DIR    (added after the result)
+                            one folder of true and false findings: the finding that names a seeded defect, put on
+                            the defect's own diff or on the clean twin's diff; key in DIR.key.json
 
 Only CRITICAL and WARNING findings go to a verifier; a NOTE passes through. A refutation counts only when
 its quote is in the case's diff; otherwise the finding stands. This script applies the verdicts.
 """
-import argparse, glob, importlib.util, json, os, re, shutil, sys
+import argparse, glob, importlib.util, json, os, random, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -205,9 +208,31 @@ def score(a):
             print("  section 4 rule in this run: %s" % state)
 
 
+def probe(a):
+    run, key, judges = rd(a.run[0]), rd(a.items), [rd(p) for p in a.judges]
+    rname, rng = os.path.basename(a.run[0])[:-5], random.Random(2812)
+    named = [(c, sorted(set(judges[0][i]) & set(judges[1][i]))) for i, (r, c) in sorted(key.items()) if r == rname]
+    named = [(c, ids[0]) for c, ids in named if ids]
+    rng.shuffle(named)
+    order, out = list(range(1, len(named) + 1)), {}
+    rng.shuffle(order)
+    for n, (c, fid) in zip(order, named):
+        fixed = len(out) % 2 == 0
+        src, alias = c + "-twin" if fixed else c, "case-%03d" % n
+        dest = os.path.join(a.out, alias)
+        os.makedirs(dest)
+        for f in ("diff.patch", "description.txt"):
+            shutil.copy(os.path.join(CASES, src, f), os.path.join(dest, f))
+        f = next(x for x in run[c] if x["id"] == fid)
+        wr(os.path.join(dest, "findings.json"), [dict({k: f.get(k, "") for k in ("file", "line", "claim", "scenario")}, id="F1")])
+        out[alias] = {"case": c, "finding": fid, "on_fixed_code": fixed}
+    wr(a.out.rstrip("/") + ".key.json", out)
+    print("%d findings, %d on fixed code" % (len(out), sum(x["on_fixed_code"] for x in out.values())))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["sample", "collect", "items", "split", "apply", "score"])
+    ap.add_argument("cmd", choices=["sample", "collect", "items", "split", "apply", "score", "probe"])
     for f in ("--out", "--reports", "--map", "--blind", "--groups", "--items"):
         ap.add_argument(f)
     ap.add_argument("--run", nargs="+", default=[])

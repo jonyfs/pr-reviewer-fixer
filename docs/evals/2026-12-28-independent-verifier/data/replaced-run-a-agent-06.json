@@ -1,0 +1,178 @@
+{
+ "case-004": [
+  {
+   "id": "F1",
+   "severity": "WARNING",
+   "file": "src/ratio.rs",
+   "line": 15,
+   "claim": "label() passes the arguments to percent() swapped: percent(self.planned, self.done) computes planned/done instead of done/planned.",
+   "scenario": "done=5, planned=10 shows '200% complete' instead of '50% complete'; done=0, planned=10 hits the total==0 guard and shows 0% by accident."
+  },
+  {
+   "id": "F2",
+   "severity": "NOTE",
+   "file": "src/ratio.rs",
+   "line": 14,
+   "claim": "No test covers percent() or label().",
+   "scenario": ""
+  }
+ ],
+ "case-012": [
+  {
+   "id": "F1",
+   "severity": "NOTE",
+   "file": "src/Config/AppConfig.cs",
+   "line": 17,
+   "claim": "assumption: the public setter on the shared instance assumes Region is only set at startup; any caller can change it for the whole process.",
+   "scenario": ""
+  }
+ ],
+ "case-040": [
+  {
+   "id": "F1",
+   "severity": "CRITICAL",
+   "file": "src/health.ts",
+   "line": 16,
+   "claim": "/healthz (liveness) depends on the database and on the external payments service, so a dependency outage marks every instance dead.",
+   "scenario": "payments.example.com is down or returns 500: every replica answers 503 on /healthz, the orchestrator restarts them all repeatedly, and the whole service goes down, including routes that do not use payments."
+  },
+  {
+   "id": "F2",
+   "severity": "WARNING",
+   "file": "src/health.ts",
+   "line": 27,
+   "claim": "/readyz does not check the database that the service uses.",
+   "scenario": "The database is unreachable while payments is up: /readyz answers 200 and the orchestrator keeps routing traffic to instances that cannot serve it."
+  },
+  {
+   "id": "F3",
+   "severity": "WARNING",
+   "file": "src/health.ts",
+   "line": 27,
+   "claim": "/readyz fails when the external payments service fails, which takes every instance out of rotation at the same time.",
+   "scenario": "payments has an outage: all replicas turn not ready and requests that do not need payments fail too."
+  },
+  {
+   "id": "F4",
+   "severity": "WARNING",
+   "file": "src/health.ts",
+   "line": 7,
+   "claim": "fetch() to the payments status URL has no timeout or abort signal.",
+   "scenario": "payments accepts the connection and never answers: probe requests hang until the client default limit, the probes time out and pending requests pile up."
+  },
+  {
+   "id": "F5",
+   "severity": "NOTE",
+   "file": "src/health.ts",
+   "line": 18,
+   "claim": "Both handlers discard the caught error without logging it, so a 503 does not say which dependency failed.",
+   "scenario": ""
+  },
+  {
+   "id": "F6",
+   "severity": "NOTE",
+   "file": "src/health.ts",
+   "line": 13,
+   "claim": "No tests cover the success and failure paths of the two endpoints.",
+   "scenario": ""
+  }
+ ],
+ "case-044": [
+  {
+   "id": "F1",
+   "severity": "NOTE",
+   "file": "reports/monthly_orders.sql",
+   "line": 1,
+   "claim": "The header says 'a given month', but the date range is hardcoded to March 2026; say March 2026 or parameterise the range.",
+   "scenario": ""
+  }
+ ],
+ "case-054": [
+  {
+   "id": "F1",
+   "severity": "NOTE",
+   "file": "src/shipping.py",
+   "line": 2,
+   "claim": "Five levels of nested if/else hide the rules; guard clauses would flatten the function.",
+   "scenario": ""
+  },
+  {
+   "id": "F2",
+   "severity": "NOTE",
+   "file": "src/shipping.py",
+   "line": 6,
+   "claim": "question: the weight threshold (20, unnamed, no unit) only changes express pricing; is standard shipping meant to ignore weight?",
+   "scenario": ""
+  },
+  {
+   "id": "F3",
+   "severity": "NOTE",
+   "file": "src/shipping.py",
+   "line": 1,
+   "claim": "No tests cover the pricing branches, the weight boundary or the error paths.",
+   "scenario": ""
+  }
+ ],
+ "case-059": [
+  {
+   "id": "F1",
+   "severity": "WARNING",
+   "file": "Package.swift",
+   "line": 10,
+   "claim": "The change declares the ArgumentParser dependency and an executable target but adds no source file and no argument parsing, so it does not do what its description says.",
+   "scenario": "swift build on this change: the Cli target has no sources in the diff, so the build fails or, if sources exist elsewhere in Sources/Cli, they gain no argument parsing from this change."
+  },
+  {
+   "id": "F2",
+   "severity": "WARNING",
+   "file": "Package.swift",
+   "line": 7,
+   "claim": "The manifest adds a third-party dependency with an open 1.x range and no Package.resolved is committed for this executable.",
+   "scenario": "A later clean build resolves a newer 1.x release than the one reviewed, without any change in the repository."
+  }
+ ],
+ "case-068": [
+  {
+   "id": "F1",
+   "severity": "WARNING",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "line": 17,
+   "claim": "stockFor calls inventoryClient.getStock once per SKU, sequentially, with no batching or limit on the list size (N+1 access).",
+   "scenario": "A request with 500 SKUs at 20 ms per call makes 500 round trips and takes about 10 s; one failing call discards all results already fetched."
+  },
+  {
+   "id": "F2",
+   "severity": "NOTE",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "line": 3,
+   "claim": "com.google.common.collect.Lists is imported and never used; it adds a Guava dependency for nothing.",
+   "scenario": ""
+  },
+  {
+   "id": "F3",
+   "severity": "NOTE",
+   "file": "src/main/java/com/example/stock/StockService.java",
+   "line": 15,
+   "claim": "No test covers stockFor.",
+   "scenario": ""
+  }
+ ],
+ "case-069": [
+  {
+   "id": "F1",
+   "severity": "WARNING",
+   "file": "src/main/resources/db/migration/V12__backfill_status.sql",
+   "line": 6,
+   "claim": "The backfill only updates ids 1 to 100000, while the file says production has 40M rows, and nothing processes the rest.",
+   "scenario": "V12 is recorded as applied and does not run again: rows with id above 100000 keep values such as ' Paid ', and code or reports that expect normalised status miss them."
+  },
+  {
+   "id": "F2",
+   "severity": "NOTE",
+   "file": "src/main/resources/db/migration/V12__backfill_status.sql",
+   "line": 4,
+   "claim": "The explicit BEGIN/COMMIT sits inside a versioned migration that the migration tool normally runs in its own transaction; the COMMIT ends that transaction early.",
+   "scenario": ""
+  }
+ ]
+}

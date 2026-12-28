@@ -3,7 +3,8 @@
 Item 1 of [the specialist-personas study](../designs/2026-12-14-specialist-personas.md) (S2) asks for a
 held-out sample, with both seeds and the drop rules fixed before any profile text is written. This file
 fixes the seeds. The drop rules, and the gate that the two judges agree on "named" for at least 80% of
-defects before any arm runs, are the ones in section 4 of that study. No arm has run on it yet.
+defects before any arm runs, are the ones in section 4 of that study. The first arm to run on it was the
+independent verifier, on 2026-12-28 ([result](2026-12-28-independent-verifier.md)). The sample is no longer unseen.
 
 ## The sample
 

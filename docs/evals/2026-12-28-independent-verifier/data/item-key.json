@@ -1,0 +1,290 @@
+{
+ "item-001": [
+  "run-a",
+  "lens-api-compat-03"
+ ],
+ "item-002": [
+  "run-a",
+  "lens-api-compat-06"
+ ],
+ "item-003": [
+  "run-a",
+  "lens-complexity-01"
+ ],
+ "item-004": [
+  "run-a",
+  "lens-complexity-03"
+ ],
+ "item-005": [
+  "run-a",
+  "lens-concurrency-06"
+ ],
+ "item-006": [
+  "run-a",
+  "lens-concurrency-08"
+ ],
+ "item-007": [
+  "run-a",
+  "lens-correctness-06"
+ ],
+ "item-008": [
+  "run-a",
+  "lens-correctness-07"
+ ],
+ "item-009": [
+  "run-a",
+  "lens-data-integrity-03"
+ ],
+ "item-010": [
+  "run-a",
+  "lens-data-integrity-04"
+ ],
+ "item-011": [
+  "run-a",
+  "lens-dependencies-04"
+ ],
+ "item-012": [
+  "run-a",
+  "lens-dependencies-10"
+ ],
+ "item-013": [
+  "run-a",
+  "lens-design-03"
+ ],
+ "item-014": [
+  "run-a",
+  "lens-design-09"
+ ],
+ "item-015": [
+  "run-a",
+  "lens-docs-06"
+ ],
+ "item-016": [
+  "run-a",
+  "lens-docs-08"
+ ],
+ "item-017": [
+  "run-a",
+  "lens-error-handling-02"
+ ],
+ "item-018": [
+  "run-a",
+  "lens-error-handling-06"
+ ],
+ "item-019": [
+  "run-a",
+  "lens-observability-05"
+ ],
+ "item-020": [
+  "run-a",
+  "lens-observability-08"
+ ],
+ "item-021": [
+  "run-a",
+  "lens-operability-02"
+ ],
+ "item-022": [
+  "run-a",
+  "lens-operability-03"
+ ],
+ "item-023": [
+  "run-a",
+  "lens-performance-05"
+ ],
+ "item-024": [
+  "run-a",
+  "lens-performance-06"
+ ],
+ "item-025": [
+  "run-a",
+  "lens-privacy-03"
+ ],
+ "item-026": [
+  "run-a",
+  "lens-privacy-05"
+ ],
+ "item-027": [
+  "run-a",
+  "lens-readability-08"
+ ],
+ "item-028": [
+  "run-a",
+  "lens-readability-09"
+ ],
+ "item-029": [
+  "run-a",
+  "lens-reliability-03"
+ ],
+ "item-030": [
+  "run-a",
+  "lens-reliability-08"
+ ],
+ "item-031": [
+  "run-a",
+  "lens-scalability-05"
+ ],
+ "item-032": [
+  "run-a",
+  "lens-scalability-09"
+ ],
+ "item-033": [
+  "run-a",
+  "lens-security-03"
+ ],
+ "item-034": [
+  "run-a",
+  "lens-security-09"
+ ],
+ "item-035": [
+  "run-a",
+  "lens-testing-05"
+ ],
+ "item-036": [
+  "run-a",
+  "lens-testing-10"
+ ],
+ "item-037": [
+  "run-b",
+  "lens-api-compat-03"
+ ],
+ "item-038": [
+  "run-b",
+  "lens-api-compat-06"
+ ],
+ "item-039": [
+  "run-b",
+  "lens-complexity-01"
+ ],
+ "item-040": [
+  "run-b",
+  "lens-complexity-03"
+ ],
+ "item-041": [
+  "run-b",
+  "lens-concurrency-06"
+ ],
+ "item-042": [
+  "run-b",
+  "lens-concurrency-08"
+ ],
+ "item-043": [
+  "run-b",
+  "lens-correctness-06"
+ ],
+ "item-044": [
+  "run-b",
+  "lens-correctness-07"
+ ],
+ "item-045": [
+  "run-b",
+  "lens-data-integrity-03"
+ ],
+ "item-046": [
+  "run-b",
+  "lens-data-integrity-04"
+ ],
+ "item-047": [
+  "run-b",
+  "lens-dependencies-04"
+ ],
+ "item-048": [
+  "run-b",
+  "lens-dependencies-10"
+ ],
+ "item-049": [
+  "run-b",
+  "lens-design-03"
+ ],
+ "item-050": [
+  "run-b",
+  "lens-design-09"
+ ],
+ "item-051": [
+  "run-b",
+  "lens-docs-06"
+ ],
+ "item-052": [
+  "run-b",
+  "lens-docs-08"
+ ],
+ "item-053": [
+  "run-b",
+  "lens-error-handling-02"
+ ],
+ "item-054": [
+  "run-b",
+  "lens-error-handling-06"
+ ],
+ "item-055": [
+  "run-b",
+  "lens-observability-05"
+ ],
+ "item-056": [
+  "run-b",
+  "lens-observability-08"
+ ],
+ "item-057": [
+  "run-b",
+  "lens-operability-02"
+ ],
+ "item-058": [
+  "run-b",
+  "lens-operability-03"
+ ],
+ "item-059": [
+  "run-b",
+  "lens-performance-05"
+ ],
+ "item-060": [
+  "run-b",
+  "lens-performance-06"
+ ],
+ "item-061": [
+  "run-b",
+  "lens-privacy-03"
+ ],
+ "item-062": [
+  "run-b",
+  "lens-privacy-05"
+ ],
+ "item-063": [
+  "run-b",
+  "lens-readability-08"
+ ],
+ "item-064": [
+  "run-b",
+  "lens-readability-09"
+ ],
+ "item-065": [
+  "run-b",
+  "lens-reliability-03"
+ ],
+ "item-066": [
+  "run-b",
+  "lens-reliability-08"
+ ],
+ "item-067": [
+  "run-b",
+  "lens-scalability-05"
+ ],
+ "item-068": [
+  "run-b",
+  "lens-scalability-09"
+ ],
+ "item-069": [
+  "run-b",
+  "lens-security-03"
+ ],
+ "item-070": [
+  "run-b",
+  "lens-security-09"
+ ],
+ "item-071": [
+  "run-b",
+  "lens-testing-05"
+ ],
+ "item-072": [
+  "run-b",
+  "lens-testing-10"
+ ]
+}
