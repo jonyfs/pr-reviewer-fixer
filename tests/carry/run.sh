@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Drives `review-cycle.sh carry` (keep a PASSED verdict when the change is the same) over a real scratch repository
+# and the fake gh. Prints pass/fail and exits non-zero on failure.
+set -u
+export GH_TOKEN=fake-gh  # a dummy: the real gh, if a fake is ever missing, gets a 401 and writes nothing
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_QUARANTINE_PATH GIT_REFERENCE_BACKEND  # a git hook sets them, and git would write to its repository
+unset REVIEW_BLOCK_AT
+T="$(cd "$(dirname "$0")" && pwd)"
+SRC="$(cd "${1:-$T/../../.agents/skills/pr-reviewer/scripts}" && pwd)"; RC="$SRC/review-cycle.sh"
+W="$(mktemp -d "${TMPDIR:-/tmp}/carry-test.XXXXXXXX")" || exit 1; trap 'rm -rf "$W"' EXIT
+export GIT_CEILING_DIRECTORIES="$W" FAKE_DIR="$W/state" REVIEW_MARKER_AUTHORS=github-actions XDG_STATE_HOME="$W/xdg" PATH="$T/bin:$PATH"
+PASS=0; FAIL=0; ROWS=()
+check() { if eval "$2"; then PASS=$((PASS+1)); ROWS+=("PASS | $1"); else FAIL=$((FAIL+1)); ROWS+=("FAIL | $1 (rc=$r: $(head -c 200 "$W/out"))"); fi; }
+R="$W/repo"
+g() { git -C "$R" -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null "$@"; }
+wr() { mkdir -p "$(dirname "$R/$1")"; printf "$2" >"$R/$1"; g add -A; }
+git init -q -b main "$R" || exit 1
+wr src/a.py 'def f():\n    return 1\n'; wr src/b.py 'x = 1\n'; wr gone.txt 'g\n'; g commit -qm base; B0=$(g rev-parse HEAD)
+g checkout -q -b feat; wr src/a.py 'def f():\n    if x:\n        y()\n    return 2\n'; wr new.py 'n = 1\n'; g rm -q gone.txt; g commit -qm change; OLD=$(g rev-parse HEAD)
+# The base moves in a file the change does not touch; the branch merges it, or is rebased on it.
+g checkout -q main; wr src/b.py 'x = 2\n'; g commit -qm other; B1=$(g rev-parse HEAD)
+g checkout -q -b merged "$OLD"; g merge -q --no-ff main -m sync; MERGED=$(g rev-parse HEAD)
+g checkout -q -b rebased "$B1"; g cherry-pick "$OLD" >/dev/null; REBASED=$(g rev-parse HEAD)
+from() { g checkout -q --detach "$1"; }   # then wr ... and head
+head_() { g commit -qm "${1:-x}"; g rev-parse HEAD; }
+from "$MERGED"; wr new.py 'n = 2\n'; EVIL=$(head_)
+from "$MERGED"; wr src/a.py 'def f():\n    if x:\n        y()\n        return 2\n'; INDENT=$(head_)
+from "$MERGED"; chmod +x "$R/new.py"; g add -A; g update-index --chmod=+x new.py; MODE=$(head_)
+from "$MERGED"; wr extra.txt 'e\n'; EXTRA=$(head_)
+from "$OLD"; g commit -q --allow-empty -m "reword"; REWORD=$(g rev-parse HEAD)
+from "$OLD"; g commit -q --allow-empty -m "$(printf 'see\xe2\x80\x8b this')"; HIDDEN=$(g rev-parse HEAD)
+# The base changes: a file of the change, a mandatory-floor path, a rule file the floor does not list.
+basemove() { from "$B1"; wr "$1" "$2"; g commit -qm "base $1"; TIP=$(g rev-parse HEAD); g checkout -q --detach "$OLD"; g merge -q --no-ff "$TIP" -m sync -X ours; NEW=$(g rev-parse HEAD); }
+basemove src/a.py 'def f():\n    return 3\n'; T_SAME=$TIP; N_SAME=$NEW
+basemove .github/workflows/ci.yml 'on: push\n'; T_CI=$TIP; N_CI=$NEW
+basemove CONTRIBUTING.md '# rules\n'; T_RULE=$TIP; N_RULE=$NEW
+# Two merge bases: main and the branch each merged the other.
+from "$B1"; g merge -q --no-ff "$OLD^" -m m1 2>/dev/null; from "$B0"; wr p1 1; P1=$(head_ p1); from "$B0"; wr p2 2; P2=$(head_ p2)
+from "$P1"; g merge -q --no-ff "$P2" -m c1; X1=$(g rev-parse HEAD); from "$P2"; g merge -q --no-ff "$P1" -m c2; wr new.py 'n = 1\n'; X2=$(head_ x2)
+
+FB="$(printf '```findings\nversion: 1\npr: 7\nhead: %s\npass: 2\nverdict: PASSED\ncounts: {critical: 0, warning: 1, note: 0}\nmandatory_units: []\nfindings:\n  - id: W1\n    severity: WARNING\n    file: new.py\n    line: 1\n    claim: "one"\n    status: open\n```' "$OLD")"
+# set_ <head> <tip> [label] [marker tail] [changes of base] [author]: the pull request as GitHub would give it.
+MARK="verdict=PASSED pass=2 critical=0 warning=1 note=0 model=m-1 tier=deep"
+set_() {
+  rm -rf "$FAKE_DIR"; mkdir -p "$FAKE_DIR"; : >"$FAKE_DIR/calls.log"; printf 'main %s %s\n' "$2" "${5:-0}" >"$FAKE_DIR/base-answer"
+  jq -n --arg h "$1" --arg l "${3:-review:pending}" --arg who "${6:-github-actions}" --arg b "<!-- adversarial-review: sha=$OLD ${4:-$MARK} -->
+
+report
+
+${BLOCK-$FB}" '{number:7,headRefOid:$h,headRefName:"feat",labels:($l|split(" ")|map({name:.})),state:"OPEN",isDraft:false,author:{login:"jony"},isCrossRepository:false,
+    comments:[{body:$b,author:{login:$who},createdAt:"2026-12-01T00:00:00Z"}]}' >"$FAKE_DIR/pr.json"; }
+run() { (cd "$R" && "$RC" carry 7) >"$W/out" 2>&1; r=$?; }
+n() { jq '.comments | length' "$FAKE_DIR/pr.json"; }
+last() { jq -r '.comments[-1].body' "$FAKE_DIR/pr.json"; }
+lab() { jq -r '[.labels[].name] | join(" ")' "$FAKE_DIR/pr.json"; }
+kept() { [ "$r" = 0 ] && [ "$(n)" = 2 ] && [ "$(lab)" = review:passed ]; }
+owed() { [ "$r" = "${2:-1}" ] && [ "$(n)" = 1 ] && [ "$(lab)" != review:passed ] && grep -qF -- "$1" "$W/out"; }
+
+set_ "$MERGED" "$B1"; run
+check "a merge of the base that touches nothing of the change keeps the verdict" kept
+check "the marker names the new head with the same pass, counts, model and tier" 'last | head -n 1 | grep -qxF "<!-- adversarial-review: sha=$MERGED verdict=PASSED pass=2 critical=0 warning=1 note=0 model=m-1 tier=deep -->"'
+check "the comment says that no review ran and names the reviewed head" 'last | grep -qF "no review ran at this head" && last | grep -qF "${OLD:0:12}" && last | grep -qF "Nobody checked whether what the base changed"'
+last >"$W/rep"; "$RC" findings-block --report "$W/rep" >"$W/fb.json" 2>/dev/null
+check "the findings block goes with it, at the new head" 'jq -e --arg h "$MERGED" ".header.head == \$h and .entries[0].id == \"W1\"" "$W/fb.json" >/dev/null'
+"$RC" status 7 >"$W/out" 2>&1; r=$?; python3 -I "$SRC/gate-pr-review-state.py" 7 >/dev/null 2>&1; r="$r$?"
+check "status and the gate accept the kept verdict" '[ "$r" = 00 ]'
+"$RC" budget 7 >"$W/out" 2>&1; r=$?
+check "no correction cycle is spent: the next pass is still 3" 'grep -q "^B_NEXT_PASS=3$" "$W/out"'
+jq -c '.comments[1].createdAt = "2026-12-06T00:00:00Z"' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; WATCH_NOW=2026-12-09T00:00:00Z "$RC" watch 7 >"$W/out" 2>&1; r=$?
+check "a watch counts its days from the review, not from the kept copy" 'grep -q "W_AGE_HOURS=192" "$W/out" && grep -q stop-age "$W/out"'
+run; check "run again at a kept head it writes nothing" '[ "$r" = 0 ] && [ "$(n)" = 2 ]'
+set_ "$REBASED" "$B1"; run; check "a rebase of the same change keeps the verdict" kept
+set_ "$REWORD" "$B1"; run; check "new commits with the same files and the same base keep it, and say so" 'kept && last | grep -qF "Only the commits changed"'
+export REVIEW_BLOCK_AT=warning; set_ "$MERGED" "$B1" review:pending "verdict=PASSED pass=1 critical=0 warning=0 note=3 block_at=warning"; run
+check "the setting goes into the kept marker" 'kept && last | head -n 1 | grep -qF "note=3 block_at=warning -->"'
+set_ "$MERGED" "$B1"; run; check "a verdict under another REVIEW_BLOCK_AT is not kept" 'owed "published under REVIEW_BLOCK_AT=critical"'; unset REVIEW_BLOCK_AT
+
+for x in "$EVIL|another content" "$INDENT|a change of indentation alone" "$MODE|a change of file mode" "$EXTRA|one more file"; do
+  set_ "${x%%|*}" "$B1"; run; check "${x#*|} in the merge -> a review is owed" 'owed "is not the one that was reviewed"'; done
+set_ "$N_SAME" "$T_SAME"; run; check "the base touched a file of the change -> a review is owed" 'owed "is not the one that was reviewed"'
+set_ "$N_CI" "$T_CI"; run; check "the base changed a mandatory-floor path -> a review is owed" 'owed "mandatory floor"'
+set_ "$N_RULE" "$T_RULE"; run; check "the base changed a rule file outside the floor -> a review is owed" 'owed "project rules (CONTRIBUTING.md)"'
+set_ "$HIDDEN" "$B1"; run; check "hidden text in a new commit message -> a review is owed" 'owed "hidden text"'
+set_ "$MERGED" "$B1" review:pending "$MARK" 1; run; check "a base that was changed or force-pushed -> a review is owed" 'owed "base was changed"'
+set_ "$X2" "$X1"; run; check "more than one merge base -> a review is owed" 'owed "no single merge base"'
+set_ "$OLD" "$B1"; run; check "a head at the verdict -> nothing to do" '[ "$r" = 0 ] && [ "$(n)" = 1 ]'
+set_ "$B0" "$B1"; run; check "a head without the change -> a review is owed" 'owed "is a review owed" || owed "a review is owed"'
+
+set_ "$MERGED" "$B1" review:pending "verdict=BLOCKED pass=2 critical=1 warning=0 note=0"; run; check "a BLOCKED verdict is never kept" 'owed "not PASSED"'
+set_ "$MERGED" "$B1" review:pending "verdict=PASSED pass=2"; run; check "a verdict with no counts is not kept" 'owed "no counts"'
+set_ "$MERGED" "$B1" review:pending "$MARK" 0 stranger; run; check "a verdict by a login that is not listed is not read" 'owed "newest verdict is none"'
+for l in review:fixing review:running review:blocked; do set_ "$MERGED" "$B1" "$l"; run; check "under $l nothing is kept" 'owed "the label is $l"'; done
+set_ "$MERGED" "$B1" "review:pending review:needs-human"; run; check "a pull request that waits for a person is not kept" 'owed "waits for a person"'
+set_ "$MERGED" "$B1"; jq -c '.state="MERGED"' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run; check "a closed pull request is left alone" 'owed "it is MERGED"'
+set_ "$MERGED" "$B1"; jq -c '.comments += [{body:"<!-- adversarial-review: sha='"$OLD"' verdict=PASSED pass=1 critical=0 warning=0 note=0 -->",author:{login:"github-actions"}}]' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run
+check "a newest verdict that is not the highest pass is not kept" '[ "$r" = 1 ] && [ "$(n)" = 2 ] && grep -q "highest pass is 2" "$W/out"'
+BLOCK=""; set_ "$MERGED" "$B1"; run; check "a verdict with no findings block is not kept" 'owed "no findings block"'
+BLOCK="$FB
+$FB"; set_ "$MERGED" "$B1"; run; check "a verdict with two findings blocks is not kept" 'owed "no findings block"'; unset BLOCK
+set_ "$MERGED" "$B1"; echo "$EVIL" >"$FAKE_DIR/late-head"; run; check "a push while it compared -> nothing is written" 'owed "head moved while"'
+set_ "$MERGED" "$B1"; rm "$FAKE_DIR/base-answer"; run; check "the base cannot be read -> 2, nothing written" 'owed "could not read the base" 2'
+set_ "$MERGED" ffffffffffffffffffffffffffffffffffffffff; run; check "a commit that is not in the clone -> 2, with the fetch to run" 'owed "git fetch origin main" 2'
+# One row per refusal that a mutant run found unwatched.
+set_ "$MERGED" "$B1"; REVIEW_BLOCK_AT=bogus run; check "a REVIEW_BLOCK_AT that is neither value -> refused" 'owed "REFUSED"'
+set_ "$MERGED" "$B1"; jq -c '.comments += [{id:"e1",body:"x",author:{login:"github-actions"}}]' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; echo e1 >"$FAKE_DIR/edited-ids"; echo "e1 stranger" >"$FAKE_DIR/edited-by"; run
+check "a trusted comment edited by another login -> nothing is kept" '[ "$r" = 1 ] && [ "$(n)" = 2 ] && grep -q "stranger" "$W/out" && grep -q "review is owed" "$W/out"'
+FULL="$OLD"; OLD="${FULL:0:12}"; set_ "$MERGED" "$B1"; run; check "a verdict that names a short commit is not kept" 'owed "short commit"'
+OLD="$REBASED"; set_ "$FULL" "$B1"; run; check "a head that starts from an older commit of the base -> a review is owed" 'owed "older commit of main"'
+from "$B1"; g commit -q --allow-empty -m e1; OLD=$(g rev-parse HEAD); g commit -q --allow-empty -m e2; E2=$(g rev-parse HEAD)
+set_ "$E2" "$B1"; run; check "a reviewed change that is empty is not kept" 'owed "reviewed change is empty"'; OLD="$FULL"
+g replace "$EVIL" "$MERGED"; set_ "$EVIL" "$B1"; run; check "a replacement ref of the clone does not stand in for the head" 'owed "is not the one that was reviewed"'; g replace -d "$EVIL" >/dev/null
+mkdir -p "$R/.git/info"; echo "$B1" >"$R/.git/info/grafts"; set_ "$MERGED" "$B1"; run; check "a clone with grafts -> 2, nothing written" 'owed "grafts" 2'; rm "$R/.git/info/grafts"
+echo "$B0" >"$R/.git/shallow"; set_ "$MERGED" "$B1"; run; check "a shallow clone -> 2, nothing written" 'owed "shallow" 2'; rm "$R/.git/shallow"
+set_ "$MERGED" "$B1" review:pending "$MARK" 0 other; REVIEW_MARKER_AUTHORS=other run; check "gh signed in as a login that is not listed -> refused" 'owed "not on REVIEW_MARKER_AUTHORS"'
+BLOCK="${FB%\`\`\`}$(head -c 60000 /dev/zero | tr '\0' '#')
+\`\`\`"; set_ "$MERGED" "$B1"; run; check "a findings block over the size of a comment is not kept" 'owed "too long to repeat"'; unset BLOCK
+set_ "$MERGED" "$B1"; REVIEW_MARKER_AUTHORS=, run; check "no listed login -> refused" 'owed "REFUSED"'
+set_ "$MERGED" "$B1"; (cd "$R" && "$RC" carry) >"$W/out" 2>&1; r=$?; check "no number -> usage, 2" 'owed "usage" 2'
+
+printf '%s\n' "${ROWS[@]}"; echo "TOTAL: $PASS passed, $FAIL failed"; [ "$FAIL" = 0 ] && [ "$PASS" -gt 0 ]

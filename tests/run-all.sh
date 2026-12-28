@@ -267,6 +267,7 @@ run_t0=$(date +%s)
 # The shared scripts run once, from the reviewer's copy: the cmp checks below fail when the fixer's
 # copy differs by one byte, so a second run of the same bytes adds time and no coverage.
 sharded 3 "review-cycle.sh and gate"             "${P}rev" bash "$HERE/fake-gh/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
+start "review-cycle.sh carry"                    bash "$HERE/carry/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "triage-pr.sh"                             env TEST_TAG="${P}run" bash "$HERE/fake-gh/triage/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "sweep-prs.sh"                             env TEST_TAG="${P}run" bash "$HERE/sweep/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
 # The longest suite, so it runs in parts side by side; every part name holds "push-guard", which --only matches.

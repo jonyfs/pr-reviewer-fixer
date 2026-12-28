@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The fake gh of tests/fake-gh, plus the one query `carry` makes: the live base, and whether the base ever changed.
+# base-answer  what the query answers (no file: the call fails); late-head  what the last read of the head answers.
+[ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
+case "$*" in
+  *PrCarryBase*) [ -f "$FAKE_DIR/base-answer" ] || exit 1; cat "$FAKE_DIR/base-answer"; exit 0 ;;
+  "pr view "*"--json headRefOid --jq .headRefOid") [ ! -f "$FAKE_DIR/late-head" ] || { cat "$FAKE_DIR/late-head"; exit 0; } ;;
+esac
+exec "$(cd "$(dirname "$0")/../../fake-gh/bin" && pwd)/gh" "$@"

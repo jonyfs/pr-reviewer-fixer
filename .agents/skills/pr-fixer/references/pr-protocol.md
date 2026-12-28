@@ -159,7 +159,7 @@ sections.
 |---|---|---|
 | `review:pending` | `review-cycle.sh stale`, after a push moves the head past the marker | Owed: no review at this head |
 | `review:running` | `review-cycle.sh start` | A review pass is in flight |
-| `review:passed` | `review-cycle.sh publish --verdict PASSED` | Marker at the head says PASSED |
+| `review:passed` | `review-cycle.sh publish --verdict PASSED`, or `carry` when the change is the same | Marker at the head says PASSED |
 | `review:blocked` | `review-cycle.sh publish --verdict BLOCKED` | Marker at the head says BLOCKED |
 | `review:fixing` | `review-cycle.sh fix <pr>` | A correction is in flight; the head is about to move |
 | `review:needs-human` | `review-cycle.sh halt`, only over `review:blocked`; withdrawn by `start` (which refuses while the BLOCKED verdict is still at the head), `fix`, `stale`, `extend` and any `publish` | The loop paused or stopped (budget spent, stop, or no answer) and a person has to decide |
@@ -397,6 +397,8 @@ python3 <skill folder>/scripts/pr-json.py <n> \
   `review:blocked`; `halt` only adds `review:needs-human`.
 - A fix push moves the head, so the reviewer publishes a new pass for it and the push counts as a
   cycle. A conflict-only merge counts too, because the head moved and a merge can change behaviour.
+  The one exception is `review-cycle.sh carry`: when the change is byte for byte the reviewed one, it repeats the PASSED
+  marker at the new head with the same `pass=`, so two markers may carry one pass number, and no cycle is spent.
   A re-run of a flaky check pushes nothing and counts as nothing.
 
 ## Writing artifacts

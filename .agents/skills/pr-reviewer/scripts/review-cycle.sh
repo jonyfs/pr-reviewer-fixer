@@ -91,6 +91,10 @@
 #                          truncated); see cmd_export_sarif
 #     stale [pr]           a marker-backed state whose head moved goes back to review:pending.
 #                          Refuses (exit 2) when REVIEW_MARKER_AUTHORS names no login.
+#     carry <pr>           keeps a PASSED verdict at a new head whose change is byte for byte the
+#                          reviewed one: the marker again, with the same pass, and a comment that
+#                          says no review ran. Exit 1 with the reason when a review is owed, 2 when
+#                          it could not read; see cmd_carry
 #     marker [file] [--author <login>]
 #                          reads one marker from a file or stdin
 #     REVIEW_BLOCK_AT=critical|warning (default critical) decides which findings block: `publish`
@@ -1449,6 +1453,122 @@ cmd_stale() {
         --add-label review:pending >/dev/null 2>&1 \
       && echo "#$NUMBER: head moved past ${MARKER_SHA:0:12} — $LABEL → review:pending"
   fi
+}
+
+# Keeps a PASSED verdict on a head whose change is provably the one that was reviewed: after a merge of the
+# base, a rebase or a reworded commit. No review runs, and the comment says so.
+#
+# WHAT "THE SAME CHANGE" IS. `git diff-tree -r --raw` from the merge base to the head, equal byte for byte
+# for the reviewed head and for this one. It names each path with its two modes and its two blob ids, so a base that
+# touched any file of the change, a conflict that was resolved, and a change of whitespace all differ.
+# `git patch-id` would not do: it ignores whitespace, which is meaning in Python and YAML.
+#
+# WHAT IT CANNOT SEE. The base may have changed code that this change calls. The text is the same and the
+# behaviour may not be; only the checks of the pull request can tell. That is why a base that moved on a path of the
+# mandatory floor, or in a file of project rules, is refused here and reviewed.
+#
+# The marker keeps the pass number, the counts, the model and the setting, so no correction cycle is spent, and the
+# findings block goes with it, since its lines are still true (the blobs are the same).
+# Exit 0 = kept; 1 = a review is owed, with the reason; 2 = could not read.
+cmd_carry() {
+  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor
+  case "$n" in ''|*[!0-9]*) echo "review-cycle: usage: review-cycle.sh carry <pr>" >&2; return 2 ;; esac
+  owed() { echo "#$n: a review is owed: $1"; return 1; }
+  marker_authors_ready || die "review-cycle: REFUSED. $NOT_READY_MSG"
+  block_at_ready || die "review-cycle: REFUSED. $BLOCK_AT_MSG, got '$REVIEW_BLOCK_AT'"
+  json="$(pr_json "$n")"; [ -n "$json" ] || { echo "review-cycle: could not read #$n: INCONCLUSIVE" >&2; return 2; }
+  parse "$json"
+  [ "$STATE" = OPEN ] || { owed "it is $STATE"; return 1; }
+  [ "${MARKER_FOREIGN_EDIT:--}" = - ] || { owed "$(foreign_msg)"; return 1; }
+  [ "$MARKER_VERDICT" = PASSED ] || { owed "the newest verdict is ${MARKER_VERDICT:-none}, not PASSED"; return 1; }
+  [ "$MARKER_PASS" = "$MARKER_MAX_PASS" ] || { owed "the newest verdict is pass $MARKER_PASS and the highest pass is $MARKER_MAX_PASS"; return 1; }
+  [ "$MARKER_CRITICAL" != - ] || { owed "the verdict carries no counts"; return 1; }
+  local at="$MARKER_BLOCK_AT"; [ "$at" = - ] && at=critical
+  [ "$at" = "${REVIEW_BLOCK_AT:-critical}" ] || { owed "the verdict was published under REVIEW_BLOCK_AT=$at"; return 1; }
+  [ -z "${HALTED:-}" ] || { owed "it waits for a person (review:needs-human)"; return 1; }
+  case " $LABEL " in *" review:fixing "*|*" review:running "*|*" review:blocked "*) owed "the label is $LABEL"; return 1 ;; esac
+  old="$MARKER_SHA"; new="$HEAD"
+  [ "${#old}" = 40 ] || { owed "the verdict names a short commit"; return 1; }
+  [ "$old" != "$new" ] || { echo "#$n: the verdict is already at the head ${new:0:12}"; return 0; }
+
+  # The live tip of the base (`baseRefOid` can lag behind it), and whether the pull request ever changed base: the marker
+  # does not record the base it was reviewed against, so a change of base at any time ends here.
+  base_json="$(gh api graphql -f query='query PrCarryBase($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){baseRef{name target{oid}} timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,BASE_REF_FORCE_PUSHED_EVENT]){totalCount}}}}' \
+      -F owner='{owner}' -F repo='{repo}' -F number="$n" --jq '.data.repository.pullRequest | "\(.baseRef.name) \(.baseRef.target.oid) \(.timelineItems.totalCount)"' 2>/dev/null)" || base_json=""
+  [[ "$base_json" =~ ^[^\ ]+\ [0-9a-f]{40}\ [0-9]+$ ]] || { echo "review-cycle: could not read the base of #$n: INCONCLUSIVE" >&2; return 2; }
+  [ "${base_json##* }" = 0 ] || { owed "its base was changed or force-pushed"; return 1; }
+  tip="${base_json#* }"; tip="${tip%% *}"; base="${base_json%% *}"
+
+  # Replacement refs and grafts of this clone would answer for another history: the first are ignored, the second refused.
+  local -x GIT_NO_REPLACE_OBJECTS=1
+  [ ! -s "$(git rev-parse --git-path info/grafts 2>/dev/null)" ] || { echo "review-cycle: this clone has grafts, so its history is not the real one: INCONCLUSIVE" >&2; return 2; }
+  for a in "$tip" "$old" "$new"; do
+    git cat-file -e "$a^{commit}" 2>/dev/null \
+      || { echo "review-cycle: ${a:0:12} is not in this clone: git fetch origin $base refs/pull/$n/head $old, then run carry again. INCONCLUSIVE" >&2; return 2; }
+  done
+  [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] || { echo "review-cycle: this clone is shallow, so the merge base is not known: INCONCLUSIVE" >&2; return 2; }
+  mbo="$(git merge-base --all "$tip" "$old" 2>/dev/null)"; mbn="$(git merge-base --all "$tip" "$new" 2>/dev/null)"
+  [[ "$mbo" =~ ^[0-9a-f]{40}$ && "$mbn" =~ ^[0-9a-f]{40}$ ]] || { owed "there is no single merge base with $base"; return 1; }
+  git merge-base --is-ancestor "$mbo" "$mbn" 2>/dev/null || { owed "the new head starts from an older commit of $base"; return 1; }
+  a="$(git diff-tree -r --raw --no-abbrev --no-renames "$mbo" "$old" --)" && b="$(git diff-tree -r --raw --no-abbrev --no-renames "$mbn" "$new" --)" \
+    || { echo "review-cycle: git could not compare the two changes: INCONCLUSIVE" >&2; return 2; }
+  [ -n "$a" ] || { owed "the reviewed change is empty"; return 1; }
+  [ "$a" = "$b" ] || { owed "the change is not the one that was reviewed at ${old:0:12}"; return 1; }
+
+  if [ "$mbo" != "$mbn" ]; then
+    floor="$(bash "$(dirname "$0")/path-floor.sh" "$mbo" "$mbn" 2>/dev/null)" || { echo "review-cycle: could not read what $base changed: INCONCLUSIVE" >&2; return 2; }
+    [ -z "$floor" ] || { owed "$base changed a path of the mandatory floor (${floor%%$'\n'*})"; return 1; }
+    hits="$(git diff-tree -r --name-only --no-renames "$mbo" "$mbn" -- | grep -iE '(^|/)(contributing|conventions|constitution)[^/]*$' | head -n 1)"
+    [ -z "$hits" ] || { owed "$base changed a file of project rules ($hits)"; return 1; }
+  fi
+
+  publisher_on_list
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/carry.XXXXXXXX")" || die "review-cycle: could not make a temporary folder"
+  # What is new and unread is the commit messages: the files are the ones that were reviewed.
+  python3 -I "$(dirname "$0")/scan-hidden.py" --commits "$mbn" "$new" >"$dir/hidden.json" 2>/dev/null; hits=$?
+  if [ "$hits" != 0 ]; then rm -rf "$dir"
+    [ "$hits" = 1 ] && { owed "a commit message holds hidden text"; return 1; }
+    echo "review-cycle: could not scan the commit messages: INCONCLUSIVE" >&2; return 2
+  fi
+  local model_part="" block_part="" label_rm
+  [ "$MARKER_MODEL" != - ] && model_part=" model=$MARKER_MODEL tier=$MARKER_TIER"
+  [ "$at" = warning ] && block_part=" block_at=warning"
+  body="$dir/body.md"
+  # The findings block of the newest marker comment by a listed login, with its `head:` moved. No block, or more than one, is a
+  # verdict the other scripts could not read, so it is not kept.
+  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+    const {C_ALLOW,C_OLD,C_NEW}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=/^\s*<!--\s*adversarial-review:\s*sha=([0-9a-f]{7,40})\s/i;
+    let b=null;for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
+      const m=re.exec(c.body||"");if(m)b=m[1].toLowerCase()===C_OLD?c.body:null;}
+    const L=(b||"").replace(/\r\n/g,"\n").split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
+    if(o.length!==1)process.exit(1);
+    const e=L.findIndex((x,i)=>i>o[0]&&x==="```"),blk=L.slice(o[0],e+1),h=blk.filter(x=>/^head:/.test(x));
+    if(e<0||h.length!==1)process.exit(1);
+    process.stdout.write(blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
+    || { rm -rf "$dir"; owed "the verdict has no findings block to keep"; return 1; }
+  { printf '<!-- adversarial-review: sha=%s verdict=PASSED pass=%s critical=%s warning=%s note=%s%s%s -->\n\n' \
+      "$new" "$MARKER_PASS" "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$model_part" "$block_part"
+    printf '🤖 **Written by pr-reviewer** · pass %s, kept · head `%s`\n\n' "$MARKER_PASS" "${new:0:12}"
+    printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: no review ran at this head\n\n' "${old:0:12}"
+    printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "${old:0:12}"
+    if [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
+    else printf 'The base `%s` moved from `%s` to `%s` and did not touch those files.\n\nNobody checked whether what the base changed affects this change. The checks of this pull request are what covers that.\n\n' "$base" "${mbo:0:12}" "${mbn:0:12}"; fi
+    printf 'The report is the comment of pass %s. Its findings block, repeated for the scripts:\n\n' "$MARKER_PASS"
+    cat "$dir/block"; } >"$body"
+  if [ "$(wc -c <"$body")" -gt 60000 ]; then rm -rf "$dir"; owed "the findings block is too long to repeat"; return 1; fi
+  # The head is read again right before the write: a push in between makes this about another commit.
+  a="$(gh pr view "$n" --json headRefOid --jq .headRefOid 2>/dev/null)"
+  [ "$a" = "$new" ] || { rm -rf "$dir"; owed "the head moved while it was compared"; return 1; }
+  gh pr comment "$n" --body-file - <"$body" >/dev/null || { rm -rf "$dir"; die "review-cycle: could not post the marker on #$n"; }
+  rm -rf "$dir"
+  label_rm="$(remove_states_except review:passed)"
+  # shellcheck disable=SC2086
+  gh pr edit "$n" --add-label review:passed $label_rm >/dev/null \
+    || die "review-cycle: marker posted but the label did not move on #$n; run review-cycle.sh ensure-labels, then move the label to review:passed"
+  echo "#$n → review:passed, pass $MARKER_PASS kept from ${old:0:12} at ${new:0:12}: the change is the same, no review ran"
+  audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER"
+  rerun_gate_failures "$new" "$n"
+  return 0
 }
 
 # **A report is posted to a place other people read, so it is screened before it leaves.** A token
@@ -3048,12 +3168,13 @@ cmd_watch() {
   if [ "${MARKER_MAX_PASS:-0}" -ge "$hard" ]; then
     watch_say stop-passes "the highest pass is ${MARKER_MAX_PASS}, the ceiling is $hard: a person decides"; return 0
   fi
-  at="$(printf '%s' "$json" | P_ALLOW="$(marker_authors)" P_SHA="$MARKER_SHA" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let at="";try{
-    const p=JSON.parse(s),allow=(process.env.P_ALLOW||"").split(",").filter(Boolean),sha=process.env.P_SHA;
-    const re=/^[ \t\n\r\f\v]*<!--[ \t\n\r\f\v]*adversarial-review:[ \t\n\r\f\v]*sha=([0-9a-f]{7,40})[ \t\n\r\f\v]+verdict=PASSED[ \t\n\r\f\v]/;
+  # The first marker of this pass: `carry` repeats a verdict at a later head, and that must not start the days again.
+  at="$(printf '%s' "$json" | P_ALLOW="$(marker_authors)" P_PASS="$MARKER_PASS" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let at="";try{
+    const p=JSON.parse(s),allow=(process.env.P_ALLOW||"").split(",").filter(Boolean),pass=process.env.P_PASS;
+    const re=/^[ \t\n\r\f\v]*<!--[ \t\n\r\f\v]*adversarial-review:[ \t\n\r\f\v]*sha=([0-9a-f]{7,40})[ \t\n\r\f\v]+verdict=PASSED[ \t\n\r\f\v]+pass=(\d+)/;
     for(const c of (p.comments||[])){const who=String((c&&c.author&&c.author.login)||"").toLowerCase();
       if(!allow.includes(who))continue;const m=re.exec((c&&c.body)||"");
-      if(m&&m[1].toLowerCase()===sha&&c.createdAt&&Date.parse(c.createdAt)>0&&(!at||Date.parse(c.createdAt)>Date.parse(at)))at=c.createdAt;}
+      if(m&&m[2]===pass&&c.createdAt&&Date.parse(c.createdAt)>0&&(!at||Date.parse(c.createdAt)<Date.parse(at)))at=c.createdAt;}
     }catch(e){}process.stdout.write(at);});' 2>/dev/null)" || at=""
   if [ -z "$at" ]; then echo "watch: the PASSED marker has no readable time, so 7 days cannot be counted: INCONCLUSIVE" >&2; return 2; fi
   hours="$(WATCH_AT="$at" WATCH_NOW_V="${WATCH_NOW:-}" node -e 'const n=process.env.WATCH_NOW_V?Date.parse(process.env.WATCH_NOW_V):Date.now();const a=Date.parse(process.env.WATCH_AT);
@@ -3293,12 +3414,13 @@ case "${1:-status}" in
   export-audit) shift || true; cmd_export_audit "$@" ;;
   export-sarif) shift || true; cmd_export_sarif "$@" ;;
   stale)   shift || true; cmd_stale   "${1:-}" ;;
+  carry)   shift || true; cmd_carry   "${1:-}" ;;
   marker)  shift || true; cmd_marker  "$@" ;;
   publish) shift || true; cmd_publish "$@" ;;
   lint-report) shift || true; cmd_lint_report "$@" ;;
   findings-block) shift || true; cmd_findings_block "$@" ;;
   screen)  shift || true; cmd_screen  "$@" ;;
   ensure-labels) shift || true; cmd_ensure_labels ;;
-  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|unfix|halt|budget|extend|export-audit|export-sarif|stale|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
+  *) die "usage: review-cycle.sh {status|next|wait-head|debt|start|fix|unfix|halt|budget|extend|export-audit|export-sarif|stale|carry|marker|publish|lint-report|findings-block|screen|ensure-labels|preflight|watch|deliver-check|delta|base-scanner} [pr]; wait-head takes <pr> [sha]; preflight and deliver-check take [base]" ;;
 esac
 fi

@@ -4,6 +4,21 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.44.0
+
+A PASSED verdict can survive a push that did not change the change.
+
+- **`review-cycle.sh carry <pr>`** repeats a PASSED marker at the new head after a merge of the base, a rebase or a reworded
+  commit. The change must be byte for byte the reviewed one: the same paths, modes and contents, before and after. The
+  comment says that no review ran and names the reviewed commit. The pass number stays, so no correction cycle is spent.
+- It refuses, and a review is owed, when the base touched a file of the change, a path of the mandatory floor or a file of
+  project rules, when the pull request ever changed its base, when a commit message holds hidden text, and in every case
+  it cannot read. A BLOCKED verdict is never kept.
+- **It cannot see whether the base changed code that the change calls.** Only the checks of the pull request cover that.
+- The gate and the marker format did not change. The loop tries `carry` once in step 1.
+- `review-cycle.sh watch` counts its 7 days from the first marker of the pass, so a kept verdict does not extend a watch.
+- `BASELINE.md` says why the recorded lens runs no longer re-score to the published figures (PR 215 P1).
+
 ## 0.43.0
 
 A project can keep rules for the review only, in a `REVIEW.md` at its root.
