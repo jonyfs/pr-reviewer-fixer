@@ -177,6 +177,12 @@ named was checked against `main`.
 - Accepted by design: PR 212 N3. `sweep-prs.sh` reads a list of exactly 1000 as cut, since GitHub stops a search there. The two
   numbers stand side by side in the script and change together.
 
+## Update on 2026-12-28
+
+- The held-out sample of the study (S2) has been used, by the independent verifier (S67):
+  [evals/2026-12-28-independent-verifier.md](evals/2026-12-28-independent-verifier.md). The verifiers refuted nothing, so the
+  stage is dropped. Item 21 of the reviewer's catalog still names that sample; a new attempt needs a new one.
+
 ## How to use this list
 
 Settings (branch protection, the required `review-gate` check) need someone with admin rights on the repository. Checks on real GitHub (the `gh run watch` behaviour, the rendering of the verdict comment, the fetch of feedback with each role) need one run by a person. Validating the golden cases is `golden.py mark-validated` by a person; an agent never runs it.
