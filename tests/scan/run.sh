@@ -251,9 +251,11 @@ for l in 'git @ -q "$R"' 'g @ -q -b main && echo x' 'git -C "$R" @ -q; true || t
          'gt @ -q --bare "$R" || exit 0' 'X="$(git @ -q)"' 'git @ "$R"' 'git @ /tmp/r' 'git @ ./r' 'git @ repo' 'git -C "$R" @ repo' \
          'git @ >/dev/null' 'git @ 2>/dev/null' 'git @ -q "$R"; cd "$R" || exit 1' 'mkdir -p "$R" || exit 1; git @ -q "$R"' \
          'git @ -q a || exit 1; git @ -q b' 'git @ -q a; git @ -q b || exit 1' 'git @ -q | cat || exit 1' 'git @ -q & wait || exit 1' \
-         'git @ -q  # || exit 1' '{ git @ -q; cd "$R"; } || exit 1'; do
+         'git @ -q  # || exit 1' '{ git @ -q; cd "$R"; } || exit 1' 'x; git @ repo' 'x && git @ repo' 'x | git @ repo' '( git @ repo )' \
+         '{ git @ repo; }' 'git -c a=b @ repo' 'git @ Repo' 'git @ 2' 'git @ _r' 'git @' 'git @; x' 'git @ & x' 'git @ | x' '(git @)' 'git @ $R' \
+         'git @ -q || { echo no; }; exit 1' 'git @ a; git @ b' 'git @ -q && exit 1'; do
   { sh_ok; printf '%s\n' "${l//@/init}"; } >"$F/tests/a/b/run.sh"
-  tok; check "stop check: $l -> exit 1, named with its line" eval '[ $r = 1 ] && has_whole "== tests/a/b/run.sh:3 goes on when its git init fails; end that line with: || exit 1"'
+  tok; check "stop check: $l -> exit 1, named with its line" eval '[ $r = 1 ] && has_whole "== tests/a/b/run.sh:3 goes on when its git init fails; end that line with: || exit 1" && [ "$(grep -c "goes on" "$W/out")" = 1 ]'
 done
 for l in 'git @ -q "$R" || exit 1  # why' 'g @ -q || { echo "no repository"; exit 1; }' '{ cd "$R" && git @ -q; } || exit 1; echo x' \
          '  # a git @ -q in a comment' 'echo "a git @ that fails"' 'g -c @.defaultBranch=main status' \
@@ -262,6 +264,9 @@ for l in 'git @ -q "$R" || exit 1  # why' 'g @ -q || { echo "no repository"; exi
   { sh_ok; printf '%s\n' "${l//@/init}"; } >"$F/tests/a/b/run.sh"
   tok; check "stop check: $l -> exit 0" eval '[ $r = 0 ] && has "read 3 suites"'
 done
+rm -f "$F/tests/a/b/run.sh"
+l='git @ -q "$R"'; { sh_ok; printf 'echo "\351"\n%s\n' "${l//@/init}"; } >"$F/tests/a/b/run.sh"
+tok; check "stop check: a byte that is not UTF-8 does not end the read -> exit 1 (PR 212 N5)" eval '[ $r = 1 ] && has "tests/a/b/run.sh:4 goes on"'
 rm -f "$F/tests/a/b/run.sh"
 { py_ok; echo 'git @ -q "$R"' | sed 's/@/init/'; } >"$F/tests/a/t.py"
 tok; check "stop check: a t.py is not read -> exit 0" eval '[ $r = 0 ] && has "read 2 suites"'

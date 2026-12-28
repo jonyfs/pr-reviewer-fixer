@@ -183,7 +183,7 @@ for C in "$X/t" "$X/a:b"; do
   stops tests/proof-check/run.sh 2  # it tries a second form of the command before it stops
   INITN=2 stops tests/fix-ledger/run.sh 2  # its second repository (PR 208 N8)
 done
-IC="$(sed -n "s/^INITCALL='\(.*\)'\$/\1/p" "$ROOT/tests/run-all.sh")"
+IC="$(sed -n "s/^INIT[CW][A-Z]*='\(.*\)'\$/\1/p" "$ROOT/tests/run-all.sh" | paste -sd '|' -)"
 ( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- tests | grep -E '/(run\.sh|[^/]*selftest\.sh|t\.py)$' \
     | xargs grep -lE -- "$IC|\"init\"" | sed 's,^tests/,,' | sort ) >"$X/have"
 printf '%s\n' "${RUNS[@]}" "${NOTRUN[@]}" proof-check/run.sh | sort >"$X/named"

@@ -98,10 +98,12 @@ model_key_scan() {
 # So a bash suite's line that makes a repository ends in `|| exit 1`, or `|| { ...; exit 1; }` (PR 208 N10). Each `init` of a line
 # needs a stop its own failure reaches: no `;`, `|` or `&` between the two (PR 212 W4). The limits: one line is read at a time;
 # an exit inside $( ) leaves only that; `init || x || exit 1` passes, as x may be a second way to make the repository; a folder
-# name in single quotes is not seen; `if ! git init; then exit 1; fi` is refused, so write the short form; and a t.py is not
-# read: its helper runs git with check=True.
+# name in single quotes or with `~` is not seen, nor is a bare one after a shell word (`then git init r`), an assignment or an option
+# of git other than -C and -c; an exit inside `|| { x || exit 1; }` counts, though x may succeed; another way to stop (`if ! git
+# init; then exit 1; fi`, `|| return 1`, a stop on the next line) is refused, so write the short form; and a t.py is not read:
+# its helper runs git with check=True.
 INITWORD='(^|[;&|({])[[:space:]]*[^[:space:]]+([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+init[[:space:]]+[A-Za-z0-9_]'
-INITCALL='[[:space:]]init([[:space:]]+[-"$./]|[[:space:]]*($|[;&|)]|[0-9]*>))'
+INITCALL='[[:space:]]init([[:space:]]+[-"$./]|[[:space:]]*($|[;&|)>]))'
 INITSTOP='^([^;|&#]|&&|[|][|]|>&|&>|; *[}])*[|][|] *([{][^}]*)?exit [1-9]'
 # has_line <text> <file>: a line of the file is the text, alone or with a space or a tab after it (a comment, for example).
 has_line() { awk -v t="$1" 'index($0 " ", t " ") == 1 || index($0, t "\t") == 1 { f = 1; exit } END { exit !f }' "$2" 2>/dev/null; }
@@ -124,7 +126,7 @@ token_scan() {
     case "$f" in *.py) continue ;; esac
     while IFS= read -r at; do
       echo "== $f:$at goes on when its git init fails; end that line with: || exit 1"; fail=1
-    done < <(awk -v c="$INITCALL|$INITWORD" -v s="$INITSTOP" '!/^[[:space:]]*#/ { l = $0
+    done < <(LC_ALL=C awk -v c="$INITCALL|$INITWORD" -v s="$INITSTOP" '!/^[[:space:]]*#/ { l = $0
       while (match(l, c)) { m = substr(l, RSTART, RLENGTH); sub(/^.*[[:space:]]init/, "", m); l = m substr(l, RSTART + RLENGTH)
         if (l !~ s) { print NR; break } } }' "$ROOT/$f" 2>/dev/null)
   done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- tests)
