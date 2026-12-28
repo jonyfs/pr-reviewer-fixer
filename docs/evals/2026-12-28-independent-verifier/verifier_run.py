@@ -116,7 +116,7 @@ def split(a):
     for g, folders in enumerate(GROUPS, 1):
         seen, sent = set(), 0
         for folder in folders:
-            for alias in sorted(os.listdir(os.path.join(a.blind, folder))):
+            for alias in sorted(n for n in os.listdir(os.path.join(a.blind, folder)) if n in amap):  # a reviewer may leave a helper file
                 case = amap[alias]
                 base = case[:-5] if case.endswith("-twin") else case
                 if base in seen:
