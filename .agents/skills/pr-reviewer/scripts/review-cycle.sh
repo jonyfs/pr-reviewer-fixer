@@ -1557,25 +1557,26 @@ cmd_carry() {
   [ "$at" = warning ] && block_part=" block_at=warning"
   body="$dir/body.md"
   # The findings block of the newest marker comment by a listed login, with its `head:` moved. No block, or more than one, is a
-  # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read: the oldest PASSED
-  # marker of the pass, since `$old` may itself be a head where the verdict was kept. MARKER_RE is the form `parse` reads.
-  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_PASS="$MARKER_PASS" C_RE="$MARKER_RE" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
-    const {C_ALLOW,C_OLD,C_NEW,C_PASS,C_RE}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=new RegExp("^[ \\t\\n\\r\\f\\v]*"+C_RE,"i");
-    let b=null,rev="";for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
-      const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;
-      if(!rev&&m[1].length===40&&m[2].toUpperCase()==="PASSED"&&Number(m[3])===Number(C_PASS))rev=m[1].toLowerCase();}
-    const L=(b||"").replace(/\r\n/g,"\n").split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
+  # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read. When that
+  # comment is itself a kept copy, its opening names the commit; otherwise it is `$old`. MARKER_RE is the form `parse` reads.
+  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_RE="$MARKER_RE" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+    const {C_ALLOW,C_OLD,C_NEW,C_RE}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=new RegExp("^[ \\t\\n\\r\\f\\v]*"+C_RE,"i");
+    let b=null;for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
+      const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;}
+    b=(b||"").replace(/\r\n/g,"\n");
+    const k=/^<!--[^>]*-->\n\n🤖 [^\n]* · pass \d+, kept · [^\n]*\n\n> \[!NOTE\]\n> [^\n]*\n\nThe change is [^\n]*? reviewed at `([0-9a-f]{12,40})`/.exec(b);
+    const L=b.split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
     if(o.length!==1)process.exit(1);
     const e=L.findIndex((x,i)=>i>o[0]&&x==="```"),blk=L.slice(o[0],e+1),h=blk.filter(x=>/^head:/.test(x));
     if(e<0||h.length!==1)process.exit(1);
-    process.stdout.write((rev||C_OLD)+"\n"+blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
+    process.stdout.write((k?k[1]:C_OLD)+"\n"+blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
     || { rm -rf "$dir"; owed "the verdict has no findings block to keep"; return 1; }
   rev="$(head -n 1 "$dir/block")"
   { printf '<!-- adversarial-review: sha=%s verdict=PASSED pass=%s critical=%s warning=%s note=%s%s%s -->\n\n' \
       "$new" "$MARKER_PASS" "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$model_part" "$block_part"
     printf '🤖 **Written by pr-reviewer** · pass %s, kept · head `%s`\n\n' "$MARKER_PASS" "${new:0:12}"
     printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: no review ran at this head\n\n' "${rev:0:12}"
-    printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "${rev:0:12}"
+    printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "$rev"
     [ "$rev" = "$old" ] || printf 'The verdict had already been kept, last at `%s`. ' "${old:0:12}"
     if [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
     else printf 'The base `%s` moved from `%s` to `%s` and did not touch those files.\n\nNobody checked whether what the base changed affects this change. The checks of this pull request are what covers that.\n\n' "$base" "${mbo:0:12}" "${mbn:0:12}"; fi
