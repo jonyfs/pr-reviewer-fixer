@@ -1918,6 +1918,23 @@ check "base-scanner: prints a folder with the scanner, the script and the gate (
 check "base-scanner: a base that is not fetched is refused (exit 1)" eval '[ $r = 1 ]'
 (cd "$BS/.agents" && "$RCABS" base-scanner main >"$W/bs-sub.out" 2>&1); r=$?
 check "base-scanner: run from a subfolder still finds the base's scripts (exit 0)" eval '[ $r = 0 ] && [ -f "$(head -n 1 "$W/bs-sub.out")/scan-hidden.py" ]'
+# base-scanner in a project install: the scripts sit under .claude/skills/ and the installed copy is the one that runs.
+# Either skill's copy prints the base's pr-reviewer scripts, never the working tree's.
+for sk in pr-reviewer pr-fixer; do
+  BI="$W/bs-installed-$sk"; rm -rf "$BI"; mkdir -p "$BI/.claude/skills/pr-reviewer/scripts" "$BI/.claude/skills/$sk/scripts"
+  git -C "$BI" init -q -b main || exit 1
+  for d in pr-reviewer "$sk"; do
+    for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BI/.claude/skills/$d/scripts/"; done
+  done
+  git -C "$BI" add -A && git -C "$BI" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BI" update-ref refs/remotes/origin/main HEAD
+  echo "# local edit" >>"$BI/.claude/skills/pr-reviewer/scripts/scan-hidden.py"
+  (cd "$BI" && ".claude/skills/$sk/scripts/review-cycle.sh" base-scanner main >"$W/bsi.out" 2>&1); r=$?
+  BSI="$(head -n 1 "$W/bsi.out" 2>/dev/null)"
+  check "base-scanner: the installed $sk copy prints the base's scripts (exit 0)" eval '[ $r = 0 ] && [ -f "$BSI/review-cycle.sh" ] && ! grep -q "^# local edit" "$BSI/scan-hidden.py"'
+done
+git -C "$BI" update-ref refs/remotes/origin/bare "$(git -C "$BI" -c user.name=t -c user.email=t@example.com commit-tree -m empty "$(git -C "$BI" hash-object -t tree -w /dev/null)")"
+(cd "$BI" && .claude/skills/pr-fixer/scripts/review-cycle.sh base-scanner bare >/dev/null 2>&1); r=$?
+check "base-scanner: a base with no scripts folder is refused (exit 1)" eval '[ $r = 1 ]'
 # delta (item 6): with no earlier verdict the pass is a full review, said plainly
 part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'

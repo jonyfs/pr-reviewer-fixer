@@ -3343,8 +3343,17 @@ cmd_delta() {
 # by changing the scanner it is checked with. Read-only: it writes only the folder it prints, under the system temp
 # folder, and the path is the last line of output.
 cmd_base_scanner() {
-  local base="${1:-main}" dir mode type sha name
+  local base="${1:-main}" dir mode type sha name here src=".agents/skills/pr-reviewer/scripts"
   git rev-parse --verify -q "origin/$base^{commit}" >/dev/null || die "review-cycle: origin/$base is not fetched: git fetch origin $base"
+  # The scripts may be installed outside .agents/skills (.claude/skills, say): when this copy sits in a skill folder of
+  # the checkout, the pr-reviewer beside it is the one to read from the base. git names the folder, so a path reached
+  # through a link compares right. A base without it keeps the default.
+  here="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-prefix 2>/dev/null)" || here=""
+  case "$here" in
+    */pr-reviewer/scripts/|*/pr-fixer/scripts/)
+      here="${here%/*/scripts/}/pr-reviewer/scripts"
+      git cat-file -e "origin/$base:$here" 2>/dev/null && src="$here" ;;
+  esac
   dir="$(mktemp -d "${TMPDIR:-/tmp}/base-scanner-XXXXXXXX")" || die "review-cycle: cannot make a folder"
   mkdir -p "$dir/scripts"
   # Every file of the base's scripts folder, with its mode: the helpers (pr-json.py, path-floor.sh) and the execute bit
@@ -3355,7 +3364,7 @@ cmd_base_scanner() {
     git cat-file blob "$sha" >"$dir/scripts/$name" 2>/dev/null \
       || die "review-cycle: origin/$base: $name cannot be read; no copy printed (the partial folder $dir is left to the system)"
     [ "$mode" = 100755 ] && chmod 755 "$dir/scripts/$name"
-  done < <(git ls-tree --full-tree "origin/$base" .agents/skills/pr-reviewer/scripts/ 2>/dev/null)
+  done < <(git ls-tree --full-tree "origin/$base" "$src/" 2>/dev/null)
   [ -f "$dir/scripts/scan-hidden.py" ] && [ -f "$dir/scripts/review-cycle.sh" ] \
     || die "review-cycle: origin/$base has no pr-reviewer scripts folder to copy"
   echo "$dir/scripts"
