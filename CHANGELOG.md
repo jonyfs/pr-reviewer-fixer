@@ -4,6 +4,15 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.44.1
+
+`carry` names the commit the review read in one more case.
+
+- **`review-cycle.sh carry` takes the reviewed commit from the verdict it keeps**, not from the oldest marker of the pass. When
+  two sessions published a PASSED verdict for one pass at different commits, it named the older one, which it had not compared
+  (PR 217 N8). The comment now gives that commit id in full.
+- Tests cover a marker quoted inside a comment and a marker in another letter case (PR 217 N9).
+
 ## 0.44.0
 
 A PASSED verdict can survive a push that did not change the change.
