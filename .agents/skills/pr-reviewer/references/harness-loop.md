@@ -69,7 +69,8 @@ until it is the commit you pushed, and exits 3 if it never is. Then say so and r
 **A push that did not change the change.** After a merge of the base, a rebase or a reworded commit, `stale` retires a PASSED
 verdict although the reviewed files may be the same. `review-cycle.sh carry <pr>` keeps the verdict when they are: each path
 of the change has the same mode and the same content, before and after, as at the reviewed head. It publishes the PASSED
-marker again at the new head, with the same pass number, and the comment says that no review ran. It reads this clone,
+marker again at the new head, with the same pass number, and the comment says that no review ran (or that the
+head is the reviewed commit again). It reads this clone,
 so fetch the base, the head and the reviewed commit first. Exit 0: kept, or already at the head (it then moves a label that an earlier run left behind). Exit 1: it prints why a review is owed. Exit 2: it could
 not read, which is never "kept": a review is owed. It never keeps a BLOCKED verdict, nor one after the base changed a path of the mandatory floor or a
 file of project rules. It cannot see whether the base changed code that this change calls: the pull request's checks cover
