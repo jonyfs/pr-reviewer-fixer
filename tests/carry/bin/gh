@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 # The fake gh of tests/fake-gh, plus the one query `carry` makes: the live base, and whether the base ever changed.
-# base-answer  what the query answers (no file: the call fails); late-head  what the last read of the head answers.
+# base-tip     the commit of the base (no file: the call fails). events  the timeline of the pull request, one type a line.
+# late-head    what the last read of the head answers. fail-comment, fail-edit  that write fails.
+# The query is answered as GitHub does: `totalCount` is the whole timeline, `filteredCount` only the types it asked for, and
+# the caller's own --jq runs over the JSON.
 [ "${GH_TOKEN:-}" = fake-gh ] || { echo "fake gh: export GH_TOKEN=fake-gh in the suite" >&2; exit 97; }
 case "$*" in
-  *PrCarryBase*) [ -f "$FAKE_DIR/base-answer" ] || exit 1; cat "$FAKE_DIR/base-answer"; exit 0 ;;
+  *PrCarryBase*)
+    [ -f "$FAKE_DIR/base-tip" ] || exit 1
+    q=""; f=""; prev=""; for a in "$@"; do case "$a" in query=*) q="$a" ;; esac; [ "$prev" != --jq ] || f="$a"; prev="$a"; done
+    types="$(sed -n 's/.*itemTypes:\[\([A-Z_,]*\)\].*/\1/p' <<<"$q")"
+    jq -nr --arg tip "$(cat "$FAKE_DIR/base-tip")" --arg t "$types" --rawfile e "$FAKE_DIR/events" '($e | split("\n") | map(select(. != ""))) as $all
+      | {data:{repository:{pullRequest:{baseRef:{name:"main",target:{oid:$tip}},timelineItems:{totalCount:($all|length),
+          filteredCount:([$all[] | select(. as $x | $t | split(",") | index($x))] | length)}}}}} | '"$f"
+    exit ;;
   "pr view "*"--json headRefOid --jq .headRefOid") [ ! -f "$FAKE_DIR/late-head" ] || { cat "$FAKE_DIR/late-head"; exit 0; } ;;
+  "pr comment "*) [ ! -f "$FAKE_DIR/fail-comment" ] || exit 1 ;;
+  "pr edit "*) [ ! -f "$FAKE_DIR/fail-edit" ] || exit 1 ;;
 esac
 exec "$(cd "$(dirname "$0")/../../fake-gh/bin" && pwd)/gh" "$@"

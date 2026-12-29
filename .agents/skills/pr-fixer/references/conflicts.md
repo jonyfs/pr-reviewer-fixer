@@ -159,7 +159,9 @@ one line and no `|`.
 
 ## After the merge push
 
-A merge push always owes a review, and the fixer never reviews its own merge.
+A merge push always owes a review, and the fixer never reviews its own merge. The one exception is `review-cycle.sh carry`,
+which the loop tries first: it keeps a PASSED verdict only when the change is byte for byte the reviewed one, and a resolved
+conflict never is.
 
 - **Dispatched by the review loop agent**: return after the closure comment; the loop agent starts
   again at step 1 of [harness-loop.md](harness-loop.md). A fresh-context sub-agent never takes the

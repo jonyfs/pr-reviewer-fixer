@@ -146,7 +146,8 @@ trap 'rm -f "$tmp" "$meta"' EXIT
 case "$mode" in
   git)
     # --no-renames lists a rename as a deletion and an addition, so both paths are judged.
-    git diff --no-renames --name-only -z "$base...$head" -- >"$tmp" 2>/dev/null \
+    # `ignore = all` in .gitmodules, which the change can add, would hide a moved submodule.
+    git diff --no-renames --ignore-submodules=none --name-only -z "$base...$head" -- >"$tmp" 2>/dev/null \
       || die2 "git could not list the paths of $base...$head (fetch both commits first)" ;;
   files)
     [ -r "$file" ] && [ -f "$file" ] || die2 "cannot read the file list $file"

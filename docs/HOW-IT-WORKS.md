@@ -25,7 +25,8 @@ person must make.
 After any push of a merge, the reviewer runs again on the new head and reads the whole diff. When
 the review loop dispatched the merge, the loop goes on from its first step; when a person ran
 `/pr-fixer` on a conflict directly, the session takes the loop's role and dispatches a fresh reviewer. A
-merge push always leads to a review, or the session says the review is owed. The
+merge push leads to a review, or the session says the review is owed. The one exception is a PASSED pull request whose
+change is byte for byte the same after the merge: `review-cycle.sh carry` keeps its verdict. The
 merge closure comment lists the hunks the reviewer should read first. The rules are in
 [`conflicts.md`](../.agents/skills/pr-fixer/references/conflicts.md) and
 [`conflict-orchestration.md`](../.agents/skills/pr-fixer/references/conflict-orchestration.md).

@@ -12,11 +12,13 @@ A PASSED verdict can survive a push that did not change the change.
   commit. The change must be byte for byte the reviewed one: the same paths, modes and contents, before and after. The
   comment says that no review ran and names the reviewed commit. The pass number stays, so no correction cycle is spent.
 - It refuses, and a review is owed, when the base touched a file of the change, a path of the mandatory floor or a file of
-  project rules, when the pull request ever changed its base, when a commit message holds hidden text, and in every case
-  it cannot read. A BLOCKED verdict is never kept.
+  project rules, when the pull request ever changed its base (by hand, or by GitHub when a stacked one is retargeted), when a
+  commit message holds hidden text, and in every case it cannot read. A BLOCKED verdict is never kept.
 - **It cannot see whether the base changed code that the change calls.** Only the checks of the pull request cover that.
-- The gate and the marker format did not change. The loop tries `carry` once in step 1.
+- The gate and the marker format did not change. The loop tries `carry` once in step 1. The local audit line of a kept verdict
+  names the reviewed commit in `kept_from`.
 - `review-cycle.sh watch` counts its 7 days from the first marker of the pass, so a kept verdict does not extend a watch.
+- `path-floor.sh` lists a moved submodule that `ignore = all` in `.gitmodules` hid from it.
 - `BASELINE.md` says why the recorded lens runs no longer re-score to the published figures (PR 215 P1).
 - `report-contract.md` says that a lower NOTE limit in `REVIEW.md` still lists security and privacy notes (PR 216 N6).
 

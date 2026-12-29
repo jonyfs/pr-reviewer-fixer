@@ -1455,6 +1455,13 @@ cmd_stale() {
   fi
 }
 
+# The last step of `carry`, and all of it when an earlier run posted the marker and could not move the label.
+carry_label() {
+  local -a label_rm; read -ra label_rm <<<"$(remove_states_except review:passed)"
+  gh pr edit "$1" --add-label review:passed ${label_rm[@]+"${label_rm[@]}"} >/dev/null \
+    || die "review-cycle: the marker is at the head but the label did not move on #$1; run review-cycle.sh ensure-labels, then carry again"
+}
+
 # Keeps a PASSED verdict on a head whose change is provably the one that was reviewed: after a merge of the
 # base, a rebase or a reworded commit. No review runs, and the comment says so.
 #
@@ -1471,7 +1478,7 @@ cmd_stale() {
 # findings block goes with it, since its lines are still true (the blobs are the same).
 # Exit 0 = kept; 1 = a review is owed, with the reason; 2 = could not read.
 cmd_carry() {
-  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor
+  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor names
   case "$n" in ''|*[!0-9]*) echo "review-cycle: usage: review-cycle.sh carry <pr>" >&2; return 2 ;; esac
   owed() { echo "#$n: a review is owed: $1"; return 1; }
   marker_authors_ready || die "review-cycle: REFUSED. $NOT_READY_MSG"
@@ -1489,12 +1496,21 @@ cmd_carry() {
   case " $LABEL " in *" review:fixing "*|*" review:running "*|*" review:blocked "*) owed "the label is $LABEL"; return 1 ;; esac
   old="$MARKER_SHA"; new="$HEAD"
   [ "${#old}" = 40 ] || { owed "the verdict names a short commit"; return 1; }
-  [ "$old" != "$new" ] || { echo "#$n: the verdict is already at the head ${new:0:12}"; return 0; }
+  if [ "$old" = "$new" ]; then
+    case " $LABEL " in *" review:passed "*) echo "#$n: the verdict is already at the head ${new:0:12}"; return 0 ;; esac
+    # The marker was written and the label edit after it failed: finish that move.
+    publisher_on_list
+    carry_label "$n"
+    echo "#$n → review:passed: the verdict is already at the head ${new:0:12}, only the label was behind"
+    rerun_gate_failures "$new" "$n"
+    return 0
+  fi
 
   # The live tip of the base (`baseRefOid` can lag behind it), and whether the pull request ever changed base: the marker
-  # does not record the base it was reviewed against, so a change of base at any time ends here.
-  base_json="$(gh api graphql -f query='query PrCarryBase($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){baseRef{name target{oid}} timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,BASE_REF_FORCE_PUSHED_EVENT]){totalCount}}}}' \
-      -F owner='{owner}' -F repo='{repo}' -F number="$n" --jq '.data.repository.pullRequest | "\(.baseRef.name) \(.baseRef.target.oid) \(.timelineItems.totalCount)"' 2>/dev/null)" || base_json=""
+  # does not record the base it was reviewed against, so a change of base at any time ends here. GitHub does it by itself when
+  # the branch below a stacked pull request is deleted. `totalCount` ignores `itemTypes`; `filteredCount` does not.
+  base_json="$(gh api graphql -f query='query PrCarryBase($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){baseRef{name target{oid}} timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT,BASE_REF_FORCE_PUSHED_EVENT]){filteredCount}}}}' \
+      -F owner='{owner}' -F repo='{repo}' -F number="$n" --jq '.data.repository.pullRequest | "\(.baseRef.name) \(.baseRef.target.oid) \(.timelineItems.filteredCount)"' 2>/dev/null)" || base_json=""
   [[ "$base_json" =~ ^[^\ ]+\ [0-9a-f]{40}\ [0-9]+$ ]] || { echo "review-cycle: could not read the base of #$n: INCONCLUSIVE" >&2; return 2; }
   [ "${base_json##* }" = 0 ] || { owed "its base was changed or force-pushed"; return 1; }
   tip="${base_json#* }"; tip="${tip%% *}"; base="${base_json%% *}"
@@ -1510,7 +1526,8 @@ cmd_carry() {
   mbo="$(git merge-base --all "$tip" "$old" 2>/dev/null)"; mbn="$(git merge-base --all "$tip" "$new" 2>/dev/null)"
   [[ "$mbo" =~ ^[0-9a-f]{40}$ && "$mbn" =~ ^[0-9a-f]{40}$ ]] || { owed "there is no single merge base with $base"; return 1; }
   git merge-base --is-ancestor "$mbo" "$mbn" 2>/dev/null || { owed "the new head starts from an older commit of $base"; return 1; }
-  a="$(git diff-tree -r --raw --no-abbrev --no-renames "$mbo" "$old" --)" && b="$(git diff-tree -r --raw --no-abbrev --no-renames "$mbn" "$new" --)" \
+  # `ignore = all` in .gitmodules, which the pull request can add, would hide a moved submodule.
+  a="$(git diff-tree -r --raw --no-abbrev --no-renames --ignore-submodules=none "$mbo" "$old" --)" && b="$(git diff-tree -r --raw --no-abbrev --no-renames --ignore-submodules=none "$mbn" "$new" --)" \
     || { echo "review-cycle: git could not compare the two changes: INCONCLUSIVE" >&2; return 2; }
   [ -n "$a" ] || { owed "the reviewed change is empty"; return 1; }
   [ "$a" = "$b" ] || { owed "the change is not the one that was reviewed at ${old:0:12}"; return 1; }
@@ -1518,7 +1535,10 @@ cmd_carry() {
   if [ "$mbo" != "$mbn" ]; then
     floor="$(bash "$(dirname "$0")/path-floor.sh" "$mbo" "$mbn" 2>/dev/null)" || { echo "review-cycle: could not read what $base changed: INCONCLUSIVE" >&2; return 2; }
     [ -z "$floor" ] || { owed "$base changed a path of the mandatory floor (${floor%%$'\n'*})"; return 1; }
-    hits="$(git diff-tree -r --name-only --no-renames "$mbo" "$mbn" -- | grep -iE '(^|/)(contributing|conventions|constitution)[^/]*$' | head -n 1)"
+    # The binding rule files of context-pack.py that the floor does not name. `-z`: git quotes an unusual name otherwise.
+    names="$(git diff-tree -r -z --name-only --no-renames --ignore-submodules=none "$mbo" "$mbn" -- | tr '\0' '\n')" \
+      || { echo "review-cycle: could not list what $base changed: INCONCLUSIVE" >&2; return 2; }
+    hits="$(grep -iE '(^|/)((contributing|conventions|constitution)[^/]*$|\.clinerules(/|$))' <<<"$names" | head -n 1)"
     [ -z "$hits" ] || { owed "$base changed a file of project rules ($hits)"; return 1; }
   fi
 
@@ -1530,7 +1550,7 @@ cmd_carry() {
     [ "$hits" = 1 ] && { owed "a commit message holds hidden text"; return 1; }
     echo "review-cycle: could not scan the commit messages: INCONCLUSIVE" >&2; return 2
   fi
-  local model_part="" block_part="" label_rm
+  local model_part="" block_part=""
   [ "$MARKER_MODEL" != - ] && model_part=" model=$MARKER_MODEL tier=$MARKER_TIER"
   [ "$at" = warning ] && block_part=" block_at=warning"
   body="$dir/body.md"
@@ -1561,12 +1581,9 @@ cmd_carry() {
   [ "$a" = "$new" ] || { rm -rf "$dir"; owed "the head moved while it was compared"; return 1; }
   gh pr comment "$n" --body-file - <"$body" >/dev/null || { rm -rf "$dir"; die "review-cycle: could not post the marker on #$n"; }
   rm -rf "$dir"
-  label_rm="$(remove_states_except review:passed)"
-  # shellcheck disable=SC2086
-  gh pr edit "$n" --add-label review:passed $label_rm >/dev/null \
-    || die "review-cycle: marker posted but the label did not move on #$n; run review-cycle.sh ensure-labels, then move the label to review:passed"
+  carry_label "$n"
   echo "#$n → review:passed, pass $MARKER_PASS kept from ${old:0:12} at ${new:0:12}: the change is the same, no review ran"
-  audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER"
+  audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER" "$old"
   rerun_gate_failures "$new" "$n"
   return 0
 }
@@ -1995,14 +2012,15 @@ audit_append() {
   [ -n "$who" ] || who="$(gh api user --jq .login 2>/dev/null)" || who=""
   ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   if ! { mkdir -p "$dir" && A_PR="$1" A_PASS="$2" A_SHA="$3" A_VERDICT="$4" A_CRIT="$5" A_WARN="$6" A_NOTE="$7" \
-         A_MODEL="$8" A_TIER="$9" A_WHO="$who" A_TS="$ts" python3 -I -c '
+         A_MODEL="$8" A_TIER="$9" A_KEPT="${10:-}" A_WHO="$who" A_TS="$ts" python3 -I -c '
 import json, os
 e = os.environ
 n = lambda k: None if e[k] in ("", "-") else e[k]
 print(json.dumps({"pr": int(e["A_PR"]), "pass": int(e["A_PASS"]), "sha": e["A_SHA"],
     "verdict": e["A_VERDICT"], "critical": int(e["A_CRIT"]), "warning": int(e["A_WARN"]),
     "note": int(e["A_NOTE"]), "model": n("A_MODEL"), "tier": n("A_TIER"),
-    "publisher": n("A_WHO"), "published_at": e["A_TS"]}, sort_keys=True))' >>"$file"; } 2>/dev/null; then
+    "publisher": n("A_WHO"), "published_at": e["A_TS"],
+    **({"kept_from": e["A_KEPT"]} if e["A_KEPT"] else {})}, sort_keys=True))' >>"$file"; } 2>/dev/null; then
     echo "review-cycle: warning: the local audit copy could not be written to $file; the marker on #$1 is the record" >&2
   fi
 }
