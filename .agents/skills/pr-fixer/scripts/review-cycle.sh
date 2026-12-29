@@ -1557,12 +1557,13 @@ cmd_carry() {
   [ "$at" = warning ] && block_part=" block_at=warning"
   body="$dir/body.md"
   # The findings block of the newest marker comment by a listed login, with its `head:` moved. No block, or more than one, is a
-  # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read: the oldest marker
-  # of the pass, since `$old` may itself be a head where the verdict was kept.
-  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_PASS="$MARKER_PASS" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
-    const {C_ALLOW,C_OLD,C_NEW,C_PASS}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=/^\s*<!--\s*adversarial-review:\s*sha=([0-9a-f]{7,40})\s[^>]*?\bpass=(\d+)/i;
+  # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read: the oldest PASSED
+  # marker of the pass, since `$old` may itself be a head where the verdict was kept. MARKER_RE is the form `parse` reads.
+  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_PASS="$MARKER_PASS" C_RE="$MARKER_RE" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+    const {C_ALLOW,C_OLD,C_NEW,C_PASS,C_RE}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=new RegExp("^[ \\t\\n\\r\\f\\v]*"+C_RE,"i");
     let b=null,rev="";for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
-      const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;if(!rev&&Number(m[2])===Number(C_PASS))rev=m[1].toLowerCase();}
+      const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;
+      if(!rev&&m[1].length===40&&m[2].toUpperCase()==="PASSED"&&Number(m[3])===Number(C_PASS))rev=m[1].toLowerCase();}
     const L=(b||"").replace(/\r\n/g,"\n").split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
     if(o.length!==1)process.exit(1);
     const e=L.findIndex((x,i)=>i>o[0]&&x==="```"),blk=L.slice(o[0],e+1),h=blk.filter(x=>/^head:/.test(x));

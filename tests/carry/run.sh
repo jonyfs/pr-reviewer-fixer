@@ -104,6 +104,20 @@ set_ "$OLD" "$B1" "review:passed review:pending"; run; check "a head at the verd
 set_ "$MERGED" "$B1"; run; from "$MERGED"; g commit -q --allow-empty -m again; TWICE=$(g rev-parse HEAD)
 jq -c --arg h "$TWICE" '.headRefOid=$h | .labels=[{name:"review:pending"}]' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run
 check "a verdict kept twice names the reviewed commit, in the comment and in the audit line" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "kept from \`${OLD:0:12}\`" && last | grep -qF "reviewed at \`${OLD:0:12}\`" && last | grep -qF "last at \`${MERGED:0:12}\`" && [ "$(tail -n 1 "$XDG_STATE_HOME/pr-reviewer-fixer/audit.jsonl" | jq -r .kept_from)" = "$OLD" ]'
+# Which comment the kept copy is made from, and which commit it says was reviewed. `add` puts one comment before or after the verdict.
+set_ "$MERGED" "$B1"; run
+check "a first keep does not say it was kept before, and holds no loose text above the block" 'kept && ! last | grep -qF "already been kept" && [ "$(last | grep -B 2 -xF "\`\`\`findings" | head -n 2)" = "$(printf "The report is the comment of pass 2. Its findings block, repeated for the scripts:\n\n")" ]'
+add() { jq -c --arg w "$1" --arg a "$2" --arg b "$3" '{body:$b,author:{login:$a},createdAt:"2026-11-30T00:00:00Z"} as $c | .comments |= (if $w == "before" then [$c] + . else . + [$c] end)' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; }
+names_old() { [ "$r" = 0 ] && [ "$(n)" = "$1" ] && last | grep -qF "kept from \`${OLD:0:12}\`" && ! last | grep -qF "already been kept" && [ "$(tail -n 1 "$XDG_STATE_HOME/pr-reviewer-fixer/audit.jsonl" | jq -r .kept_from)" = "$OLD" ]; }
+for x in "$B0 verdict=BLOCKED pass=1 critical=1 warning=0 note=0|github-actions|an earlier pass" "$B0 verdict=PASSED pass=1 critical=0 warning=0 note=0|github-actions|an earlier PASSED pass" \
+  "$B0 verdict=BLOCKED pass=2 critical=1 warning=0 note=0|github-actions|a BLOCKED verdict of the same pass" "$B0 broken pass=2|github-actions|a line that is not a marker" \
+  "${B0:0:12} $MARK|github-actions|a marker with a short commit" "$B0 $MARK|stranger|a marker by a login that is not listed"; do
+  IFS='|' read -r m who what <<<"$x"; set_ "$MERGED" "$B1"; add before "$who" "<!-- adversarial-review: sha=$m -->"; run
+  check "$what at another commit is not taken for the review" 'names_old 3'; done
+set_ "$MERGED" "$B1"; add after stranger "<!-- adversarial-review: sha=$OLD $MARK -->
+
+${FB/claim: \"one\"/claim: \"forged\"}"; run
+check "the findings block of a login that is not listed is not repeated" 'names_old 3 && last | grep -qF "claim: \"one\"" && ! last | grep -qF forged'
 set_ "$MERGED" "$B1"; echo "$EVIL" >"$FAKE_DIR/late-head"; run; check "a push while it compared -> nothing is written" 'owed "head moved while"'
 set_ "$MERGED" "$B1"; rm "$FAKE_DIR/base-tip"; run; check "the base cannot be read -> 2, nothing written" 'owed "could not read the base" 2'
 set_ "$MERGED" ffffffffffffffffffffffffffffffffffffffff; run; check "a commit that is not in the clone -> 2, with the fetch to run" 'owed "git fetch origin main" 2'
