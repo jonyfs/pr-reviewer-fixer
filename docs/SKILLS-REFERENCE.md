@@ -120,6 +120,7 @@ All scripts live in each skill's `scripts/` folder.
 | `review-cycle.sh publish …` | Publishes the verdict for the head (reviewer only) |
 | `review-cycle.sh fix <pr> --check` | Says whether the fixer may work on the pull request (not a fork, every author has write access); moves no label |
 | `review-cycle.sh unfix <pr>` | Gives `review:passed` back after a correction that pushed nothing |
+| `review-cycle.sh carry <pr>` | Keeps a `PASSED` verdict after a merge of the base, a rebase or a reworded commit, only when the change is byte for byte the reviewed one |
 | `review-cycle.sh extend <pr> --n N` | Grants more cycles after your answer |
 | `review-cycle.sh halt <pr> --reason …` | Stops the loop and asks for a person |
 | `review-cycle.sh export-sarif <pr> [--out FILE]` | Writes the verdict's open findings as SARIF 2.1.0, for you to upload; uploads nothing |
