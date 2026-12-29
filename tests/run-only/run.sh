@@ -172,7 +172,7 @@ stops() {
     eval '[ $r = 1 ] && [ "$N" = "$n" ] && [ "$S0" = "$S1" ] && [ "$(tg status --porcelain | wc -l | tr -d " ")" = 2 ] && [ -z "$(ls -A "$C/tmp")" ] && ! has "TOTAL"'
 }
 RUNS=(preflight/run.sh merge-integration/run.sh release/run.sh run-cache/run.sh tool-step/run.sh behaviour-diff/run.sh remote-review/run.sh
-      context-pack/run.sh context-check/run.sh scan/run.sh fixer-eval/selftest.sh fix-ledger/run.sh scan-hidden/t.py repro-sandbox/run.sh)
+      context-pack/run.sh context-check/run.sh scan/run.sh fixer-eval/selftest.sh fix-ledger/run.sh scan-hidden/t.py repro-sandbox/run.sh carry/run.sh)
 # Not started here: push-guard is the stub, run-only is this suite, and the first repository of the others comes half a minute or more in.
 # run-all.sh reads their lines (the stop check), as it does those of every suite in bash.
 NOTRUN=(push-guard/run.sh run-only/run.sh fake-gh/run.sh golden/selftest.sh review-metrics/run.sh)

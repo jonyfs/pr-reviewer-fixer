@@ -19,7 +19,7 @@ and check with `cmp`.
 | Verdict comment | `pr-reviewer`, through `review-cycle.sh publish` | `pr-fixer` (Ingest), `pr-reviewer` pass 2+ (Understand the change), the escalation step | `<!-[-] adversarial-review: sha=<40hex> verdict=PASSED\|BLOCKED pass=<p> critical=<n> warning=<n> note=<n> [model=<id> tier=fast\|standard\|deep] [block_at=warning] -->`, then the report, ending with the fenced `findings` block | `scripts/pr-json.py <n>` piped to filter F1 | Valid while `sha=` equals the head. A push makes it history. Never edited after publish |
 | Inline review comments | `pr-reviewer`, only in a run a person invoked | `pr-fixer` comment lane | Body starts with the finding id in brackets: `[C1] <claim>` | `gh api repos/{owner}/{repo}/pulls/<n>/comments` | Closed by a thread reply, then resolved. The automatic run posts none |
 | Fixer closure comment | `pr-fixer`, once per cycle, as its finish message, after `review-cycle.sh screen` passes it | `pr-reviewer` pass c+1 (Understand the change) | `<!-[-] pr-fixer-closure: cycle=<c> head=<sha12> closed=<n> refused=<n> debt=<n> -->`, then the closure report | `scripts/pr-json.py <n>` piped to filter F3 | One per cycle. The reviewer judges it on the next pass. Never edited after posting |
-| Merge closure comment | `pr-fixer`, once per merge run, after `review-cycle.sh screen` passes it | `pr-reviewer` pass P+1 (focus hunks), people | `<!-[-] pr-merge-fixer-closure: head=<sha12> resolved=<n> escalated=<n> -->`, then the banner, the alert, the summary table and one table row per file | Filter F7 | One per merge run. Never edited after posting. A merge push always owes the next review pass |
+| Merge closure comment | `pr-fixer`, once per merge run, after `review-cycle.sh screen` passes it | `pr-reviewer` pass P+1 (focus hunks), people | `<!-[-] pr-merge-fixer-closure: head=<sha12> resolved=<n> escalated=<n> -->`, then the banner, the alert, the summary table and one table row per file | Filter F7 | One per merge run. Never edited after posting. A merge push owes the next review pass, unless `carry` keeps the verdict |
 | Debt block | `pr-fixer` (Declare debt), after `review-cycle.sh screen` passes the new body | People, `pr-reviewer` pass 2+, the next fixer cycle | Lines between `<!-[-] pr-debt:start -->` and `<!-[-] pr-debt:end -->` in the PR body, one line per WARNING or NOTE with a named owner | `gh pr view <n> --json body --jq .body` piped to filter F4 | Replaced in place on every fixer run. The author's own text around it is never touched |
 | Thread replies | `pr-fixer` comment lane | The comment's author, `pr-reviewer` pass 2+ | `Closed in <sha7> (C1)`; or `Filed as #<issue> (C1)`, `Declined (C1): <reason>` or `Escalated (C1): <what the person must decide>` and the thread left open | `scripts/fetch-feedback.py <n>` (pr-fixer) | A thread whose fix is in the head is resolved after the next PASSED verdict, whoever opened it (`close-feedback.py resolve`). The others stay open |
 | Issue | `pr-fixer`, through `close-feedback.py issue`, at a PASSED head | People, a later fixer run | First line `<!-[-] pr-fixer-issue: pr=<n> source=<comment\|check\|finding>:<hash> -->`, then the banner, the fixer's own text and the source; label `bug` or `tech-debt` | The same command finds and reuses it (result `exists`) | One per source, only trusted when a login in `REVIEW_MARKER_AUTHORS` opened it. A person closes it |
@@ -159,7 +159,7 @@ sections.
 |---|---|---|
 | `review:pending` | `review-cycle.sh stale`, after a push moves the head past the marker | Owed: no review at this head |
 | `review:running` | `review-cycle.sh start` | A review pass is in flight |
-| `review:passed` | `review-cycle.sh publish --verdict PASSED` | Marker at the head says PASSED |
+| `review:passed` | `review-cycle.sh publish --verdict PASSED`, or `carry` when the change is the same | Marker at the head says PASSED |
 | `review:blocked` | `review-cycle.sh publish --verdict BLOCKED` | Marker at the head says BLOCKED |
 | `review:fixing` | `review-cycle.sh fix <pr>` | A correction is in flight; the head is about to move |
 | `review:needs-human` | `review-cycle.sh halt`, only over `review:blocked`; withdrawn by `start` (which refuses while the BLOCKED verdict is still at the head), `fix`, `stale`, `extend` and any `publish` | The loop paused or stopped (budget spent, stop, or no answer) and a person has to decide |
@@ -397,6 +397,8 @@ python3 <skill folder>/scripts/pr-json.py <n> \
   `review:blocked`; `halt` only adds `review:needs-human`.
 - A fix push moves the head, so the reviewer publishes a new pass for it and the push counts as a
   cycle. A conflict-only merge counts too, because the head moved and a merge can change behaviour.
+  The one exception is `review-cycle.sh carry`: when the change is byte for byte the reviewed one, it repeats the PASSED
+  marker at the new head with the same `pass=`, so two markers may carry one pass number, and no cycle is spent.
   A re-run of a flaky check pushes nothing and counts as nothing.
 
 ## Writing artifacts
@@ -501,7 +503,7 @@ directory that resolves outside the repository top level once every symbolic lin
 followed (`--out link/`, or a committed `docs` link above the default). A person commits the file
 through a pull request. `publish` also appends one line to a per-machine
 `${XDG_STATE_HOME:-$HOME/.local/state}/pr-reviewer-fixer/audit.jsonl`; that copy is a convenience,
-never the evidence.
+never the evidence. The line `carry` appends names the reviewed commit in `kept_from`; a line without it is a review.
 
 `review-cycle.sh export-sarif [<n>] [--report <file>] [--out <file>] [--include-closed]` writes the
 findings of one verdict report as SARIF 2.1.0 (to `--out`, else stdout), for a tool that already

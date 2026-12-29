@@ -82,6 +82,9 @@ is not kept. To re-derive any number here, unpack a run and score it:
 Scored this way the figures match the ones above: run 2 recall 0.478 (0.733 at slack 6) and twin
 CRITICAL rate 0.033; run 1 recall 0.428 (0.717 at slack 6).
 
+That holds for the answer keys of that day. The keys of `lens-testing-04` and `lens-testing-09` went from WARNING to NOTE
+later (3f2e29e and 5878f12), so the commands now print 0.472 (0.728) for run 2 and 0.422 (0.711) for run 1.
+
 ## Repeat it
 
     python3 -I tests/eval/lens_blind.py prepare --out DIR --map MAPFILE

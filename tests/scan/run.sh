@@ -294,11 +294,11 @@ check "token check: GIT_DIR of another repository -> the fixture's suites are re
 git -C "$F" rm -q -r --cached tests/a
 rm -rf "$F/tests/a"
 # The fakes of gh refuse to serve without the suite's own token.
-for f in fake-gh/bin/gh fake-gh/triage/bin/gh fix-ledger/bin/gh review-metrics/bin/gh sweep/bin/gh; do
+for f in fake-gh/bin/gh fake-gh/triage/bin/gh fix-ledger/bin/gh review-metrics/bin/gh sweep/bin/gh carry/bin/gh; do
   mkdir -p "$W/fgh"; r=0; FAKE_DIR="$W/fgh" GH_TOKEN=run-all-dummy bash "$ROOT/tests/$f" pr list >"$W/out" 2>&1 || r=$?
   check "tests/$f: another GH_TOKEN -> 97, nothing logged" eval '[ $r = 97 ] && [ ! -e "$W/fgh/calls.log" ]'
 done
-check "every fake gh git lists has its row above" eval '[ "$(git -C "$ROOT" ls-files "tests/**/bin/gh" | wc -l | tr -d " ")" = 5 ]'
+check "every fake gh git lists has its row above" eval '[ "$(git -C "$ROOT" ls-files "tests/**/bin/gh" | wc -l | tr -d " ")" = 6 ]'
 S1="$(real_status)"; printf 'before:\n%s\nafter:\n%s\n' "$S0" "$S1" >"$W/out"
 check "nothing was planted in the work tree (the paths this suite plants, AGENTS.md, CLAUDE.md, .agents)" eval '[ "$S1" = "$S0" ]'
 

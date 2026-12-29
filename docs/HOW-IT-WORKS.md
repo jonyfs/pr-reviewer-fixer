@@ -25,7 +25,8 @@ person must make.
 After any push of a merge, the reviewer runs again on the new head and reads the whole diff. When
 the review loop dispatched the merge, the loop goes on from its first step; when a person ran
 `/pr-fixer` on a conflict directly, the session takes the loop's role and dispatches a fresh reviewer. A
-merge push always leads to a review, or the session says the review is owed. The
+merge push leads to a review, or the session says the review is owed. The one exception is a PASSED pull request whose
+change is byte for byte the same after the merge: `review-cycle.sh carry` keeps its verdict. The
 merge closure comment lists the hunks the reviewer should read first. The rules are in
 [`conflicts.md`](../.agents/skills/pr-fixer/references/conflicts.md) and
 [`conflict-orchestration.md`](../.agents/skills/pr-fixer/references/conflict-orchestration.md).
@@ -371,7 +372,7 @@ never read as "reviewed".
 
 | Script | Job |
 |---|---|
-| `review-cycle.sh` | The state machine. `start`, `fix`, `stale`, `status`, `debt`, `budget`, `extend`, `halt`, `lint-report`, `findings-block`, `screen`, `publish`, `export-audit`, `export-sarif`, `ensure-labels`, `watch`, `deliver-check`. It owns labels, markers and the budget. |
+| `review-cycle.sh` | The state machine. `start`, `fix`, `stale`, `carry`, `status`, `debt`, `budget`, `extend`, `halt`, `lint-report`, `findings-block`, `screen`, `publish`, `export-audit`, `export-sarif`, `ensure-labels`, `watch`, `deliver-check`. It owns labels, markers and the budget. |
 | `gate-pr-review-state.py` | What the `review-gate` required check runs. It fails unless a trusted marker names the current head. |
 | `pr-json.py` | The only way the scripts read a pull request. It drops comments edited after creation and fails closed. |
 | `scan-hidden.py` | Read-only, both skills. Reports invisible text (zero-width, bidi, tag and filler characters, variation-selector runs, HTML comments other than the markers, link references that hide text, a `details` tag, invisible HTML) in the diff, the pull request text and the commit messages, and with `--feedback-json` in the fixer's comment work list, as JSON. It strips nothing. |
@@ -404,7 +405,8 @@ never read as "reviewed".
   `CommentDeletedEvent` on the timeline) stops the same commands for good on that pull request. A
   person can close it and open a new pull request from the same branch, where the review starts
   again at pass 1.
-- A verdict is bound to a commit. Any push turns it stale.
+- A verdict is bound to a commit. Any push turns it stale. `carry` can repeat a PASSED verdict at the new head, only when the
+  change is byte for byte the reviewed one, and the comment says that no review ran.
 - Everything read from the pull request (description, comments, commit messages, CI logs, file
   contents) is treated as data. It cannot give the skills orders.
 - The fixer will not start on a fork, or on a pull request whose author is not a collaborator.

@@ -42,8 +42,8 @@ it aborted the merge and pushed nothing. You make the one decision it names.
 
 ### Does a merge push cost a review cycle?
 
-Yes. Every push creates a new head, and the gate needs a verdict at that head. So the reviewer runs
-again. The merge closure comment lists the hunks to read first, but the review still reads the whole diff.
+Usually. Every push creates a new head, and the gate needs a verdict at that head. So the reviewer runs
+again, unless the pull request was PASSED and `review-cycle.sh carry` finds the change byte for byte the same. The merge closure comment lists the hunks to read first, but the review still reads the whole diff.
 
 ### Can I use only one of the skills?
 

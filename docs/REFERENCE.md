@@ -351,6 +351,7 @@ stateDiagram-v2
     blocked --> fixing: pr-fixer takes the cycle
     fixing --> pending: push moves the head
     passed --> pending: new push moves the head
+    pending --> passed: carry, the change is the same
     passed --> fixing: a comment or a failing check needs a change
     blocked --> needs_human: loop paused or halted, a person decides
     needs_human --> pending: a push moves the head
@@ -508,9 +509,15 @@ works it once. The gate does not read this label, so the pull request still need
 After a PASSED verdict the loop normally stops. Ask it to "watch" the pull request and it keeps
 checking, about every 10 minutes: a merge conflict and a failing check go to
 `pr-fixer`, and so does a new comment from a trusted author, without a question. Every push voids the PASSED verdict,
-so it is reviewed again and counts against the cycle budget. A comment by anyone else never starts work in a watch. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
+so it is reviewed again and counts against the cycle budget, unless `carry` keeps the verdict (below). A comment by anyone else never starts work in a watch. `review-cycle.sh watch <pr>` says whether to go on; the watch ends after 7 days from the
 PASSED marker, when the highest pass reaches `MAX_REVIEW_CYCLES_HARD`, or when the pull request closes.
 It never merges.
+
+When the push only brought in the base, rebased or reworded commits, `review-cycle.sh carry <pr>` can keep the PASSED
+verdict. It compares the change at both heads: same files, same modes, same contents before and after. If anything
+differs, or the base changed a path of the mandatory floor or a file of project rules, or the pull request ever changed its base,
+it prints the reason and a review is owed. The comment it posts says that no review ran. It cannot see whether the base
+changed code that your change calls. Only the checks of the pull request cover that.
 
 To have the session deliver your work (stage, commit, push, open a draft pull request, then review),
 ask it in the session, for example "deliver this". Before it commits, it runs
