@@ -128,6 +128,26 @@ $FB"; set_ "$MERGED" "$B1"; run; check "a report that quotes the sentence of a k
 # A copy kept by 0.44.0 names twelve characters.
 set_ "$MERGED" "$B1"; run; jq -c --arg h "$TWICE" --arg o "$OLD" --arg s "${OLD:0:12}" '.headRefOid=$h | .labels=[{name:"review:pending"}] | .comments[-1].body |= sub($o; $s)' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run
 check "a copy kept by 0.44.0 still names the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`${OLD:0:12}\`" && last | grep -qF "already been kept"'
+# again <head> <jq program for the last body>: a kept copy, changed, with the pull request at another head.
+again() { jq -c --arg h "$1" '.headRefOid=$h | .labels=[{name:"review:pending"}] | .comments[-1].body |= ('"$2"')' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; }
+unread() { [ "$r" = 1 ] && [ "$(n)" = 2 ] && [ "$(lab)" = review:pending ] && grep -qF "the verdict at ${MERGED:0:12} is a kept copy" "$W/out"; }
+set_ "$MERGED" "$B1"; run; again "$TWICE" 'gsub("\n"; "\r\n")'; run
+check "a kept copy with CRLF line ends still names the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`$OLD\`"'
+set_ "$MERGED" "$B1"; run; again "$TWICE" '"\n" + .'; run; check "a kept copy with a line before its marker -> a review is owed" unread
+set_ "$MERGED" "$B1"; run; again "$TWICE" 'sub("reviewed at"; "read at")'; run; check "a kept copy whose reviewed commit cannot be read -> a review is owed" unread
+# A review is told from a kept copy by its own first line, whatever comes after it.
+set_ "$MERGED" "$B1"; run; COPY="$(last | sed "s/$OLD/$B0/g")"; OPENING="$(tail -n +4 <<<"$COPY" | sed '/^The report is/,$d')"
+opens() { set_ "$MERGED" "$B1"; jq -c --arg s "$1" '.comments[0].body |= sub("\n\nreport\n"; "\n\n" + $s + "\n")' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run; }
+opens "🤖 **Written by pr-reviewer** · pass 2 · head \`${OLD:0:12}\`
+$OPENING"; check "a review that opens with the sentence of a kept copy is not a kept copy" 'grep -qF "reviewed at \`$B0\`" <<<"$OPENING" && names_old 2'
+opens "🤖 **Written by pr-reviewer** · pass 2 · head \`${OLD:0:12}\`
+
+$(sed '/^The report is/,$d' <<<"$COPY")"; check "a review that quotes a whole kept copy is not a kept copy" 'names_old 2'
+# Back at the reviewed commit, from a copy with the full id and from one of 0.44.0 with twelve characters.
+for x in "$OLD|the full id" "${OLD:0:12}|twelve characters"; do
+  set_ "$REWORD" "$B1"; run; again "$OLD" "sub(\"reviewed at .$OLD\"; \"reviewed at \\u0060${x%%|*}\")"; run
+  check "a force-push back to the reviewed commit says so, from ${x#*|}" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "this head is the commit pass 2 reviewed" && last | grep -qF "The branch is back at that commit." && last | grep -qF "last at \`${REWORD:0:12}\`" && ! last | grep -qE "no review ran|Only the commits" && ! grep -q "no review ran" "$W/out"'
+done
 set_ "$MERGED" "$B1"; echo "$EVIL" >"$FAKE_DIR/late-head"; run; check "a push while it compared -> nothing is written" 'owed "head moved while"'
 set_ "$MERGED" "$B1"; rm "$FAKE_DIR/base-tip"; run; check "the base cannot be read -> 2, nothing written" 'owed "could not read the base" 2'
 set_ "$MERGED" ffffffffffffffffffffffffffffffffffffffff; run; check "a commit that is not in the clone -> 2, with the fetch to run" 'owed "git fetch origin main" 2'

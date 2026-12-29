@@ -93,8 +93,9 @@
 #                          Refuses (exit 2) when REVIEW_MARKER_AUTHORS names no login.
 #     carry <pr>           keeps a PASSED verdict at a new head whose change is byte for byte the
 #                          reviewed one: the marker again, with the same pass, and a comment that
-#                          says no review ran. Exit 1 with the reason when a review is owed, 2 when
-#                          it could not read; see cmd_carry
+#                          says no review ran, or that the head is the reviewed commit again. Exit
+#                          1 with the reason when a review is owed, 2 when it could not read; see
+#                          cmd_carry
 #     marker [file] [--author <login>]
 #                          reads one marker from a file or stdin
 #     REVIEW_BLOCK_AT=critical|warning (default critical) decides which findings block: `publish`
@@ -1478,7 +1479,7 @@ carry_label() {
 # findings block goes with it, since its lines are still true (the blobs are the same).
 # Exit 0 = kept; 1 = a review is owed, with the reason; 2 = could not read.
 cmd_carry() {
-  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor names rev
+  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor names rev back=""
   case "$n" in ''|*[!0-9]*) echo "review-cycle: usage: review-cycle.sh carry <pr>" >&2; return 2 ;; esac
   owed() { echo "#$n: a review is owed: $1"; return 1; }
   marker_authors_ready || die "review-cycle: REFUSED. $NOT_READY_MSG"
@@ -1558,27 +1559,36 @@ cmd_carry() {
   body="$dir/body.md"
   # The findings block of the newest marker comment by a listed login, with its `head:` moved. No block, or more than one, is a
   # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read. When that
-  # comment is itself a kept copy, its opening names the commit; otherwise it is `$old`. MARKER_RE is the form `parse` reads.
+  # comment is itself a kept copy (its first line says so), its opening names the commit, and an opening that cannot be read
+  # is refused (3), never guessed; otherwise it is `$old`. MARKER_RE is the form `parse` reads.
   printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_RE="$MARKER_RE" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
     const {C_ALLOW,C_OLD,C_NEW,C_RE}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=new RegExp("^[ \\t\\n\\r\\f\\v]*"+C_RE,"i");
     let b=null;for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
       const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;}
     b=(b||"").replace(/\r\n/g,"\n");
-    const k=/^<!--[^>]*-->\n\n🤖 [^\n]* · pass \d+, kept · [^\n]*\n\n> \[!NOTE\]\n> [^\n]*\n\nThe change is [^\n]*? reviewed at `([0-9a-f]{12,40})`/.exec(b);
+    const kept=/^\s*<!--[^>]*-->\s*🤖 [^\n]* · pass \d+, kept · /.test(b);
+    const k=/^<!--[^>]*-->\n\n🤖 [^\n]*\n\n> \[!NOTE\]\n> [^\n]*\n\nThe change is [^\n]*? reviewed at `([0-9a-f]{12,40})`/.exec(b);
+    if(kept&&!k)process.exit(3);
     const L=b.split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
     if(o.length!==1)process.exit(1);
     const e=L.findIndex((x,i)=>i>o[0]&&x==="```"),blk=L.slice(o[0],e+1),h=blk.filter(x=>/^head:/.test(x));
     if(e<0||h.length!==1)process.exit(1);
-    process.stdout.write((k?k[1]:C_OLD)+"\n"+blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
-    || { rm -rf "$dir"; owed "the verdict has no findings block to keep"; return 1; }
+    process.stdout.write((kept?k[1]:C_OLD)+"\n"+blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
+    || { hits=$?; rm -rf "$dir"
+         if [ "$hits" = 3 ]; then owed "the verdict at ${old:0:12} is a kept copy, and the commit it was reviewed at cannot be read from it"
+         else owed "the verdict has no findings block to keep"; fi; return 1; }
   rev="$(head -n 1 "$dir/block")"
+  # A force-push can bring back the very commit the review read (a copy kept by 0.44.0 names twelve characters of it).
+  local ran="no review ran at this head" said="the change is the same, no review ran"
+  [[ "$new" == "$rev"* ]] && { back=1; ran="this head is the commit pass $MARKER_PASS reviewed"; said="the head is the reviewed commit again"; }
   { printf '<!-- adversarial-review: sha=%s verdict=PASSED pass=%s critical=%s warning=%s note=%s%s%s -->\n\n' \
       "$new" "$MARKER_PASS" "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$model_part" "$block_part"
     printf '🤖 **Written by pr-reviewer** · pass %s, kept · head `%s`\n\n' "$MARKER_PASS" "${new:0:12}"
-    printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: no review ran at this head\n\n' "${rev:0:12}"
+    printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: %s\n\n' "${rev:0:12}" "$ran"
     printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "$rev"
     [ "$rev" = "$old" ] || printf 'The verdict had already been kept, last at `%s`. ' "${old:0:12}"
-    if [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
+    if [ -n "$back" ]; then printf 'The branch is back at that commit.\n\n'
+    elif [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
     else printf 'The base `%s` moved from `%s` to `%s` and did not touch those files.\n\nNobody checked whether what the base changed affects this change. The checks of this pull request are what covers that.\n\n' "$base" "${mbo:0:12}" "${mbn:0:12}"; fi
     printf 'The report is the comment of pass %s. Its findings block, repeated for the scripts:\n\n' "$MARKER_PASS"
     tail -n +2 "$dir/block"; } >"$body"
@@ -1589,7 +1599,7 @@ cmd_carry() {
   gh pr comment "$n" --body-file - <"$body" >/dev/null || { rm -rf "$dir"; die "review-cycle: could not post the marker on #$n"; }
   rm -rf "$dir"
   carry_label "$n"
-  echo "#$n → review:passed, pass $MARKER_PASS kept from ${rev:0:12} at ${new:0:12}: the change is the same, no review ran"
+  echo "#$n → review:passed, pass $MARKER_PASS kept from ${rev:0:12} at ${new:0:12}: $said"
   audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER" "$rev"
   rerun_gate_failures "$new" "$n"
   return 0
