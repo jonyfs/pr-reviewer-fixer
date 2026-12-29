@@ -456,6 +456,10 @@ sens "a script release.yml runs" .github/scripts/release.sh workflows
 sens "agent instructions at the root" AGENTS.md instructions
 sens "agent instructions in a directory" sub/CLAUDE.md instructions
 sens "Gemini instructions" GEMINI.md instructions
+sens "review rules at the root" REVIEW.md instructions
+sens "review rules in other case" Review.md instructions
+g checkout -q -B feat/sens "$HEAD_OID"; mkdir -p "$W/repo/docs"; echo x >"$W/repo/docs/REVIEW.md"; g add -A; g commit -q -m "touch docs/REVIEW.md"; prjson OPEN feat/sens "$HEAD_OID" false
+r=$(run --findings "$W/rep.md" --allow docs/REVIEW.md); check "a REVIEW.md in a directory is an ordinary document -> ok" eq "$r" 0
 sens "Copilot instructions" .github/copilot-instructions.md instructions
 sens "Copilot path instructions" .github/instructions/go.instructions.md instructions
 sens "Codex config" .codex/config.toml instructions

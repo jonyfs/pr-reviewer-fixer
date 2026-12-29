@@ -4,6 +4,20 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.43.0
+
+A project can keep rules for the review only, in a `REVIEW.md` at its root.
+
+- **`REVIEW.md` is read from the base commit, next to `AGENTS.md` and `CLAUDE.md`.** It may add checks, declare an
+  invariant, name topics that get no NOTE and ask for fewer NOTEs. It may not lower a CRITICAL or a WARNING, keep a security
+  or privacy finding out of the report, skip a mandatory unit or a screen, or change the verdict: such a line is ignored and the
+  coverage note names it. The table is in `references/targets-and-context.md`. These limits are instructions to the
+  agent, and no script checks them. The effect on the quality of a review was not measured.
+- `path-floor.sh` makes security mandatory at `max` for a change to `REVIEW.md` at the root, `push-guard.sh` puts it in the
+  `instructions` class, which the fixer does not push, and `context-pack.py` reads it as a binding file. A file of that name
+  in a directory is an ordinary document.
+- The catalog records that the independent verifier (item 21) was measured and dropped.
+
 ## 0.42.2
 
 Closes the declared debt of the pull requests merged so far, or records why a note stays as it is (`docs/OPEN-DEBT.md`).
