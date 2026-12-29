@@ -135,6 +135,24 @@ set_ "$MERGED" "$B1"; run; again "$TWICE" 'gsub("\n"; "\r\n")'; run
 check "a kept copy with CRLF line ends still names the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`$OLD\`"'
 set_ "$MERGED" "$B1"; run; again "$TWICE" '"\n" + .'; run; check "a kept copy with a line before its marker -> a review is owed" unread
 set_ "$MERGED" "$B1"; run; again "$TWICE" 'sub("reviewed at"; "read at")'; run; check "a kept copy whose reviewed commit cannot be read -> a review is owed" unread
+set_ "$MERGED" "$B1"; run; again "$TWICE" 'sub("-->\n\n"; "-->\n")'; run; check "a kept copy with one line end after its marker -> a review is owed" unread
+# The comments 0.44.0 and 0.44.1 wrote, word for word: they are on real pull requests, so a change of the wording must still read them.
+for x in "${OLD:0:12}|0.44.0" "$OLD|0.44.1"; do
+  set_ "$MERGED" "$B1"; run; COPY="<!-- adversarial-review: sha=$MERGED $MARK -->
+
+🤖 **Written by pr-reviewer** · pass 2, kept · head \`${MERGED:0:12}\`
+
+> [!NOTE]
+> ✅ **PASSED, kept from \`${OLD:0:12}\`**: no review ran at this head
+
+The change is byte for byte the one that pass 2 reviewed at \`${x%%|*}\`: the same files, modes and contents before and after. Only the commits changed.
+
+The report is the comment of pass 2. Its findings block, repeated for the scripts:
+
+${FB/head: $OLD/head: $MERGED}"
+  jq -c --arg c "$COPY" '.comments[-1].body = $c' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; again "$TWICE" .; run
+  check "the words ${x#*|} wrote still name the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`${x%%|*}\`" && last | grep -qF "last at \`${MERGED:0:12}\`"'
+done
 # A review is told from a kept copy by its own first line, whatever comes after it.
 set_ "$MERGED" "$B1"; run; COPY="$(last | sed "s/$OLD/$B0/g")"; OPENING="$(tail -n +4 <<<"$COPY" | sed '/^The report is/,$d')"
 opens() { set_ "$MERGED" "$B1"; jq -c --arg s "$1" '.comments[0].body |= sub("\n\nreport\n"; "\n\n" + $s + "\n")' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run; }
@@ -146,7 +164,8 @@ $(sed '/^The report is/,$d' <<<"$COPY")"; check "a review that quotes a whole ke
 # Back at the reviewed commit, from a copy with the full id and from one of 0.44.0 with twelve characters.
 for x in "$OLD|the full id" "${OLD:0:12}|twelve characters"; do
   set_ "$REWORD" "$B1"; run; again "$OLD" "sub(\"reviewed at .$OLD\"; \"reviewed at \\u0060${x%%|*}\")"; run
-  check "a force-push back to the reviewed commit says so, from ${x#*|}" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "this head is the commit pass 2 reviewed" && last | grep -qF "The branch is back at that commit." && last | grep -qF "last at \`${REWORD:0:12}\`" && ! last | grep -qE "no review ran|Only the commits" && ! grep -q "no review ran" "$W/out"'
+  check "a force-push back to the reviewed commit says so, from ${x#*|}" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "this head is the commit pass 2 reviewed" && last | grep -qF "The branch is back at the reviewed commit." && last | grep -qF "last at \`${REWORD:0:12}\`" && ! last | grep -qE "no review ran|Only the commits" && ! grep -q "no review ran" "$W/out"'
+  again "$REWORD" .; run; check "a later keep from that comment does not say it was kept before, from ${x#*|}" '[ "$r" = 0 ] && [ "$(n)" = 4 ] && last | grep -qF "reviewed at \`${x%%|*}\`" && ! last | grep -qF "already been kept"'
 done
 set_ "$MERGED" "$B1"; echo "$EVIL" >"$FAKE_DIR/late-head"; run; check "a push while it compared -> nothing is written" 'owed "head moved while"'
 set_ "$MERGED" "$B1"; rm "$FAKE_DIR/base-tip"; run; check "the base cannot be read -> 2, nothing written" 'owed "could not read the base" 2'

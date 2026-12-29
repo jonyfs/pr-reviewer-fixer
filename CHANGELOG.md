@@ -12,7 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   read.** It used to take that copy for a review and name its head (PR 218 N1).
 - After a force-push back to the reviewed commit, the comment says that this head is the one the review read. It used to say
   that no review ran there (PR 218 N3).
-- Tests cover a review that opens like a kept copy or quotes one whole, and a kept copy with CRLF line ends (PR 218 N2).
+- Tests cover a review that opens like a kept copy or quotes one whole, a kept copy with CRLF line ends (PR 218 N2), and the
+  words that 0.44.0 and 0.44.1 posted.
 
 ## 0.44.1
 

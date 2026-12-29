@@ -1464,7 +1464,8 @@ carry_label() {
 }
 
 # Keeps a PASSED verdict on a head whose change is provably the one that was reviewed: after a merge of the
-# base, a rebase or a reworded commit. No review runs, and the comment says so.
+# base, a rebase or a reworded commit. No review runs, and the comment says so, or says that the head is the reviewed
+# commit again.
 #
 # WHAT "THE SAME CHANGE" IS. `git diff-tree -r --raw` from the merge base to the head, equal byte for byte
 # for the reviewed head and for this one. It names each path with its two modes and its two blob ids, so a base that
@@ -1586,8 +1587,8 @@ cmd_carry() {
     printf '🤖 **Written by pr-reviewer** · pass %s, kept · head `%s`\n\n' "$MARKER_PASS" "${new:0:12}"
     printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: %s\n\n' "${rev:0:12}" "$ran"
     printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "$rev"
-    [ "$rev" = "$old" ] || printf 'The verdict had already been kept, last at `%s`. ' "${old:0:12}"
-    if [ -n "$back" ]; then printf 'The branch is back at that commit.\n\n'
+    [[ "$old" == "$rev"* ]] || printf 'The verdict had already been kept, last at `%s`. ' "${old:0:12}"
+    if [ -n "$back" ]; then printf 'The branch is back at the reviewed commit.\n\n'
     elif [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
     else printf 'The base `%s` moved from `%s` to `%s` and did not touch those files.\n\nNobody checked whether what the base changed affects this change. The checks of this pull request are what covers that.\n\n' "$base" "${mbo:0:12}" "${mbn:0:12}"; fi
     printf 'The report is the comment of pass %s. Its findings block, repeated for the scripts:\n\n' "$MARKER_PASS"
