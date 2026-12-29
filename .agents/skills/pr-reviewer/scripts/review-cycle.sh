@@ -1478,7 +1478,7 @@ carry_label() {
 # findings block goes with it, since its lines are still true (the blobs are the same).
 # Exit 0 = kept; 1 = a review is owed, with the reason; 2 = could not read.
 cmd_carry() {
-  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor names
+  local n="${1:-}" json base_json base tip old new mbo mbn a b hits dir body floor names rev
   case "$n" in ''|*[!0-9]*) echo "review-cycle: usage: review-cycle.sh carry <pr>" >&2; return 2 ;; esac
   owed() { echo "#$n: a review is owed: $1"; return 1; }
   marker_authors_ready || die "review-cycle: REFUSED. $NOT_READY_MSG"
@@ -1497,7 +1497,9 @@ cmd_carry() {
   old="$MARKER_SHA"; new="$HEAD"
   [ "${#old}" = 40 ] || { owed "the verdict names a short commit"; return 1; }
   if [ "$old" = "$new" ]; then
-    case " $LABEL " in *" review:passed "*) echo "#$n: the verdict is already at the head ${new:0:12}"; return 0 ;; esac
+    if [[ " $LABEL " == *" review:passed "* ]] && [ -z "$(remove_states_except review:passed)" ]; then
+      echo "#$n: the verdict is already at the head ${new:0:12}"; return 0
+    fi
     # The marker was written and the label edit after it failed: finish that move.
     publisher_on_list
     carry_label "$n"
@@ -1509,10 +1511,10 @@ cmd_carry() {
   # The live tip of the base (`baseRefOid` can lag behind it), and whether the pull request ever changed base: the marker
   # does not record the base it was reviewed against, so a change of base at any time ends here. GitHub does it by itself when
   # the branch below a stacked pull request is deleted. `totalCount` ignores `itemTypes`; `filteredCount` does not.
-  base_json="$(gh api graphql -f query='query PrCarryBase($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){baseRef{name target{oid}} timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT,BASE_REF_FORCE_PUSHED_EVENT]){filteredCount}}}}' \
+  base_json="$(gh api graphql -f query='query PrCarryBase($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){baseRef{name target{oid}} timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT,BASE_REF_FORCE_PUSHED_EVENT,BASE_REF_DELETED_EVENT]){filteredCount}}}}' \
       -F owner='{owner}' -F repo='{repo}' -F number="$n" --jq '.data.repository.pullRequest | "\(.baseRef.name) \(.baseRef.target.oid) \(.timelineItems.filteredCount)"' 2>/dev/null)" || base_json=""
   [[ "$base_json" =~ ^[^\ ]+\ [0-9a-f]{40}\ [0-9]+$ ]] || { echo "review-cycle: could not read the base of #$n: INCONCLUSIVE" >&2; return 2; }
-  [ "${base_json##* }" = 0 ] || { owed "its base was changed or force-pushed"; return 1; }
+  [ "${base_json##* }" = 0 ] || { owed "its base was changed, deleted or force-pushed"; return 1; }
   tip="${base_json#* }"; tip="${tip%% *}"; base="${base_json%% *}"
 
   # Replacement refs and grafts of this clone would answer for another history: the first are ignored, the second refused.
@@ -1555,26 +1557,29 @@ cmd_carry() {
   [ "$at" = warning ] && block_part=" block_at=warning"
   body="$dir/body.md"
   # The findings block of the newest marker comment by a listed login, with its `head:` moved. No block, or more than one, is a
-  # verdict the other scripts could not read, so it is not kept.
-  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
-    const {C_ALLOW,C_OLD,C_NEW}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=/^\s*<!--\s*adversarial-review:\s*sha=([0-9a-f]{7,40})\s/i;
-    let b=null;for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
-      const m=re.exec(c.body||"");if(m)b=m[1].toLowerCase()===C_OLD?c.body:null;}
+  # verdict the other scripts could not read, so it is not kept. The first line is the commit the review read: the oldest marker
+  # of the pass, since `$old` may itself be a head where the verdict was kept.
+  printf '%s' "$json" | C_ALLOW="$(marker_authors)" C_OLD="$old" C_NEW="$new" C_PASS="$MARKER_PASS" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+    const {C_ALLOW,C_OLD,C_NEW,C_PASS}=process.env,allow=C_ALLOW.split(",").filter(Boolean),re=/^\s*<!--\s*adversarial-review:\s*sha=([0-9a-f]{7,40})\s[^>]*?\bpass=(\d+)/i;
+    let b=null,rev="";for(const c of (JSON.parse(s).comments||[])){if(!allow.includes(String((c.author&&c.author.login)||"").toLowerCase()))continue;
+      const m=re.exec(c.body||"");if(!m)continue;b=m[1].toLowerCase()===C_OLD?c.body:null;if(!rev&&Number(m[2])===Number(C_PASS))rev=m[1].toLowerCase();}
     const L=(b||"").replace(/\r\n/g,"\n").split("\n"),o=L.reduce((r,x,i)=>x==="```findings"?r.concat(i):r,[]);
     if(o.length!==1)process.exit(1);
     const e=L.findIndex((x,i)=>i>o[0]&&x==="```"),blk=L.slice(o[0],e+1),h=blk.filter(x=>/^head:/.test(x));
     if(e<0||h.length!==1)process.exit(1);
-    process.stdout.write(blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
+    process.stdout.write((rev||C_OLD)+"\n"+blk.map(x=>/^head:/.test(x)?"head: "+C_NEW:x).join("\n")+"\n")})' >"$dir/block" \
     || { rm -rf "$dir"; owed "the verdict has no findings block to keep"; return 1; }
+  rev="$(head -n 1 "$dir/block")"
   { printf '<!-- adversarial-review: sha=%s verdict=PASSED pass=%s critical=%s warning=%s note=%s%s%s -->\n\n' \
       "$new" "$MARKER_PASS" "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$model_part" "$block_part"
     printf '🤖 **Written by pr-reviewer** · pass %s, kept · head `%s`\n\n' "$MARKER_PASS" "${new:0:12}"
-    printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: no review ran at this head\n\n' "${old:0:12}"
-    printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "${old:0:12}"
+    printf '> [!NOTE]\n> ✅ **PASSED, kept from `%s`**: no review ran at this head\n\n' "${rev:0:12}"
+    printf 'The change is byte for byte the one that pass %s reviewed at `%s`: the same files, modes and contents before and after. ' "$MARKER_PASS" "${rev:0:12}"
+    [ "$rev" = "$old" ] || printf 'The verdict had already been kept, last at `%s`. ' "${old:0:12}"
     if [ "$mbo" = "$mbn" ]; then printf 'Only the commits changed.\n\n'
     else printf 'The base `%s` moved from `%s` to `%s` and did not touch those files.\n\nNobody checked whether what the base changed affects this change. The checks of this pull request are what covers that.\n\n' "$base" "${mbo:0:12}" "${mbn:0:12}"; fi
     printf 'The report is the comment of pass %s. Its findings block, repeated for the scripts:\n\n' "$MARKER_PASS"
-    cat "$dir/block"; } >"$body"
+    tail -n +2 "$dir/block"; } >"$body"
   if [ "$(wc -c <"$body")" -gt 60000 ]; then rm -rf "$dir"; owed "the findings block is too long to repeat"; return 1; fi
   # The head is read again right before the write: a push in between makes this about another commit.
   a="$(gh pr view "$n" --json headRefOid --jq .headRefOid 2>/dev/null)"
@@ -1582,8 +1587,8 @@ cmd_carry() {
   gh pr comment "$n" --body-file - <"$body" >/dev/null || { rm -rf "$dir"; die "review-cycle: could not post the marker on #$n"; }
   rm -rf "$dir"
   carry_label "$n"
-  echo "#$n → review:passed, pass $MARKER_PASS kept from ${old:0:12} at ${new:0:12}: the change is the same, no review ran"
-  audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER" "$old"
+  echo "#$n → review:passed, pass $MARKER_PASS kept from ${rev:0:12} at ${new:0:12}: the change is the same, no review ran"
+  audit_append "$n" "$MARKER_PASS" "$new" PASSED "$MARKER_CRITICAL" "$MARKER_WARNING" "$MARKER_NOTE" "$MARKER_MODEL" "$MARKER_TIER" "$rev"
   rerun_gate_failures "$new" "$n"
   return 0
 }

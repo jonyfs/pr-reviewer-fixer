@@ -81,7 +81,7 @@ set_ "$N_SAME" "$T_SAME"; run; check "the base touched a file of the change -> a
 set_ "$N_CI" "$T_CI"; run; check "the base changed a mandatory-floor path -> a review is owed" 'owed "mandatory floor"'
 set_ "$N_RULE" "$T_RULE"; run; check "the base changed a rule file outside the floor -> a review is owed" 'owed "project rules (CONTRIBUTING.md)"'
 set_ "$HIDDEN" "$B1"; run; check "hidden text in a new commit message -> a review is owed" 'owed "hidden text"'
-for e in BASE_REF_CHANGED_EVENT AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT BASE_REF_FORCE_PUSHED_EVENT; do
+for e in BASE_REF_CHANGED_EVENT AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT BASE_REF_FORCE_PUSHED_EVENT BASE_REF_DELETED_EVENT; do
   set_ "$MERGED" "$B1" review:pending "$MARK" "$e"; run; check "$e in the timeline -> a review is owed" 'owed "base was changed"'; done
 set_ "$X2" "$X1"; run; check "more than one merge base -> a review is owed" 'owed "no single merge base"'
 set_ "$OLD" "$B1" review:passed; run; check "a head at the verdict -> nothing to do" '[ "$r" = 0 ] && [ "$(n)" = 1 ] && ! grep -q "pr edit" "$FAKE_DIR/calls.log"'
@@ -99,6 +99,11 @@ check "a newest verdict that is not the highest pass is not kept" '[ "$r" = 1 ] 
 BLOCK=""; set_ "$MERGED" "$B1"; run; check "a verdict with no findings block is not kept" 'owed "no findings block"'
 BLOCK="$FB
 $FB"; set_ "$MERGED" "$B1"; run; check "a verdict with two findings blocks is not kept" 'owed "no findings block"'; unset BLOCK
+set_ "$OLD" "$B1" "review:passed review:pending"; run; check "a head at the verdict with a second state label -> that label goes" '[ "$r" = 0 ] && [ "$(n)" = 1 ] && [ "$(lab)" = review:passed ]'
+# Kept twice: the second copy still names the commit the review read.
+set_ "$MERGED" "$B1"; run; from "$MERGED"; g commit -q --allow-empty -m again; TWICE=$(g rev-parse HEAD)
+jq -c --arg h "$TWICE" '.headRefOid=$h | .labels=[{name:"review:pending"}]' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; run
+check "a verdict kept twice names the reviewed commit, in the comment and in the audit line" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "kept from \`${OLD:0:12}\`" && last | grep -qF "reviewed at \`${OLD:0:12}\`" && last | grep -qF "last at \`${MERGED:0:12}\`" && [ "$(tail -n 1 "$XDG_STATE_HOME/pr-reviewer-fixer/audit.jsonl" | jq -r .kept_from)" = "$OLD" ]'
 set_ "$MERGED" "$B1"; echo "$EVIL" >"$FAKE_DIR/late-head"; run; check "a push while it compared -> nothing is written" 'owed "head moved while"'
 set_ "$MERGED" "$B1"; rm "$FAKE_DIR/base-tip"; run; check "the base cannot be read -> 2, nothing written" 'owed "could not read the base" 2'
 set_ "$MERGED" ffffffffffffffffffffffffffffffffffffffff; run; check "a commit that is not in the clone -> 2, with the fetch to run" 'owed "git fetch origin main" 2'
@@ -140,6 +145,13 @@ g update-index --add --cacheinfo "160000,$B0,auth/lib"; g commit -qm sub; OLD=$(
 g update-index --cacheinfo "160000,$B1,auth/lib"; g commit -qm "move lib"; SUB=$(g rev-parse HEAD)
 set_ "$SUB" "$B1"; run; check "a moved submodule that .gitmodules says to ignore -> a review is owed" '[ "$SUB" != "$OLD" ] && owed "is not the one that was reviewed"'
 (cd "$R" && g checkout -q -f --detach "$SUB" && bash "$SRC/path-floor.sh" "$OLD" "$SUB") >"$W/out" 2>&1; r=$?; check "path-floor.sh sees that submodule too" '[ "$r" = 0 ] && grep -q "^security max auth/lib" "$W/out"'; OLD="$FULL"
+# The base moves a submodule named as a rule file, and the work tree says to ignore it.
+from "$B1"; g update-index --add --cacheinfo "160000,$B0,conventions"; g commit -qm "base submodule"; TIP=$(g rev-parse HEAD); g checkout -q -f --detach "$OLD"; g merge -q --no-ff "$TIP" -m sync; NEW=$(g rev-parse HEAD)
+printf '[submodule "c"]\n\tpath = conventions\n\turl = ./c\n\tignore = all\n' >"$R/.gitmodules"; set_ "$NEW" "$TIP"; run; rm "$R/.gitmodules"
+check "a submodule the base moved and .gitmodules says to ignore -> a review is owed" 'owed "project rules (conventions)"'
+# From a folder, with a git setting that hides what is outside it.
+g checkout -q -f --detach "$N_CI"; g config diff.relative true; set_ "$N_CI" "$T_CI"; (cd "$R/src" && "$RC" carry 7) >"$W/out" 2>&1; r=$?; g config --unset diff.relative
+check "from a folder with diff.relative set, a floor path of the base is still seen" 'owed "mandatory floor"'
 # What cannot be read or written: nothing is kept in silence.
 g checkout -q -f --detach "$MERGED"; cp -R "$SRC" "$W/src2"; REAL="$RC"; REALGIT="$(command -v git)"; mkdir "$W/shim"; RC="$W/src2/review-cycle.sh"
 set_ "$MERGED" "$B1"; echo 'exit 1' >"$W/src2/path-floor.sh"; run; check "the path floor fails -> 2, nothing written" 'owed "could not read what main changed" 2'; cp "$SRC/path-floor.sh" "$W/src2/"

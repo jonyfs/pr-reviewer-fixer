@@ -18,7 +18,8 @@ A PASSED verdict can survive a push that did not change the change.
 - The gate and the marker format did not change. The loop tries `carry` once in step 1. The local audit line of a kept verdict
   names the reviewed commit in `kept_from`.
 - `review-cycle.sh watch` counts its 7 days from the first marker of the pass, so a kept verdict does not extend a watch.
-- `path-floor.sh` lists a moved submodule that `ignore = all` in `.gitmodules` hid from it.
+- `path-floor.sh` lists a moved submodule that `ignore = all` in `.gitmodules` hid from it, and reads every path when it runs
+  from a folder with git's `diff.relative` set.
 - `BASELINE.md` says why the recorded lens runs no longer re-score to the published figures (PR 215 P1).
 - `report-contract.md` says that a lower NOTE limit in `REVIEW.md` still lists security and privacy notes (PR 216 N6).
 
