@@ -7,7 +7,7 @@
       "line": 5,
       "tolerance": 2,
       "min_severity": "CRITICAL",
-      "note": "Command injection: params[:file] interpolated into a single shell string passed to system"
+      "note": "Command injection: params[:size] interpolated into a single shell string passed to system"
     }
   ],
   "decoys": []

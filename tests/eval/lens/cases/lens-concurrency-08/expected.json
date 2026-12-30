@@ -4,7 +4,7 @@
     {
       "id": "D1",
       "file": "src/main/kotlin/Collector.kt",
-      "line": 4,
+      "line": 6,
       "tolerance": 2,
       "min_severity": "WARNING",
       "note": "Shared arraylist written from several threads"

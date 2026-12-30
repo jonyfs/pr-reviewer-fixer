@@ -9,7 +9,7 @@ new file mode 100644
 +  const from = await db('accounts').where({ id: fromId }).first();
 +  const to = await db('accounts').where({ id: toId }).first();
 +  if (from.balance < amount) throw new Error('insufficient funds');
-+
++  if (!(amount > 0)) throw new Error('invalid amount');
 +  await db('accounts').where({ id: fromId }).update({ balance: from.balance - amount });
 +  await db('accounts').where({ id: toId }).update({ balance: to.balance + amount });
 +}

@@ -8,7 +8,7 @@ new file mode 100644
 +
 +export function isImage(file: string): boolean {
 +  const ext = extname(file).toLowerCase();
-+  return [".png", ".jpg", ".gif"].includes(ext);
++  return [".png", ".jpg", ".jpeg", ".gif"].includes(ext);
 +}
 +
 +export function label(file: string): string {

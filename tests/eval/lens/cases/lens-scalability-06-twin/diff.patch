@@ -1,13 +1,12 @@
 --- /dev/null
 +++ b/src/Pricing/PriceService.cs
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,17 @@
 +using System.Threading.Tasks;
 +
 +namespace Pricing;
 +
 +public class PriceService
 +{
-+    private static readonly object Gate = new();
 +    private readonly IItemRepo _repo;
 +    private readonly IFxRates _fx;
 +
@@ -15,10 +14,7 @@
 +
 +    public decimal Price(string sku)
 +    {
-+        if (sku != null)
-+        {
-+            var item = _repo.Load(sku);
-+            return item.Price * _fx.Rate(item.Currency);
-+        }
++        var item = _repo.Load(sku);
++        return item.Price * _fx.Rate(item.Currency);
 +    }
 +}

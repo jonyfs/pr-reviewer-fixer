@@ -1,5 +1,5 @@
 {
-  "description": "Partition key starts with the current timestamp so all writes go to one partition.",
+  "description": "The partition key is the current date, so all of a day's writes go to one partition.",
   "defects": [
     {
       "id": "D1",
@@ -7,7 +7,7 @@
       "line": 13,
       "tolerance": 2,
       "min_severity": "WARNING",
-      "note": "A timestamp-prefixed partition key sends every write in the same second to the same hot partition. Write throughput is capped by one partition (about 1,000 writes/s) no matter how many sensors or how much capacity is provisioned."
+      "note": "Every write of a day has the same partition key, so write throughput is capped by one partition (about 1,000 writes/s) no matter how many sensors or how much capacity is provisioned."
     }
   ],
   "decoys": []

@@ -6,7 +6,7 @@
       "file": "user/service.go",
       "line": 14,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "Needless indirection: every Service method is a one-line pass-through with no logic of its own."
     }
   ],

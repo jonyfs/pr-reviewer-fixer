@@ -1,21 +1,22 @@
 --- /dev/null
 +++ b/lib/feed_client.rb
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,19 @@
 +require "net/http"
 +
 +class FeedClient
 +  MAX_TRIES = 3
 +
 +  def fetch(url)
-+    raise ArgumentError, "url must be https" unless url.start_with?("https://")
-+
 +    tries = 0
 +    begin
 +      tries += 1
++      raise ArgumentError, "url must be https" unless url.start_with?("https://")
++
 +      Net::HTTP.get(URI(url))
 +    rescue Net::ReadTimeout, Net::OpenTimeout
-+      retry if tries < MAX_TRIES
-+      raise
++      raise if tries >= MAX_TRIES
++      sleep(0.2 * 2**tries)
++      retry
 +    end
 +  end
 +end

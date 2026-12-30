@@ -1,1 +1,1 @@
-Caches conversation history per user and conversation to avoid repeated store reads.
+Caches the history of closed conversations per user to avoid repeated store reads.

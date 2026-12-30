@@ -1,1 +1,1 @@
-Adds a GET /orders endpoint that returns the orders list as JSON.
+Adds a GET /orders endpoint to the internal admin API, which only staff can reach. It returns the orders list as JSON.

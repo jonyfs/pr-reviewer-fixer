@@ -1,1 +1,1 @@
-Changes external_id to an integer field.
+Indexes external_id on events.

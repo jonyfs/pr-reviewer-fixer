@@ -26,8 +26,8 @@ new file mode 100644
 +        }
 +        finally
 +        {
-+            File.Delete(tmp);
 +            _slots.Release();
++            File.Delete(tmp);
 +        }
 +    }
 +}

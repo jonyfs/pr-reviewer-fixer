@@ -7,5 +7,5 @@
 +release: python manage.py migrate --noinput
 +scheduler: celery -A api beat --loglevel info
 +console: python manage.py shell
-+flower: celery -A api flower --port 5555
++mailer: celery -A api worker --queues mail
 +metrics: python manage.py export_metrics

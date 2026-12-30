@@ -1,1 +1,1 @@
-Adds an endpoint that creates a 128px thumbnail of an uploaded file.
+Adds an endpoint that creates a thumbnail of one of the user's PNG uploads, in the size asked for.

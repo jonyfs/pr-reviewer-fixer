@@ -94,3 +94,8 @@ later (3f2e29e and 5878f12), so the commands now print 0.472 (0.728) for run 2 a
 
 `lens-operability-03` was corrected on 2026-12-28, after this run: its key said that there was no gradual rollout and no
 kill switch, while its file had both. The recorded reports are about the old file.
+
+On 2026-12-30 an agent read every case and corrected many of them, after both runs
+(`docs/evals/2026-12-30-lens-cases-reading.md`). The recorded reports are about the old files. With the corrected keys the
+commands print 0.467 (0.739) for run 2 and 0.433 (0.739) for run 1. Do not compare a later run with this table: the twins
+are cleaner now.

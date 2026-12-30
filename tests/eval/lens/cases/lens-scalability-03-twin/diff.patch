@@ -3,7 +3,7 @@
 @@ -0,0 +1,15 @@
 +import { LRUCache } from "lru-cache";
 +import { fetchMessages, Message } from "./store";
-+
++// Closed conversations only: their messages never change.
 +const historyCache = new LRUCache<string, Message[]>({ max: 2000 });
 +
 +export async function getHistory(userId: string, convoId: string): Promise<Message[]> {

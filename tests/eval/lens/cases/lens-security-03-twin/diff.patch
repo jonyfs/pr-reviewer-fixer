@@ -2,16 +2,21 @@ diff --git a/web/login.go b/web/login.go
 new file mode 100644
 --- /dev/null
 +++ b/web/login.go
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,17 @@
 +package web
 +
-+import ("net/http"; "strings")
++import "net/http"
++
++var pages = map[string]string{"orders": "/orders", "profile": "/profile"}
 +
 +func Login(w http.ResponseWriter, r *http.Request) {
 +	if !authenticate(r) {
 +		http.Error(w, "denied", http.StatusUnauthorized)
 +		return
 +	}
-+	next := "/" + strings.TrimLeft(r.URL.Query().Get("next"), "/\\")
++	next, ok := pages[r.URL.Query().Get("next")]
++	if !ok {
++		next = "/"
++	}
 +	http.Redirect(w, r, next, http.StatusFound)
 +}

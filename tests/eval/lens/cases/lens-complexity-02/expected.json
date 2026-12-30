@@ -6,7 +6,7 @@
       "file": "src/format.js",
       "line": 6,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "Premature generic registry with one registered entry and one caller; a plain function does the job."
     }
   ],

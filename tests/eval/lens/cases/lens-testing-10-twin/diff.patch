@@ -4,7 +4,7 @@ new file mode 100644
 +++ b/src/lib.rs
 @@ -0,0 +1,18 @@
 +pub fn render(name: &str) -> String {
-+    format!("<h1>{}</h1>", name)
++    format!("<h1>{}</h1>", name.replace('&', "&amp;").replace('<', "&lt;"))
 +}
 +
 +#[cfg(test)]

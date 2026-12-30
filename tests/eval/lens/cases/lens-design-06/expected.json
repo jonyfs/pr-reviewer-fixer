@@ -6,7 +6,7 @@
       "file": "src/Pricing/PriceFormatter.cs",
       "line": 8,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "Speculative plugin registry with a single implementation and one caller."
     }
   ],

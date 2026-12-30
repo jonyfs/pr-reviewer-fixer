@@ -2,7 +2,7 @@ diff --git a/app/jobs/issue_invoice_job.rb b/app/jobs/issue_invoice_job.rb
 new file mode 100644
 --- /dev/null
 +++ b/app/jobs/issue_invoice_job.rb
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,15 @@
 +class IssueInvoiceJob
 +  include Sidekiq::Job
 +  sidekiq_options retry: 10
@@ -10,12 +10,23 @@ new file mode 100644
 +  def perform(order_id)
 +    order = Order.find(order_id)
 +
-+    invoice = Invoice.find_or_create_by!(
-+      order_id: order.id,
++    invoice = Invoice.create_with(
 +      total_cents: order.total_cents,
 +      issued_at: order.completed_at
-+    )
++    ).find_or_create_by!(order_id: order.id)
 +
 +    InvoiceMailer.issued(invoice.id).deliver_later
++  end
++end
+diff --git a/db/migrate/20261104090000_unique_invoice_order.rb b/db/migrate/20261104090000_unique_invoice_order.rb
+new file mode 100644
+--- /dev/null
++++ b/db/migrate/20261104090000_unique_invoice_order.rb
+@@ -0,0 +1,7 @@
++class UniqueInvoiceOrder < ActiveRecord::Migration[7.1]
++  disable_ddl_transaction!
++
++  def change
++    add_index :invoices, :order_id, unique: true, algorithm: :concurrently
 +  end
 +end

@@ -2,7 +2,7 @@ diff --git a/Controllers/UsersController.cs b/Controllers/UsersController.cs
 new file mode 100644
 --- /dev/null
 +++ b/Controllers/UsersController.cs
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,19 @@
 +public class User {
 +    public int Id { get; set; }
 +    public string Name { get; set; }
@@ -10,11 +10,13 @@ new file mode 100644
 +    public bool IsAdmin { get; set; }
 +}
 +
++[Authorize, AutoValidateAntiforgeryToken]
 +public class UsersController : Controller {
 +    private readonly AppDb _db;
 +    public UsersController(AppDb db) { _db = db; }
 +    [HttpPost("users/update")]
 +    public async Task<IActionResult> Update([FromForm] User model) {
++        model.Id = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 +        _db.Users.Update(model);
 +        await _db.SaveChangesAsync();
 +        return RedirectToAction("Profile");

@@ -7,7 +7,7 @@ new file mode 100644
 +
 +import kotlinx.coroutines.async
 +import kotlinx.coroutines.coroutineScope
-+
++// RecommendationsClient sets no timeout of its own.
 +class ProfileService(
 +    private val users: UserRepository,
 +    private val recs: RecommendationsClient,

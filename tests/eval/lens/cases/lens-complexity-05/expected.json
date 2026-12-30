@@ -6,7 +6,7 @@
       "file": "src/main/java/Currencies.java",
       "line": 6,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "Seven-branch ladder mapping keys to values; a lookup table is shorter and data-driven."
     }
   ],

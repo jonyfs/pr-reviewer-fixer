@@ -2,7 +2,7 @@ diff --git a/Sources/Tasks/TaskList.swift b/Sources/Tasks/TaskList.swift
 new file mode 100644
 --- /dev/null
 +++ b/Sources/Tasks/TaskList.swift
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,34 @@
 +import CoreData
 +
 +struct TaskItem {
@@ -19,7 +19,10 @@ new file mode 100644
 +
 +    func tasks() throws -> [TaskItem] {
 +        let request = NSFetchRequest<NSManagedObject>(entityName: "TaskEntity")
-+        return try context.fetch(request).map { TaskItem(id: $0.value(forKey: "id") as! UUID, title: $0.value(forKey: "title") as! String) }
++        return try context.fetch(request).compactMap { row in
++            guard let id = row.value(forKey: "id") as? UUID else { return nil }
++            return TaskItem(id: id, title: row.value(forKey: "title") as? String ?? "")
++        }
 +    }
 +}
 +

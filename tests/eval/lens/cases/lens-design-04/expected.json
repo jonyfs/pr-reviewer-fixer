@@ -4,7 +4,7 @@
     {
       "id": "D1",
       "file": "src/main/java/com/example/web/ProfileController.java",
-      "line": 17,
+      "line": 19,
       "tolerance": 2,
       "min_severity": "WARNING",
       "note": "Endpoint returns the JPA entity instead of a DTO."

@@ -3,7 +3,7 @@
 @@ -0,0 +1,13 @@
 +# Report service image
 +ARG APP_DIR=/srv/report
-+FROM node:20.11.1-alpine3.19
++FROM node:24.11.1-alpine3.22
 +WORKDIR ${APP_DIR}
 +COPY package.json package-lock.json ./
 +RUN npm ci --omit=dev

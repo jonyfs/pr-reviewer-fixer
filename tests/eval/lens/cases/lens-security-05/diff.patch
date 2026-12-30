@@ -5,9 +5,9 @@ new file mode 100644
 @@ -0,0 +1,8 @@
 +class ThumbnailsController < ApplicationController
 +  def create
-+    src = params[:file]
-+    out = "/tmp/thumbs/#{File.basename(src)}.png"
-+    system("convert #{src} -resize 128x128 #{out}")
++    upload = current_user.uploads.find(params[:id])
++    out = "/tmp/thumbs/#{upload.id}.png"
++    system("convert png:#{upload.path} -resize #{params[:size]} #{out}")
 +    send_file out
 +  end
 +end
