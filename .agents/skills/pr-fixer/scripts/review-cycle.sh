@@ -3378,6 +3378,7 @@ cmd_base_scanner() {
   done < <(git ls-tree --full-tree "origin/$base" "$src/" 2>/dev/null)
   [ -f "$dir/scripts/scan-hidden.py" ] && [ -f "$dir/scripts/review-cycle.sh" ] \
     || die "review-cycle: origin/$base has no pr-reviewer scripts folder to copy"
+  echo "review-cycle: base-scanner copied origin/$base:$src" >&2
   echo "$dir/scripts"
 }
 
