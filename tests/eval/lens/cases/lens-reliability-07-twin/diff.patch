@@ -22,11 +22,16 @@ diff --git a/db/migrate/20261104090000_unique_invoice_order.rb b/db/migrate/2026
 new file mode 100644
 --- /dev/null
 +++ b/db/migrate/20261104090000_unique_invoice_order.rb
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,12 @@
 +class UniqueInvoiceOrder < ActiveRecord::Migration[7.1]
 +  disable_ddl_transaction!
 +
-+  def change
++  def up
++    raise 'merge the duplicate invoices first' if select_value('SELECT 1 FROM invoices WHERE order_id IS NOT NULL GROUP BY order_id HAVING COUNT(*) > 1 LIMIT 1')
 +    add_index :invoices, :order_id, unique: true, algorithm: :concurrently
++  end
++
++  def down
++    remove_index :invoices, :order_id, algorithm: :concurrently
 +  end
 +end

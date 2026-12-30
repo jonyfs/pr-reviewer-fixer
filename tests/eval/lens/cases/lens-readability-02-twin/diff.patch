@@ -16,7 +16,7 @@ new file mode 100644
 +    }
 +    // count failed responses too, so a server that keeps returning 500 still ends
 +    tries += 1;
-+    await new Promise((done) => setTimeout(done, 200 * 2 ** tries));
++    if (tries < attempts) await new Promise((done) => setTimeout(done, 200 * 2 ** tries));
 +  }
 +  throw new Error(`gave up on ${url}`);
 +}

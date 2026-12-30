@@ -1,7 +1,7 @@
 # The lens cases, read one by one (2026-12-30)
 
 An agent (`claude-opus-5-6`) read all 180 pairs of `tests/eval/lens/cases` and corrected the ones that were wrong:
-79 pairs changed. No person has read them, so every case is still a candidate, as `tests/eval/lens/README.md` says.
+80 pairs changed. No person has read them, so every case is still a candidate, as `tests/eval/lens/README.md` says.
 
 ## What each pair was asked
 
@@ -37,7 +37,7 @@ lowered because reviewers had missed it.
 
 Defects that both files of a pair shared were removed from both, so the pair still differs by the seeded one: calls with no
 timeout, retries with no pause, swallowed errors, a table index that blocks writes, input that is not checked.
-Versions with a published advisory were raised in `dependencies-01`, `-02` and `-09`.
+Versions with a published advisory were raised or replaced in `dependencies-01`, `-02` and `-09`.
 
 ## Severity
 
@@ -58,7 +58,12 @@ The reports are about the old files; only the keys moved. Re-scored with the new
 | run 1, before | 0.422 | 0.711 |
 | run 1, now | 0.433 | 0.739 |
 | run 2, before | 0.472 | 0.728 |
-| run 2, now | 0.467 | 0.739 |
+| run 2, now | 0.461 | 0.733 |
+
+Some defects now sit a few lines lower in their file, so a recorded finding on the old line can miss. That costs run 2 one hit.
+
+The [sample of 2026-12-14](2026-12-14-lens-sample.md) reads the same keys. At slack 6 its second run now scores 0.917 (0.889
+before) and its first stays at 0.944.
 
 The share of twins with an alarm does not move, since it reads no key. This says nothing about how good the reviewer is.
 The next run will likely alarm on fewer twins because the twins are cleaner, so its figures cannot be compared with the
@@ -69,6 +74,7 @@ recorded ones. A new baseline needs a new run.
 - Alarms that depend on code the diff does not show: who may call an endpoint, what a session object holds
   (`security-04`), which other tables keep personal data (`privacy-03`).
 - `reliability-10`: the twin's callers now give up after two seconds, but the server still makes one slow call at a time.
+- `design-10`: the twin leaves out a task that has no id.
 - `concurrency-03`: a sync that takes over 30 seconds overlaps the next one, in both files.
 - Style in the fixtures, such as Go files that `gofmt` would reformat.
 

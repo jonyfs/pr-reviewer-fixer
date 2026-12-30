@@ -97,5 +97,5 @@ kill switch, while its file had both. The recorded reports are about the old fil
 
 On 2026-12-30 an agent read every case and corrected many of them, after both runs
 (`docs/evals/2026-12-30-lens-cases-reading.md`). The recorded reports are about the old files. With the corrected keys the
-commands print 0.467 (0.739) for run 2 and 0.433 (0.739) for run 1. Do not compare a later run with this table: the twins
+commands print 0.461 (0.733) for run 2 and 0.433 (0.739) for run 1. Do not compare a later run with this table: the twins
 are cleaner now.

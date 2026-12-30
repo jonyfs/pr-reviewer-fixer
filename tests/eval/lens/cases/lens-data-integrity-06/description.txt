@@ -1,1 +1,1 @@
-Indexes external_id on events.
+Makes external_id optional on events.

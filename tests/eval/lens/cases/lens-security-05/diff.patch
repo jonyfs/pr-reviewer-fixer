@@ -2,12 +2,13 @@ diff --git a/app/controllers/thumbnails_controller.rb b/app/controllers/thumbnai
 new file mode 100644
 --- /dev/null
 +++ b/app/controllers/thumbnails_controller.rb
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,9 @@
 +class ThumbnailsController < ApplicationController
 +  def create
 +    upload = current_user.uploads.find(params[:id])
-+    out = "/tmp/thumbs/#{upload.id}.png"
-+    system("convert png:#{upload.path} -resize #{params[:size]} #{out}")
-+    send_file out
++    Tempfile.create(["thumb", ".png"]) do |out|
++      system("convert png:#{upload.path} -resize #{params[:size]} #{out.path}")
++      send_data File.binread(out.path), type: "image/png", disposition: "inline"
++    end
 +  end
 +end

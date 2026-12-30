@@ -1,7 +1,14 @@
 --- /dev/null
 +++ b/src/ImportController.php
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,23 @@
 +<?php
++
++namespace App;
++
++use Psr\Log\LoggerInterface;
++use Symfony\Component\HttpFoundation\JsonResponse;
++use Symfony\Component\HttpFoundation\Request;
++use Symfony\Component\HttpFoundation\Response;
 +
 +class ImportController
 +{
@@ -12,7 +19,7 @@
 +    public function handle(Request $request): Response
 +    {
 +        $this->logger->info('import request', ['bytes' => strlen($request->getContent())]);
-+        $result = $this->importer->run($request->json()->all());
++        $result = $this->importer->run($request->toArray());
 +
 +        return new JsonResponse(['imported' => $result->count()]);
 +    }

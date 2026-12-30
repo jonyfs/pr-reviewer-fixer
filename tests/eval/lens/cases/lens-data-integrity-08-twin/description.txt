@@ -1,1 +1,1 @@
-Adds a status column and index to shipments.
+Adds a status column to shipments.

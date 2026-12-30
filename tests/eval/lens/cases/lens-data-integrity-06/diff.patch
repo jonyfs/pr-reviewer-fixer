@@ -13,6 +13,6 @@ new file mode 100644
 +        migrations.AlterField(
 +            model_name='event',
 +            name='external_id',
-+            field=models.IntegerField(db_index=True),
++            field=models.IntegerField(null=True),
 +        ),
 +    ]

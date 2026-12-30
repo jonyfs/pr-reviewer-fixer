@@ -2,9 +2,9 @@
 +++ b/Dockerfile
 @@ -0,0 +1,13 @@
 +# Report service image
-+ARG APP_DIR=/srv/report
++# Dependencies come from the lock file
 +FROM node:24.11.1-alpine3.22
-+WORKDIR ${APP_DIR}
++WORKDIR /srv/report
 +COPY package.json package-lock.json ./
 +RUN npm ci --omit=dev
 +COPY src ./src

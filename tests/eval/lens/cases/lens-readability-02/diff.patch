@@ -16,7 +16,7 @@ new file mode 100644
 +    }
 +    // increment tries by one
 +    tries += 1;
-+    await new Promise((done) => setTimeout(done, 200 * 2 ** tries));
++    if (tries < attempts) await new Promise((done) => setTimeout(done, 200 * 2 ** tries));
 +  }
 +  throw new Error(`gave up on ${url}`);
 +}

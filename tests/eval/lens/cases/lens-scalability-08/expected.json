@@ -7,7 +7,7 @@
       "line": 13,
       "tolerance": 2,
       "min_severity": "WARNING",
-      "note": "Every write of a day has the same partition key, so write throughput is capped by one partition (about 1,000 writes/s) no matter how many sensors or how much capacity is provisioned."
+      "note": "Every write of a day has the same partition key, so the day's writes start on one partition and are throttled near its limit (about 1,000 writes/s), however many sensors there are."
     }
   ],
   "decoys": []
