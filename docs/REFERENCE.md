@@ -516,7 +516,8 @@ It never merges.
 When the push only brought in the base, rebased or reworded commits, `review-cycle.sh carry <pr>` can keep the PASSED
 verdict. It compares the change at both heads: same files, same modes, same contents before and after. If anything
 differs, or the base changed a path of the mandatory floor or a file of project rules, or the pull request ever changed its base,
-it prints the reason and a review is owed. The comment it posts says that no review ran. It cannot see whether the base
+it prints the reason and a review is owed. The comment it posts says that no review ran, or, after a force-push back to
+the reviewed commit, that this head is the one that was reviewed. It cannot see whether the base
 changed code that your change calls. Only the checks of the pull request cover that.
 
 To have the session deliver your work (stage, commit, push, open a draft pull request, then review),

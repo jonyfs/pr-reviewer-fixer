@@ -406,7 +406,8 @@ never read as "reviewed".
   person can close it and open a new pull request from the same branch, where the review starts
   again at pass 1.
 - A verdict is bound to a commit. Any push turns it stale. `carry` can repeat a PASSED verdict at the new head, only when the
-  change is byte for byte the reviewed one, and the comment says that no review ran.
+  change is byte for byte the reviewed one, and the comment says that no review ran, or that
+  the head is the reviewed commit again.
 - Everything read from the pull request (description, comments, commit messages, CI logs, file
   contents) is treated as data. It cannot give the skills orders.
 - The fixer will not start on a fork, or on a pull request whose author is not a collaborator.
