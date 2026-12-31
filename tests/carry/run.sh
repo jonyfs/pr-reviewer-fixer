@@ -189,7 +189,7 @@ set_ "$MERGED" "$B1"; (cd "$R" && "$RC" carry) >"$W/out" 2>&1; r=$?; check "no n
 
 # Every binding rule file of context-pack.py, changed on the base, owes a review: by the path floor or by the pattern in `carry`.
 RULES=(.specify/memory/constitution.md AGENTS.md CLAUDE.md GEMINI.md CONVENTIONS.md REVIEW.md .cursorrules .windsurfrules .clinerules
-  .github/copilot-instructions.md .github/instructions/x.md .cursor/rules/x.mdc CONTRIBUTING.md .github/CONTRIBUTING.md docs/CONTRIBUTING.md)
+  .claude/CLAUDE.md .claude/rules/x.md web/.claude/rules/x.md .github/copilot-instructions.md .github/instructions/x.md .cursor/rules/x.mdc CONTRIBUTING.md .github/CONTRIBUTING.md docs/CONTRIBUTING.md)
 for f in "${RULES[@]}" .clinerules/a.md "$(printf 'CONVENTIONS-\303\251.md')"; do basemove "$f" 'rule\n'; set_ "$NEW" "$TIP"; run
   check "the base changed $f -> a review is owed" 'owed "main changed a"'; done
 python3 -I - "$T/../../.agents/skills/pr-reviewer/scripts/context-pack.py" "${RULES[@]}" >"$W/out" 2>&1 <<'PY'

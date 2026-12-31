@@ -4,6 +4,18 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.46.0
+
+A review reads the rules a project keeps for part of its tree.
+
+- **`context-pack.py` reads every `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md` in the folders above a changed file.** It
+  stopped at the nearest one, so a rule in `services/AGENTS.md` was lost when `services/pay/` had its own.
+- It reads `.claude/rules/**/*.md` whose `paths` match a changed file, and `.github/instructions/` by `applyTo`, subfolders
+  included. A rule with neither, or with a form it cannot read, is always read. The ones that apply to no changed file are named.
+- What a pull request changed is now read from the merge base, so a base that moved on is not taken for the branch's edits.
+- **A review of a project with the skills installed uses the same script.** It read six files at the root, by hand.
+- `pr-fixer` reads the rules of a file's folders before it edits the file.
+
 ## 0.45.0
 
 A review looks up the published advisories on the dependencies a change adds.

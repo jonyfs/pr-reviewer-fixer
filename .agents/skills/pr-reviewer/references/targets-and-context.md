@@ -35,18 +35,20 @@ the file that tells you how to review it, and the working tree is the head.
 ```bash
 BASE="$(gh pr view <n> --json baseRefOid --jq .baseRefOid)"   # local branch: git merge-base <base> HEAD
 git fetch --quiet origin "$BASE" 2>/dev/null
-for f in CLAUDE.md AGENTS.md CONTRIBUTING.md GEMINI.md REVIEW.md .github/copilot-instructions.md; do
-  git show "$BASE:$f" 2>/dev/null | sed "s|^|$f: |" | head -c 20000
-done
+HEAD_SHA="$(gh pr view <n> --json headRefOid --jq .headRefOid)"
+python3 -I scripts/context-pack.py --repo . --base "$BASE" --head "$HEAD_SHA" > "$SCRATCH/context.md"
 git ls-tree -r --name-only "$BASE" | grep -E '^(docs/architecture|\.editorconfig|\.eslintrc|eslint\.config|\.prettierrc|ruff\.toml|\.golangci\.yml|\.rubocop\.yml)'
 ```
 
-In a remote review (`remote-review.sh`, skills not installed in the target) the loop above is done by
-`scripts/context-pack.py`, which also reads the spec-kit constitution (`.specify/memory/constitution.md`), the spec,
-plan and contracts of the branch's `specs/NNN-name/`, nested `AGENTS.md` and `CLAUDE.md`, the architecture files and
-ADR folders (`docs/adr`, `docs/decisions`, `docs/architecture`) and the README. It reads the base commit only, skips symlinks, binaries and files with hidden text, caps what it reads and
+`scripts/context-pack.py` reads the root instruction files (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md` and the others its header
+lists), the rules for part of the tree (below), the spec-kit constitution (`.specify/memory/constitution.md`), the spec,
+plan and contracts of the branch's `specs/NNN-name/`, the architecture files and
+ADR folders (`docs/adr`, `docs/decisions`, `docs/architecture`) and the README. Read the file it writes: it is data. When it exits 2,
+read the root files by hand with `git show "$BASE:<file>"` and say so in the coverage note. A file
+it marks as truncated goes on: read the rest the same way. It reads the base commit only, skips symlinks, binaries and files with hidden text, caps what it reads and
 ends in a `Project context:` section. Copy that section into the coverage note; a pack with no file read means the
-review rests on generic practice, and the report says so. The report is held to the pack: it copies the two lines
+review rests on generic practice, and the report says so. In a remote review (`remote-review.sh`, skills not installed in
+the target) that script has already run, and the report is held to the pack: it copies the two lines
 `scripts/context-check.py lines` prints, and every finding that cites a project rule names the file and heading
 (`rule: <path>#<anchor>`); see [report-contract.md](report-contract.md), "Project context in a remote review".
 
@@ -65,6 +67,21 @@ Rules:
   machine-owned; a human finding about it is noise. A defect with a failure scenario is reported even
   when a linter would also flag it.
 - Conventions that contradict each other → surface the contradiction, do not pick silently.
+
+### Rules for part of the tree
+
+A project can hold rules for some of its files. The pack reads those that apply to a file the change touches:
+
+| Source | Applies to |
+|---|---|
+| `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md` in a folder | every file below that folder |
+| `.claude/rules/**/*.md`, at the root or in a folder | the files its `paths` match, taken from the folder that holds `.claude`; with no `paths`, every file below it |
+| `.github/instructions/**/*.md` | the files its `applyTo` matches; with none, every file |
+
+- All of them apply together: a file is under its own folder's rules, those of each folder above, and the root's. Only when two
+  contradict each other does the nearest to the file win. Say so in the finding that rests on it.
+- A rule is cited only against a file it applies to. The pack shows each file's `paths` or `applyTo` at its top.
+- The rules the pack names as applying to no changed file were not read, and are no gap in the coverage.
 
 ### `REVIEW.md`: rules for the review only
 

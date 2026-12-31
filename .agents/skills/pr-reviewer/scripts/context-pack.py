@@ -10,9 +10,14 @@ its provenance, so the report can say which rules were read and which were not.
 
 WHAT IT READS (all from `--base`, never from the head, never from the working tree):
   instruction files  AGENTS.md CLAUDE.md GEMINI.md CONVENTIONS.md .cursorrules .windsurfrules .clinerules
-                     .github/copilot-instructions.md .github/instructions/*.md .cursor/rules/*.mdc
+                     .claude/CLAUDE.md .github/copilot-instructions.md .github/instructions/**/*.md .cursor/rules/*.mdc
   review rules       REVIEW.md at the root (what it may change: references/targets-and-context.md)
-  nested             for each file the diff changes, the nearest AGENTS.md or CLAUDE.md up its path
+  nested             for each file the diff changes, every AGENTS.md, CLAUDE.md and .claude/CLAUDE.md in the folders
+                     above it, the nearest first. All of them apply; on a conflict the nearest wins
+  scoped rules       .claude/rules/**/*.md, at the root and in a folder above a changed file. One with `paths` in its
+                     front matter is read when a changed file matches a pattern, taken from the folder that
+                     holds `.claude`. `applyTo` in .github/instructions/ works the same way, from the root. A file with no such key,
+                     or with one this cannot read, is always read. Without --head no file is changed, and all of the root's are read
   spec-kit           .specify/memory/constitution.md and, for a branch named NNN-name or a spec path in
                      the pull request body, specs/NNN-name/{spec,plan,tasks,data-model}.md and contracts/
   architecture       docs/adr/*, docs/decisions/*, docs/architecture/*, ARCHITECTURE.md, DESIGN.md
@@ -29,7 +34,7 @@ SAFETY.
   - every file goes through scan-hidden.py; a file with a hit is `tainted` and left out;
   - every file sits between `<<<CONTEXT-FILE ...>>>` and `<<<END-CONTEXT-FILE>>>` lines, and no `<<<` is left
     in the file's text (each is rewritten until none remains), so a file cannot close its own block;
-  - a file the pull request changes (base..head) is listed under "rules changed by this pull request":
+  - a file the pull request changes (from the merge base to the head) is listed under "rules changed by this pull request":
     the base version is in the pack, and the head's edit is shown apart as a capped, scanned RULE-EDIT block
     (renames are not followed, so a moved rule file is listed under both names).
 
@@ -57,8 +62,9 @@ FIXED = [
     (r"CONVENTIONS\.md", "binding", "agent instructions"),
     (r"REVIEW\.md", "binding", "review rules"),
     (r"\.cursorrules|\.windsurfrules|\.clinerules", "binding", "agent instructions"),
+    (r"\.claude/CLAUDE\.md", "binding", "agent instructions"),
     (r"\.github/copilot-instructions\.md", "binding", "agent instructions"),
-    (r"\.github/instructions/[^/]+\.md", "binding", "agent instructions"),
+    (r"\.github/instructions/.+\.md", "binding", "agent instructions"),
     (r"\.cursor/rules/[^/]+\.mdc", "binding", "agent instructions"),
     (r"CONTRIBUTING(\.[a-z]+)?|\.github/CONTRIBUTING(\.[a-z]+)?|docs/CONTRIBUTING(\.[a-z]+)?", "binding", "contributing"),
     (r"ARCHITECTURE\.md|DESIGN\.md", "descriptive", "architecture"),
@@ -72,6 +78,12 @@ FIXED = [
 SPEC_FILES = ("spec.md", "plan.md", "tasks.md", "data-model.md")
 NESTED = ("AGENTS.md", "CLAUDE.md")
 NESTED_LC = tuple(n.lower() for n in NESTED)
+# group 1 is the folder the patterns are taken from ("" at the root), with its slash
+CLAUDE_RULE = re.compile(r"((?:.*/)?)\.claude/rules/.+\.md\Z", re.I)
+GITHUB_RULE = re.compile(r"()\.github/instructions/.+\.md\Z", re.I)
+SCOPE_READ_CAP = 16 * 1024
+MAX_PATTERNS = 200
+MAX_PATTERN = 300
 MAX_FILES = 60
 MAX_BLOB = 5 * 1024 * 1024
 SAFE_NAME = re.compile(r"[A-Za-z0-9._/@+-]+\Z")
@@ -182,31 +194,202 @@ def spec_dirs(branch, pr_body, names):
     return found[:2]
 
 
-def wanted(names, changed, branch, pr_body):
-    """The ordered list of (path, tier, label) to read."""
+def split_list(text):
+    """The items of a comma-separated value; a comma inside braces, brackets or quotes does not split."""
+    items, cur, depth, quote = [], "", 0, ""
+    for ch in text:
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+        if ch == "," and not quote and depth <= 0:
+            items.append(cur); cur = ""
+        else:
+            cur += ch
+    return [i.strip() for i in items + [cur] if i.strip()]
+
+
+def unquote(text):
+    text = text.strip()
+    m = re.match(r"""(["'])(.*?)\1\s*(#.*)?\Z""", text)
+    if m:
+        return m.group(2).strip()
+    return re.sub(r"\s+#.*\Z", "", text)
+
+
+def scope_of(text, key):
+    """The patterns of <key> in a file's front matter: a YAML list, in lines or in brackets, or a comma-separated string.
+    None when there is no such key or its value is a form this does not read; the file then applies everywhere."""
+    lines = text.lstrip("\ufeff").splitlines()
+    if not lines or lines[0].rstrip() != "---" or "---" not in [ln.rstrip() for ln in lines[1:]]:
+        return None
+    lines = lines[1:1 + [ln.rstrip() for ln in lines[1:]].index("---")]
+    for i, ln in enumerate(lines):
+        m = re.match(re.escape(key) + r"\s*:(.*)\Z", ln)
+        if not m:
+            continue
+        value = re.sub(r"\A\s*#.*", "", m.group(1)).strip()
+        if not value:
+            items = []
+            for sub in lines[i + 1:]:
+                item = re.match(r"\s*-\s+(.*)\Z", sub)
+                if item:
+                    items.append(unquote(item.group(1)))
+                elif sub.strip() and not sub.lstrip().startswith("#"):
+                    break
+        else:
+            if value[0] == "[":
+                value = re.sub(r"\]\s*(#.*)?\Z", "", value[1:])
+            items = [p for part in split_list(value) for p in split_list(unquote(part))]
+        items = [p for p in items if p]
+        return items if items and not any(p[0] in "&*|>!" and not p.startswith("*") for p in items) else None
+    return None
+
+
+def braces(pattern):
+    """`a.{ts,tsx}` as the patterns it stands for, nested braces included; at most MAX_PATTERNS, or None."""
+    done, todo = [], [pattern]
+    while todo:
+        if len(done) + len(todo) > MAX_PATTERNS:
+            return None
+        p = todo.pop()
+        m = re.search(r"\{([^{}]*,[^{}]*)\}", p)
+        if m:
+            todo += [p[:m.start()] + alt + p[m.end():] for alt in m.group(1).split(",")]
+        else:
+            done.append(p)
+    return done
+
+
+def glob_tokens(pattern):
+    """A glob as tokens: a character, `?`, `*` (inside a folder), `**` (across folders), `**/` (no folder or more), a class."""
+    toks, i = [], 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            i += 2
+            while pattern[i:i + 1] == "*":
+                i += 1
+            if pattern[i:i + 1] == "/" and (not toks or toks[-1] == ("c", "/")):
+                toks.append(("dirs", "")); i += 1
+            else:
+                toks.append(("**", ""))
+        elif pattern[i] in "*?":
+            toks.append((pattern[i], "")); i += 1
+        elif pattern[i] == "[" and "]" in pattern[i + 2:]:
+            j = pattern.index("]", i + 2)
+            toks.append(("[", pattern[i + 1:j])); i = j + 1
+        else:
+            if pattern[i] == "\\" and i + 1 < len(pattern):
+                i += 1
+            toks.append(("c", pattern[i])); i += 1
+    return toks
+
+
+def in_class(body, ch):
+    neg = body[:1] in ("!", "^")
+    body, hit, i = body[1:] if neg else body, False, 0
+    while i < len(body):
+        if body[i + 1:i + 2] == "-" and i + 2 < len(body):
+            hit = hit or body[i] <= ch <= body[i + 2]; i += 3
+        else:
+            hit = hit or body[i] == ch; i += 1
+    return hit != neg and ch != "/"
+
+
+def glob_match(pattern, path):
+    """Whether a pattern without braces matches a path. Kept as sets of positions, so no pattern can make it slow."""
+    at = {0}
+    for kind, arg in glob_tokens(pattern):
+        nxt = set()
+        if kind == "**":
+            nxt = set(range(min(at), len(path) + 1)) if at else set()
+        elif kind == "dirs":
+            nxt = at | {i + 1 for i in range(min(at), len(path)) if path[i] == "/"} if at else set()
+        elif kind == "*":
+            for i in sorted(at):
+                while i not in nxt:
+                    nxt.add(i)
+                    if i == len(path) or path[i] == "/":
+                        break
+                    i += 1
+        else:
+            nxt = {i + 1 for i in at if i < len(path) and
+                   (path[i] == arg if kind == "c" else path[i] != "/" if kind == "?" else in_class(arg, path[i]))}
+        at = nxt
+    return len(path) in at
+
+
+def applies(patterns, paths):
+    """Whether a pattern covers one of the paths. A leading `/` is the rule's own folder; a pattern with no `/` counts at any
+    depth; a folder covers what is in it. In doubt the answer is yes: a rule read in vain costs less than one missed."""
+    for raw in patterns:
+        if raw.startswith("!"):
+            continue
+        alts = braces(raw) if len(raw) <= MAX_PATTERN else None
+        if alts is None:
+            return True
+        for p in alts:
+            p = p[2:] if p.startswith("./") else p
+            p = p[1:] if p.startswith("/") else p if "/" in p.rstrip("/") else "**/" + p
+            p = p.rstrip("/")
+            if any(glob_match(p, f) or glob_match(p + "/**", f) for f in paths):
+                return True
+    return all(p.startswith("!") for p in patterns)
+
+
+def wanted(names, changed, branch, pr_body, head_of, idle):
+    """The ordered list of (path, tier, label) to read. head_of(path) is the start of a file; the rule files that apply to no
+    changed file go to `idle`."""
     order, seen = [], set()
+
+    def scoped(p, rx, key, label):
+        """Add a rule file that may name the files it is for."""
+        root = rx.match(p).group(1)
+        below = [c[len(root):] for c in changed if c.startswith(root)]
+        patterns = scope_of(head_of(p), key) if changed else None
+        if patterns is None or applies(patterns, below):
+            add(p, "binding", label)
+        else:
+            idle.append(p)
 
     def add(p, tier, label):
         if p not in seen:
             seen.add(p)
             order.append((p, tier, label))
 
+    near = {}  # folder -> the instruction files that apply below it
+    for n in names:
+        m = CLAUDE_RULE.match(n)
+        if m:
+            near.setdefault(m.group(1).rstrip("/"), []).append(n)
+        elif os.path.basename(n).lower() in NESTED_LC:
+            d = os.path.dirname(n)
+            near.setdefault(os.path.dirname(d) if os.path.basename(d).lower() == ".claude" else d, []).append(n)
     for rx, tier, label in FIXED:
         pat = re.compile("(?:" + rx + r")\Z", re.I)
         for n in sorted(names):
             if pat.match(n):
-                add(n, tier, label)
-    # nested instruction files: the nearest one up the path of each changed file
-    for c in sorted(changed):
+                if GITHUB_RULE.match(n):
+                    scoped(n, GITHUB_RULE, "applyTo", label)
+                else:
+                    add(n, tier, label)
+    # the folders above the changed files, the deepest first
+    above = set()
+    for c in changed:
         d = os.path.dirname(c)
-        while d:
-            hit = False
-            for p in sorted(n for n in names if os.path.dirname(n) == d and os.path.basename(n).lower() in NESTED_LC):
-                add(p, "binding", "nested agent instructions (nearest to %s)" % c)
-                hit = True
-            if hit:
-                break
+        while d and d not in above:
+            above.add(d)
             d = os.path.dirname(d)
+    for d in sorted(above, key=lambda x: (-x.count("/"), x)) + [""]:
+        for p in sorted(near.get(d, ())):
+            if CLAUDE_RULE.match(p):
+                scoped(p, CLAUDE_RULE, "paths", "scoped rules")
+            else:
+                add(p, "binding", "nested agent instructions")
     for sd in spec_dirs(branch, pr_body, names):
         for f in SPEC_FILES:
             p = "specs/%s/%s" % (sd, f)
@@ -251,12 +434,12 @@ def scan(items):
 
 
 def edit_rank(p):
-    """0: the constitution and every file a binding FIXED pattern names; 1: nested agent instructions; 2: the rest."""
+    """0: the constitution and every file a binding FIXED pattern names; 1: nested agent instructions and scoped rules; 2: the rest."""
     if p.startswith(".specify/memory/"):
         return 0
     if any(re.match("(?:" + rx + r")\Z", p, re.I) and t == "binding" for rx, t, _ in FIXED):
         return 0  # a binding pattern written with a path (.github/copilot-instructions.md) counts like a root name
-    if os.path.basename(p).lower() in NESTED_LC:
+    if os.path.basename(p).lower() in NESTED_LC or CLAUDE_RULE.match(p):
         return 1
     return 2
 
@@ -271,7 +454,7 @@ def is_ruleish(p):
 # differently (U+017F, U+0130, U+0131), and a case-insensitive checkout reads those names as the rule file.
 FINITE_RULES = tuple(re.compile(re.escape(n), re.I) for n in [
     ".specify/memory/constitution.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONVENTIONS.md", "REVIEW.md",
-    ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md",
+    ".cursorrules", ".windsurfrules", ".clinerules", ".claude/CLAUDE.md", ".github/copilot-instructions.md",
     "CONTRIBUTING", "CONTRIBUTING.md", ".github/CONTRIBUTING", ".github/CONTRIBUTING.md",
     "docs/CONTRIBUTING", "docs/CONTRIBUTING.md"])
 
@@ -292,7 +475,7 @@ def make_edit_key(names):
 
 def is_context_path(p):
     """A path in the pull request's diff that is a rule or a spec file, whether or not it exists at the base."""
-    if os.path.basename(p).lower() in NESTED_LC or p.startswith(("specs/", ".specify/")):
+    if os.path.basename(p).lower() in NESTED_LC or CLAUDE_RULE.match(p) or p.startswith(("specs/", ".specify/")):
         return True
     return any(re.match("(?:" + rx + r")\Z", p, re.I) for rx, _, _ in FIXED)
 
@@ -327,9 +510,19 @@ def main(argv):
         changed = []
         if head:
             head = git(repo, "rev-parse", "--verify", head + "^{commit}").strip()
-            changed = [n for n in git(repo, "diff", "--name-only", "--no-renames", "-z", base, head).split("\0") if n]
+            # What the pull request changed is read from where it left the base: the base may have moved on since. The rules
+            # themselves come from the base as it is now, so an old branch does not bring back an older rule.
+            try:
+                fork = git(repo, "merge-base", base, head).strip()
+            except Unreadable:
+                fork = base  # no common commit in this clone
+            changed = [n for n in git(repo, "diff", "--name-only", "--no-renames", "-z", fork, head).split("\0") if n]
         pr_body = open(body_file, encoding="utf-8", errors="replace").read() if body_file else ""
-        plan = wanted(names, changed, branch, pr_body)
+        def head_of(p):
+            # a link or a gitlink is skipped and named below, whatever it holds
+            return git_capped(repo, SCOPE_READ_CAP, "cat-file", "blob", names[p][1])[0] if names[p][0].startswith("100") else ""
+        idle = []
+        plan = wanted(names, changed, branch, pr_body, head_of, idle)
         # Binding first, then the branch's own spec, then the descriptive files, so a full pack never drops a rule
         # for an ADR. sorted() is stable: the order inside a tier stays the discovery order.
         plan = sorted(plan, key=lambda e: TIER_RANK[e[1]])
@@ -367,7 +560,7 @@ def main(argv):
                     edit_omitted.append((e, "unusual name")); continue
                 if n >= MAX_EDITS:
                     edit_omitted.append((e, "edit count cap (%d)" % MAX_EDITS)); continue
-                d, over = git_capped(repo, EDIT_READ_CAP, "diff", "--no-color", "--no-ext-diff", "--no-renames", base, head, "--", e)
+                d, over = git_capped(repo, EDIT_READ_CAP, "diff", "--no-color", "--no-ext-diff", "--no-renames", fork, head, "--", e)
                 if d:
                     edit_diffs.append((e, d, over))
         scan_items = [(p, t) for p, _, _, _, _, t in texts] + [("edit:" + e, d) for e, d, _ in edit_diffs]
@@ -440,6 +633,9 @@ def main(argv):
             out.append("  - edit of %s omitted: %s" % (show(e), why))
         if len(edit_omitted) > len(shown):
             out.append("  - and %d more edits omitted" % (len(edit_omitted) - len(shown)))
+    if idle:
+        out.append("- scoped rules that apply to no changed file, not read: %s" % (", ".join(show(p) for p in idle[:MAX_LISTED]) +
+                   (" and %d more" % (len(idle) - MAX_LISTED) if len(idle) > MAX_LISTED else "")))
     out.append("- truncations: %s" % ("; ".join(trunc) if trunc else "none"))
     if not read:
         out.append("- no instruction, constitution or project file was found at the base: the review rests on generic practice")

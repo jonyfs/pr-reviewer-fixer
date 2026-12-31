@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.45.0"
+  version: "0.46.0"
 ---
 
 # PR Reviewer
@@ -143,8 +143,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
 
 0. **Resolve the target and load context.** PR, branch diff, working tree or pasted diff. No target
    at all is the sweep of every open pull request ("When to Use"), never the checked-out branch alone. Read the
-   project's own rules (contributor and agent guides, constitution, lint config, and `REVIEW.md`, which adds
-   review rules and never loosens a block) as they are on the base commit, never the head, prior review
+   project's own rules (contributor and agent guides, those of a folder or a path, constitution, lint config, and
+   `REVIEW.md`, which adds review rules and never loosens a block) with `scripts/context-pack.py`, as they are on the base commit, never the head, prior review
    comments, automated check results, and the PR's current cycle state:
    `scripts/review-cycle.sh status`. A documented project rule beats generic practice; a style or formatting
    rule a linter enforces is never a finding (a defect with a failure scenario is, even when a linter would also

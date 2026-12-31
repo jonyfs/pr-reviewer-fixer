@@ -13,7 +13,7 @@ description: >
   test that fails first, works lanes safely and autonomously, declares the rest as debt with an
   owner, runs at most max_review_cycles (5) cycles, then asks a person and halts on no answer.
 metadata:
-  version: "0.45.0"
+  version: "0.46.0"
 ---
 
 # PR Fixer
@@ -174,7 +174,10 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    `REVIEW_BLOCK_AT=warning`; the scripts refuse to judge it under another setting. Classify the PR
    into lanes: finding, comment, check, approval (a conflict is settled before them; see step 5).
    [references/lanes.md](references/lanes.md)
-5. **Resolve lanes.** After an escalated conflict, no writing lane runs. Writing lanes run one at a time, in the order findings, comments, checks. Read-only
+5. **Resolve lanes.** Before you edit a file, read the project's rules for it on the base commit: the root's `AGENTS.md` and
+   `CLAUDE.md`, those in every folder above the file (`.claude/CLAUDE.md` too), and each `.claude/rules/**/*.md` or
+   `.github/instructions/**/*.md` whose `paths` or `applyTo` matches it. The nearest to the file wins when two contradict.
+   After an escalated conflict, no writing lane runs. Writing lanes run one at a time, in the order findings, comments, checks. Read-only
    lanes (triage, classification) may run beside them. When the pull request is `DIRTY` or
    `CONFLICTING`, resolve the conflicts first ("Conflicts with the base"): a fix on a conflicted branch
    would be proven against a tree that will not merge.
