@@ -1942,13 +1942,20 @@ mkdir -p "$BS/.claude/skills/pr-reviewer/scripts"
 for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BS/.claude/skills/pr-reviewer/scripts/"; done
 (cd "$BS" && .claude/skills/pr-reviewer/scripts/review-cycle.sh base-scanner main >"$W/bsf.out" 2>"$W/bsf.err"); r=$?
 check "base-scanner: a base without the installed folder falls back to .agents/skills (exit 0)" eval '[ $r = 0 ] && [ -f "$(cat "$W/bsf.out")/scan-hidden.py" ] && grep -q "copied origin/main:.agents/skills/pr-reviewer/scripts$" "$W/bsf.err"'
-# git quotes a path that is not plain ASCII unless it is told not to: every file of such a folder is still copied, by its name.
-BU="$W/bs-café"; rm -rf "$BU"; mkdir -p "$BU/pâte/.claude/skills/pr-reviewer/scripts"
-git -C "$BU" init -q -b main || exit 1
-for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BU/pâte/.claude/skills/pr-reviewer/scripts/"; done
+# The installed folder may sit under any name git allows, one that opens like an option or like pathspec magic too, and
+# hold a file whose name git would quote. Every file is copied by its name, and from that folder, not from the one a stripped name would reach.
+BU="$W/bs-names"; rm -rf "$BU"; mkdir -p "$BU"; git -C "$BU" init -q -b main || exit 1
+for n in pâte -dash :colon colon; do
+  mkdir -p "$BU/$n/.claude/skills/pr-reviewer/scripts"
+  for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BU/$n/.claude/skills/pr-reviewer/scripts/"; done
+  echo "# folder $n" >>"$BU/$n/.claude/skills/pr-reviewer/scripts/scan-hidden.py"
+  echo "a file name git would quote" >"$BU/$n/.claude/skills/pr-reviewer/scripts/é.txt"
+done
 git -C "$BU" add -A && git -C "$BU" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BU" update-ref refs/remotes/origin/main HEAD
-(cd "$BU" && "pâte/.claude/skills/pr-reviewer/scripts/review-cycle.sh" base-scanner main >"$W/bsu.out" 2>/dev/null); r=$?
-check "base-scanner: an installed folder under a non-ASCII name is copied whole (exit 0)" eval '[ $r = 0 ] && diff -r "$BU/pâte/.claude/skills/pr-reviewer/scripts" "$(cat "$W/bsu.out")" >/dev/null'
+for n in pâte -dash :colon; do
+  (cd "$BU" && "./$n/.claude/skills/pr-reviewer/scripts/review-cycle.sh" base-scanner main >"$W/bsu.out" 2>/dev/null); r=$?
+  check "base-scanner: an installed folder under $n is copied whole (exit 0)" eval '[ $r = 0 ] && diff -r "$BU/$n/.claude/skills/pr-reviewer/scripts" "$(cat "$W/bsu.out")" >/dev/null'
+done
 # delta (item 6): with no earlier verdict the pass is a full review, said plainly
 part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'

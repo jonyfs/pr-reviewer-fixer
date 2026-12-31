@@ -3368,15 +3368,16 @@ cmd_base_scanner() {
   dir="$(mktemp -d "${TMPDIR:-/tmp}/base-scanner-XXXXXXXX")" || die "review-cycle: cannot make a folder"
   mkdir -p "$dir/scripts"
   # Every file of the base's scripts folder, with its mode: the helpers (pr-json.py, path-floor.sh) and the execute bit
-  # the scripts run with are part of the copy. Any file that cannot be read refuses the whole copy. -z: without it git
-  # quotes a path that is not plain ASCII, and the quote would end up in the file name.
+  # the scripts run with are part of the copy. Any file that cannot be read refuses the whole copy. The folder is
+  # named as a tree, not as a path argument: git would read a leading - or : there as an option or as pathspec magic.
+  # -z: without it git quotes a name that is not plain ASCII, and the quote would end up in the file name.
   while read -r -d '' mode type sha name; do
     [ "$type" = blob ] || continue
     name="${name##*/}"
     git cat-file blob "$sha" >"$dir/scripts/$name" 2>/dev/null \
       || die "review-cycle: origin/$base: $name cannot be read; no copy printed (the partial folder $dir is left to the system)"
     [ "$mode" = 100755 ] && chmod 755 "$dir/scripts/$name"
-  done < <(git ls-tree -z --full-tree "origin/$base" "$src/" 2>/dev/null)
+  done < <(git ls-tree -z --full-tree "origin/$base:$src" 2>/dev/null)
   [ -f "$dir/scripts/scan-hidden.py" ] && [ -f "$dir/scripts/review-cycle.sh" ] \
     || die "review-cycle: origin/$base has no pr-reviewer scripts folder to copy"
   echo "review-cycle: base-scanner copied origin/$base:$src" >&2
