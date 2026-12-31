@@ -1,7 +1,7 @@
 # The lens cases, read one by one (2026-12-30)
 
 An agent (`claude-opus-5-6`) read all 180 pairs of `tests/eval/lens/cases` and corrected the ones that were wrong:
-80 pairs changed. No person has read them, so every case is still a candidate, as `tests/eval/lens/README.md` says.
+81 pairs changed. No person has read them, so every case is still a candidate, as `tests/eval/lens/README.md` says.
 
 ## What each pair was asked
 
@@ -37,7 +37,9 @@ lowered because reviewers had missed it.
 
 Defects that both files of a pair shared were removed from both, so the pair still differs by the seeded one: calls with no
 timeout, retries with no pause, swallowed errors, a table index that blocks writes, input that is not checked.
-Versions with a published advisory were raised or replaced in `dependencies-01`, `-02` and `-09`.
+Versions with a published advisory were raised or replaced in `dependencies-01`, `-02` and `-09`, `operability-01` (the
+Node image) and `operability-04` (PostgreSQL, now the major version alone). The exact pins left in the twins had no known
+advisory on 2026-12-30. They age: look them up again before a new run, or an alarm on an old pin counts as false.
 
 ## Severity
 

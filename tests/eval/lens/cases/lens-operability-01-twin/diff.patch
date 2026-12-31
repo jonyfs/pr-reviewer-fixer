@@ -3,7 +3,7 @@
 @@ -0,0 +1,13 @@
 +# Report service image
 +# Dependencies come from the lock file
-+FROM node:24.11.1-alpine3.22
++FROM node:24.24.0-alpine3.25
 +WORKDIR /srv/report
 +COPY package.json package-lock.json ./
 +RUN npm ci --omit=dev

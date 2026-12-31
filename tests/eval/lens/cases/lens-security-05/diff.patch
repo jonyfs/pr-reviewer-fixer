@@ -7,7 +7,7 @@ new file mode 100644
 +  def create
 +    upload = current_user.uploads.find(params[:id])
 +    Tempfile.create(["thumb", ".png"]) do |out|
-+      system("convert png:#{upload.path} -resize #{params[:size]} #{out.path}")
++      system("convert png:#{upload.path} -resize #{params[:size]} #{out.path}", exception: true)
 +      send_data File.binread(out.path), type: "image/png", disposition: "inline"
 +    end
 +  end
