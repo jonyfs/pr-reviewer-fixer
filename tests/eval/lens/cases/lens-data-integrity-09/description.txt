@@ -1,1 +1,1 @@
-Adds an OccurredAt column to bookings.
+Adds an OccurredAt column to bookings, which are taken in several regions.

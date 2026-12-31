@@ -2,7 +2,7 @@ diff --git a/src/retry.js b/src/retry.js
 new file mode 100644
 --- /dev/null
 +++ b/src/retry.js
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,19 @@
 +"use strict";
 +
 +async function fetchWithRetry(url, attempts) {
@@ -16,6 +16,7 @@ new file mode 100644
 +    }
 +    // count failed responses too, so a server that keeps returning 500 still ends
 +    tries += 1;
++    if (tries < attempts) await new Promise((done) => setTimeout(done, 200 * 2 ** tries));
 +  }
 +  throw new Error(`gave up on ${url}`);
 +}

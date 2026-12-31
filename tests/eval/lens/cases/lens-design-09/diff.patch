@@ -13,8 +13,8 @@ new file mode 100644
 +
 +impl Mailer for SmtpMailer {
 +    fn send(&self, to: &str, body: &str) -> Result<(), String> {
-+        println!("smtp://{} -> {}: {}", self.host, to, body);
-+        Ok(())
++        let from = "billing@example.com";
++        crate::smtp::deliver(&self.host, from, to, body)
 +    }
 +}
 +

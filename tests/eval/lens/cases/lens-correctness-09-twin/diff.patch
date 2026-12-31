@@ -14,7 +14,7 @@ new file mode 100644
 +        public static bool Matches(IEnumerable<double> lines, double expected)
 +        {
 +            double sum = lines.Sum();
-+            return Math.Abs(sum - expected) < 1e-9;
++            return Math.Abs(sum - expected) < 0.005;
 +        }
 +
 +        public static string Describe(IEnumerable<double> lines, double expected)

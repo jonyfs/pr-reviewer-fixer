@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/api/orders.py
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +from flask import Flask, jsonify, request
 +from db import get_conn
 +
@@ -11,6 +11,7 @@
 +def list_orders():
 +    conn = get_conn()
 +    rows = conn.execute(
-+        "SELECT id, user_id, total FROM orders ORDER BY id DESC LIMIT 100"
++        "SELECT id, user_id, total FROM orders WHERE id < ? ORDER BY id DESC LIMIT 100",
++        (request.args.get("before", 2**63 - 1, type=int),),
 +    ).fetchall()
 +    return jsonify([dict(r) for r in rows])

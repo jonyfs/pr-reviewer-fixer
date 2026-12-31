@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/ansible/deploy-app.yml
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,22 @@
 +- name: Deploy app to web fleet
 +  hosts: web
 +  become: true
@@ -19,5 +19,7 @@
 +    - name: Wait for health
 +      ansible.builtin.uri:
 +        url: http://127.0.0.1:8080/healthz
++      register: health
++      until: health is succeeded
 +      retries: 10
 +      delay: 3

@@ -7,7 +7,7 @@ new file mode 100644
 +
 +RATES_URL = "https://rates.example.com/v1/latest"
 +
-+
++# One client per nightly batch: the cache lives for one run.
 +class RateClient:
 +    def __init__(self, session=None):
 +        self.session = session or requests.Session()

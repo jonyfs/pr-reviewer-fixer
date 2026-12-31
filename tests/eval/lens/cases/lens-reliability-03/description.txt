@@ -1,1 +1,1 @@
-Adds the /healthz and /readyz endpoints used by the orchestrator.
+Adds the /healthz (liveness) and /readyz (readiness) endpoints used by the orchestrator, and /dependencies for the status page.

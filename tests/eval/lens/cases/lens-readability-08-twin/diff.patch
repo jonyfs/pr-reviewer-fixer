@@ -8,12 +8,12 @@ new file mode 100644
 +function summarize(array $rows): array
 +{
 +    $total = 0;
-+    $count = 0;
++    $count = count($rows);
 +    foreach ($rows as $row) {
 +        $total += $row['amount'];
 +    }
 +    return [
-+        'count' => count($rows),
++        'count' => $count,
 +        'total' => $total,
 +    ];
 +}

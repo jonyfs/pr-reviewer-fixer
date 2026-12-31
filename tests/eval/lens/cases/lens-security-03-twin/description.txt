@@ -1,1 +1,1 @@
-Redirects the user back to the page they came from after login.
+Redirects the user after login to the page named in the next parameter.

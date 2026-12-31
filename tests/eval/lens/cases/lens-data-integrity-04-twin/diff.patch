@@ -2,15 +2,28 @@ diff --git a/src/main/resources/db/migration/V12__backfill_status.sql b/src/main
 new file mode 100644
 --- /dev/null
 +++ b/src/main/resources/db/migration/V12__backfill_status.sql
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,18 @@
 +-- Normalise legacy order status values
 +SET lock_timeout = '5s';
 +
-+BEGIN;
-+
-+UPDATE orders SET status = lower(trim(status)) WHERE id BETWEEN 1 AND 100000 AND status <> lower(trim(status));
-+
-+-- 40M rows in production
-+COMMIT;
++-- 40M rows in production: one commit per 10000 ids (the .conf file turns Flyway's transaction off)
++DO $$
++DECLARE
++  lo bigint := 0;
++  top bigint := (SELECT max(id) FROM orders);
++BEGIN
++  WHILE lo <= top LOOP
++    UPDATE orders SET status = lower(trim(status))
++    WHERE id > lo AND id <= lo + 10000 AND status <> lower(trim(status));
++    COMMIT;
++    lo := lo + 10000;
++  END LOOP;
++END $$;
 +
 +ANALYZE orders;
+diff --git a/src/main/resources/db/migration/V12__backfill_status.sql.conf b/src/main/resources/db/migration/V12__backfill_status.sql.conf
+new file mode 100644
+--- /dev/null
++++ b/src/main/resources/db/migration/V12__backfill_status.sql.conf
+@@ -0,0 +1 @@
++executeInTransaction=false

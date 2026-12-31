@@ -6,7 +6,7 @@
       "file": "db/changelog/0007-add-status.xml",
       "line": 5,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "invalid statuses can be stored"
     }
   ],

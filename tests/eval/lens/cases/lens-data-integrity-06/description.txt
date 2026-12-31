@@ -1,1 +1,1 @@
-Changes external_id to an integer field.
+Makes external_id optional on events.

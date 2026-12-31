@@ -2,14 +2,14 @@
 +++ b/src/payments.py
 @@ -0,0 +1,12 @@
 +import logging
-+
++from gateway import CardDeclined
 +logger = logging.getLogger(__name__)
 +
 +
 +def charge(gateway, order):
 +    try:
 +        gateway.capture(order.id, order.total_cents)
-+    except TimeoutError:
++    except CardDeclined:
 +        return False
 +    logger.info("charged order=%s", order.id)
 +    return True

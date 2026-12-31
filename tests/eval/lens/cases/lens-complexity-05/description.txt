@@ -1,1 +1,1 @@
-Adds a lookup from country code to currency code.
+Adds a lookup from country code to currency code for the markets we sell in; every other market pays in EUR.

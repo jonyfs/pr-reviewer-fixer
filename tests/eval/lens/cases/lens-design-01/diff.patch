@@ -11,7 +11,7 @@ new file mode 100644
 +
 +
 +def find(order_id):
-+    return _rows.get(order_id)
++    return _rows[order_id]
 diff --git a/src/billing/invoices.py b/src/billing/invoices.py
 new file mode 100644
 --- /dev/null

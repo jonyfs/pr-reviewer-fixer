@@ -8,7 +8,7 @@
 +
 +  start(): void {
 +    setInterval(() => {
-+      this.sync().catch(() => undefined);
++      this.sync().catch((err) => console.error("sync failed", err));
 +    }, 30_000);
 +  }
 +

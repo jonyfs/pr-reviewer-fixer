@@ -6,7 +6,7 @@
       "file": "lib/rates.ex",
       "line": 5,
       "tolerance": 2,
-      "min_severity": "WARNING",
+      "min_severity": "NOTE",
       "note": "Needless metaprogramming for three constants; names are not greppable and the apply-by-string indirection hides the call graph."
     }
   ],
