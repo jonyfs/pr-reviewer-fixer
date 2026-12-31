@@ -4,7 +4,7 @@
 +package com.example.report;
 +
 +import java.util.List;
-+
++// An account is a 12-digit number, so no cell needs quoting.
 +public class CsvReport {
 +    public record Row(String account, long units) {}
 +

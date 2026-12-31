@@ -11,6 +11,6 @@
 +  if (isPublish) {
 +    return { ...doc, status: "published", body: doc.body.trim() };
 +  }
-+  const stamp = new Date(0).toISOString();
++  const stamp = new Date().toISOString();
 +  return { ...doc, status: "archived", body: `${doc.body}\n<!-- ${stamp} -->` };
 +}

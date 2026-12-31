@@ -1,13 +1,12 @@
 --- /dev/null
 +++ b/src/main/kotlin/Collector.kt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,14 @@
 +import kotlinx.coroutines.*
 +
 +class Collector {
-+    private val results = ArrayList<String>()
-+
 +    suspend fun collect(ids: List<Int>, fetch: suspend (Int) -> String): List<String> =
 +        coroutineScope {
++            val results = ArrayList<String>()
 +            ids.map { id ->
 +                launch(Dispatchers.Default) {
 +                    results.add(fetch(id))

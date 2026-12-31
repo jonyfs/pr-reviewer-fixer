@@ -13,6 +13,6 @@ new file mode 100644
 +
 +dependencies {
 +    implementation 'commons-lang:commons-lang:2.6'
-+    implementation 'com.google.guava:guava:33.2.1-jre'
++    implementation 'commons-io:commons-io:2.16.1'
 +    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
 +}

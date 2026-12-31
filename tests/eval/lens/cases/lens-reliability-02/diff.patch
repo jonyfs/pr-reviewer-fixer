@@ -2,21 +2,28 @@ diff --git a/src/worker.js b/src/worker.js
 new file mode 100644
 --- /dev/null
 +++ b/src/worker.js
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,28 @@
 +const { connect } = require("./queue");
 +const { renderInvoice } = require("./invoice");
 +
 +async function start() {
 +  const channel = await connect(process.env.QUEUE_URL);
-+  await channel.assertQueue("invoices", { durable: true });
++  await channel.assertExchange("invoices.dead", "fanout", { durable: true });
++  await channel.assertQueue("invoices.dead", { durable: true });
++  await channel.bindQueue("invoices.dead", "invoices.dead", "");
++  await channel.assertQueue("invoices", { durable: true, deadLetterExchange: "invoices.dead" });
 +  await channel.prefetch(5);
 +
 +  await channel.consume("invoices", async (msg) => {
 +    if (msg === null) return;
-+    const job = JSON.parse(msg.content.toString());
-+    channel.ack(msg);
-+    await renderInvoice(job.orderId);
-+    console.log("rendered", job.orderId);
++    try {
++      channel.ack(msg);
++      const job = JSON.parse(msg.content.toString());
++      await renderInvoice(job.orderId);
++      console.log("rendered", job.orderId);
++    } catch (err) {
++      console.error("invoice failed", err);
++    }
 +  });
 +}
 +

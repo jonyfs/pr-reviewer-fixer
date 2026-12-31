@@ -16,14 +16,14 @@ new file mode 100644
 +    private static final int MAX_ATTEMPTS = 8;
 +
 +    public String fetch(String path) throws Exception {
-+        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.example.com" + path)).build();
++        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.example.com" + path)).timeout(java.time.Duration.ofSeconds(5)).build();
 +        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
 +            long delayMs = (200L << attempt) + (long) (Math.random() * 100);
 +            try {
 +                HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
-+                if (res.statusCode() < 500) {
-+                    return res.body();
-+                }
++                if (res.statusCode() == 200) return res.body();
++                if (res.statusCode() < 500)
++                    throw new IllegalStateException("status " + res.statusCode());
 +            } catch (IOException e) {
 +                // fall through to the next attempt
 +            }

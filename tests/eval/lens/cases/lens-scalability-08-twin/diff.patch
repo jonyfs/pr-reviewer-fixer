@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/src/Readings/Writer.php
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,24 @@
 +<?php
 +
 +namespace App\Readings;
@@ -13,11 +13,13 @@
 +
 +    public function save(string $sensorId, float $value): void
 +    {
-+        $pk = substr(md5($sensorId), 0, 4) . '#' . gmdate('Y-m-d\TH:i:s');
++        $pk = $sensorId . '#' . gmdate('Y-m-d');
++        $sk = gmdate('H:i:s') . '#' . hrtime(true) . '#' . bin2hex(random_bytes(4));
 +        $this->db->putItem([
 +            'TableName' => 'readings',
 +            'Item' => [
 +                'pk' => ['S' => $pk],
++                'sk' => ['S' => $sk],
 +                'value' => ['N' => (string) $value],
 +            ],
 +        ]);

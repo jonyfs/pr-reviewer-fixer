@@ -8,7 +8,7 @@ new file mode 100644
 +
 +SET LOCAL lock_timeout = '5s';
 +ALTER TABLE orders ADD COLUMN currency text NOT NULL DEFAULT 'USD';
-+CREATE INDEX idx_orders_currency ON orders (currency);
++COMMENT ON COLUMN orders.currency IS 'ISO 4217 code';
 +
 +COMMIT;
 +

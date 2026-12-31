@@ -2,19 +2,22 @@ diff --git a/batch/batch.go b/batch/batch.go
 new file mode 100644
 --- /dev/null
 +++ b/batch/batch.go
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,23 @@
 +package batch
 +
-+import "time"
++import (
++	"errors"
++	"time"
++)
 +
 +const (
 +	retryDelay = 1500 * time.Millisecond
-+	maxItems = 500
++	maxItems   = 500
 +)
 +
 +func Send(items []string, post func([]string) error) error {
 +	if len(items) > maxItems {
-+		items = items[:maxItems]
++		return errors.New("batch: too many items")
 +	}
 +	err := post(items)
 +	if err != nil {

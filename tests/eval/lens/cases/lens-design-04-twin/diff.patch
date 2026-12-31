@@ -2,13 +2,15 @@ diff --git a/src/main/java/com/example/web/ProfileController.java b/src/main/jav
 new file mode 100644
 --- /dev/null
 +++ b/src/main/java/com/example/web/ProfileController.java
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,28 @@
 +package com.example.web;
 +
 +import com.example.domain.UserEntity;
 +import com.example.domain.UserRepository;
 +import com.example.web.dto.UserDto;
++import org.springframework.http.HttpStatus;
 +import org.springframework.web.bind.annotation.*;
++import org.springframework.web.server.ResponseStatusException;
 +
 +@RestController
 +public class ProfileController {
@@ -25,7 +27,7 @@ new file mode 100644
 +
 +    @GetMapping("/profile/{id}/summary")
 +    public UserDto summary(@PathVariable long id) {
-+        UserEntity u = users.findById(id).orElseThrow();
++        UserEntity u = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 +        return new UserDto(u.getId(), u.getDisplayName());
 +    }
 +}

@@ -5,7 +5,7 @@
 +use std::thread;
 +
 +static COUNT: AtomicUsize = AtomicUsize::new(0);
-+
++/// Adds to the process-wide count and returns the total so far.
 +pub fn count_all(workers: usize, per_worker: usize) -> usize {
 +    let handles: Vec<_> = (0..workers)
 +        .map(|_| {

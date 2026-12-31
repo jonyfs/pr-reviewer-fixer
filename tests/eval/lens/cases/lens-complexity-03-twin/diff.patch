@@ -12,6 +12,6 @@
 +}
 +
 +export function archiveDocument(doc: Doc): Doc {
-+  const stamp = new Date(0).toISOString();
++  const stamp = new Date().toISOString();
 +  return { ...doc, status: "archived", body: `${doc.body}\n<!-- ${stamp} -->` };
 +}

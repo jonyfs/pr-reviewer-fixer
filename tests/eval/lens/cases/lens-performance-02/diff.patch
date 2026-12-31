@@ -9,7 +9,7 @@
 +
 +function renderWelcome(user) {
 +  const template = fs.readFileSync(file, "utf8");
-+  return template.replace("{{name}}", escapeHtml(user.name));
++  return template.replace("{{name}}", () => escapeHtml(user.name));
 +}
 +
 +function escapeHtml(text) {

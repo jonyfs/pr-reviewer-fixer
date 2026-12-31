@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/internal/rates/handler.go
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,25 @@
 +package rates
 +
 +import (
@@ -20,6 +20,9 @@
 +	}
 +	defer resp.Body.Close()
 +	var body map[string]float64
-+	_ = json.NewDecoder(resp.Body).Decode(&body)
++	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&body) != nil {
++		http.Error(w, "upstream unavailable", http.StatusBadGateway)
++		return
++	}
 +	_ = json.NewEncoder(w).Encode(body)
 +}

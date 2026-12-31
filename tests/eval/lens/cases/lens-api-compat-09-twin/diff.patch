@@ -1,15 +1,16 @@
---- /dev/null
+--- a/src/main/kotlin/settings/Prefs.kt
 +++ b/src/main/kotlin/settings/Prefs.kt
-@@ -0,0 +1,12 @@
-+package settings
-+
-+import kotlinx.serialization.SerialName
-+import kotlinx.serialization.Serializable
+@@ -1,11 +1,12 @@
+ package settings
+ 
+ import kotlinx.serialization.SerialName
+ import kotlinx.serialization.Serializable
 +import kotlinx.serialization.json.JsonNames
-+
-+@Serializable
-+data class Prefs(
+ 
+ @Serializable
+ data class Prefs(
+-    @SerialName("user_id") val id: String,
 +    @SerialName("uid") @JsonNames("user_id") val id: String,
-+    val theme: String = "light",
-+    val notifications: Boolean = true,
-+)
+     val theme: String = "light",
+     val notifications: Boolean = true,
+ )

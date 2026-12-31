@@ -7,12 +7,12 @@
 +{
 +    usort($players, fn($a, $b) => $b['score'] <=> $a['score']);
 +    $out = [];
-+    foreach ($players as $player) {
-+        $rank = 1;
-+        foreach ($players as $other) {
-+            if ($other['score'] > $player['score']) {
-+                $rank++;
-+            }
++    $rank = 0;
++    $last = null;
++    foreach ($players as $i => $player) {
++        if ($player['score'] !== $last) {
++            $rank = $i + 1;
++            $last = $player['score'];
 +        }
 +        $player['rank'] = $rank;
 +        $out[] = $player;

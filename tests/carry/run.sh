@@ -136,11 +136,11 @@ check "a kept copy with CRLF line ends still names the reviewed commit" '[ "$r" 
 set_ "$MERGED" "$B1"; run; again "$TWICE" '"\n" + .'; run; check "a kept copy with a line before its marker -> a review is owed" unread
 set_ "$MERGED" "$B1"; run; again "$TWICE" 'sub("reviewed at"; "read at")'; run; check "a kept copy whose reviewed commit cannot be read -> a review is owed" unread
 set_ "$MERGED" "$B1"; run; again "$TWICE" 'sub("-->\n\n"; "-->\n")'; run; check "a kept copy with one line end after its marker -> a review is owed" unread
-# The comments 0.44.0 and 0.44.1 wrote, word for word: they are on real pull requests, so a change of the wording must still read them.
+# The comments 0.44.0 and 0.44.1 wrote after a push that left the base alone, word for word. A change of the wording must still read them.
 for x in "${OLD:0:12}|0.44.0" "$OLD|0.44.1"; do
-  set_ "$MERGED" "$B1"; run; COPY="<!-- adversarial-review: sha=$MERGED $MARK -->
+  set_ "$REWORD" "$B1"; run; COPY="<!-- adversarial-review: sha=$REWORD $MARK -->
 
-🤖 **Written by pr-reviewer** · pass 2, kept · head \`${MERGED:0:12}\`
+🤖 **Written by pr-reviewer** · pass 2, kept · head \`${REWORD:0:12}\`
 
 > [!NOTE]
 > ✅ **PASSED, kept from \`${OLD:0:12}\`**: no review ran at this head
@@ -149,9 +149,9 @@ The change is byte for byte the one that pass 2 reviewed at \`${x%%|*}\`: the sa
 
 The report is the comment of pass 2. Its findings block, repeated for the scripts:
 
-${FB/head: $OLD/head: $MERGED}"
+${FB/head: $OLD/head: $REWORD}"
   jq -c --arg c "$COPY" '.comments[-1].body = $c' "$FAKE_DIR/pr.json" >"$W/x" && mv "$W/x" "$FAKE_DIR/pr.json"; again "$TWICE" .; run
-  check "the words ${x#*|} wrote still name the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`${x%%|*}\`" && last | grep -qF "last at \`${MERGED:0:12}\`"'
+  check "the words ${x#*|} wrote still name the reviewed commit" '[ "$r" = 0 ] && [ "$(n)" = 3 ] && last | grep -qF "reviewed at \`${x%%|*}\`" && last | grep -qF "last at \`${REWORD:0:12}\`"'
 done
 # A review is told from a kept copy by its own first line, whatever comes after it.
 set_ "$MERGED" "$B1"; run; COPY="$(last | sed "s/$OLD/$B0/g")"; OPENING="$(tail -n +4 <<<"$COPY" | sed '/^The report is/,$d')"
