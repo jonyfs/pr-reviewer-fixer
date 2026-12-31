@@ -3378,6 +3378,8 @@ cmd_base_scanner() {
   while IFS= read -r -d '' rec; do
     read -r mode type sha <<<"${rec%%$'\t'*}"; name="${rec#*$'\t'}"
     [ "$type" = blob ] || continue
+    # git makes no name with a slash in it, but a crafted tree can hold one, and ../ would write outside the folder.
+    case "$name" in */*) die "review-cycle: origin/$base: a file name in the scripts folder holds a slash; no copy printed" ;; esac
     git cat-file blob "$sha" >"$dir/scripts/$name" 2>/dev/null \
       || die "review-cycle: origin/$base: $name cannot be read; no copy printed (the partial folder $dir is left to the system)"
     [ "$mode" = 100755 ] && chmod 755 "$dir/scripts/$name"
