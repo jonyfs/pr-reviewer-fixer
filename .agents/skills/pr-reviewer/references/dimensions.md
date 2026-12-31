@@ -20,7 +20,7 @@ Evaluate every applicable dimension. Design is the highest-leverage; judge it be
 | **Concurrency** | Shared mutable state guarded; no deadlock / lock-ordering issues; atomic check-then-act; thread-safe collections; async cancellation/timeouts. |
 | **API / backward-compat** | Signature changes additive or versioned; no breaking wire/serialization changes; deprecation path; safe defaults; contract documented. |
 | **Docs** | Updated when behavior, build, release, or user-facing interaction changes; README/API docs/changelog; ADR for significant decisions. |
-| **Dependencies** | New deps justified, license-compatible, maintained, pinned; no known CVEs; minimal transitive bloat; prefer stdlib. |
+| **Dependencies** | New deps justified, license-compatible, maintained, pinned; no known CVEs (from the `advisories.py` lines of the tool step, never from memory); minimal transitive bloat; prefer stdlib. |
 | **Observability** | Key actions, failures, and state transitions are visible through logs, metrics, or traces when the change affects production diagnosis. |
 | **Data integrity / migrations** | Schema changes are expand-then-contract; no data loss or silent rewrite; constraints enforce invariants; backfills batch and resume; rollback works. See [data-and-migrations-checklist.md](data-and-migrations-checklist.md). |
 | **Reliability / resilience** | Timeouts, bounded retries with backoff, idempotent handlers, partial-failure recovery, graceful degradation, clean startup and shutdown. See [reliability-checklist.md](reliability-checklist.md). |

@@ -40,7 +40,7 @@ Scale effort to signal, since not every changed line is equal:
 | **Pure revert** | Verify it *is* a clean revert of the named commit and that nothing since depends on it. Do not re-review the reverted code's style. |
 | **Generated files** | Verify the generator input and that output matches regeneration. Do not line-review generated output. |
 | **Mechanical rename / move** | Verify completeness (no stale references) and that no logic changed inside the moved code. Sample, don't read every hunk. |
-| **Dependency bump** | Check changelog/CVE impact and breaking changes, not the vendored diff. |
+| **Dependency bump** | Check the changelog, breaking changes and the `advisories.py` lines of the tool step, not the vendored diff. |
 | **Formatting-only** | Confirm it is truly behavior-neutral; if it is mixed with logic, ask for a split. |
 
 State which class you applied: a reader must know you chose reduced depth deliberately.

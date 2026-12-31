@@ -17,6 +17,7 @@ tests/fake-gh/work-*/
 tests/budget/state-*/
 tests/fix-ledger/work-*/
 tests/scan-hidden/work-*/
+tests/advisories/work-*/
 tests/feedback/state-*/
 tests/close-feedback/state-*/
 tests/behaviour-diff/work-*/

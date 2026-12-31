@@ -154,6 +154,19 @@ network, and reads the head's files only as data.
   runs with `--ignore-noqa`, so a result can sit on a suppressed line: with `reason yes` it is the
   author's stated choice, a finding only when the reason does not hold.
 
+`scripts/advisories.py <base> <head>` is the step's one network call: a GET to GitHub that asks which published
+advisories apply to the dependency versions the change adds. Give its lines to the dependencies and security agents.
+
+- A `<manifest> advisory <severity> <GHSA id> ...` line is evidence, graded by this skill's severity rules and never by the
+  advisory's label: a finding built on it quotes the line, and anchors at the manifest line that adds the package. It is a CRITICAL
+  only when the diff or reachable code shows an outsider can reach the flaw, a WARNING when a `scenario:` shows how this project
+  could meet it, and a NOTE that names the advisory otherwise.
+- `advisories-kept <n>` and `advisories-below <n>` count what was left out: advisories the replaced version had too, and low,
+  moderate or development-only ones. They are coverage, not findings.
+- Every `not-inspected` line goes to the coverage note as it is. It is never read as clean: say that the advisories of that
+  manifest, or of the whole change, were not checked, and do not fill the gap from memory. A repository with the dependency
+  graph off answers `http-403` on every pull request; turning it on is a choice for the person who owns it.
+
 ## Prompt skeleton
 
 ```
@@ -165,7 +178,8 @@ Review rules: <the lines of the base's REVIEW.md that apply to this dimension, m
 Acceptance conditions (pass 1) / carried list (pass 2+): <list>
 Diff scope: <files or partition>
 Checks to apply: <rows of dimensions.md for this dimension>
-Tool step: <the lines `tool-step.py` printed (linters, results on changed lines, suppressions), or none>
+Tool step: <the lines `tool-step.py` printed (linters, results on changed lines, suppressions), and for the
+dependencies and security dimensions those of `advisories.py`, or none>
 Do not report: a style or formatting rule a linter or formatter enforces (a defect with a failure scenario
 is reported even when a linter would also flag it); anything already commented on at
 <comment ids>.
