@@ -78,7 +78,7 @@ that, so on a repository with no checks that run the code, do not use it.
 
 `review-cycle.sh base-scanner [base]` prints a folder under the system temp with the pr-reviewer scripts as they are on
 `origin/<base>` (default `main`), taken from the folder the skills are installed in (`.agents/skills/` when
-the base has none there, or the skills are installed outside any git checkout). It names that folder on stderr. A pass on
+the base has no whole copy there, or the skills are installed outside any git checkout). It names that folder on stderr. A pass on
 a change that touches the scripts scans with that copy, so the change cannot excuse itself by editing the scanner it is
 checked with.
 

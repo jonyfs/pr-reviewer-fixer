@@ -1942,6 +1942,23 @@ mkdir -p "$BS/.claude/skills/pr-reviewer/scripts"
 for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BS/.claude/skills/pr-reviewer/scripts/"; done
 (cd "$BS" && .claude/skills/pr-reviewer/scripts/review-cycle.sh base-scanner main >"$W/bsf.out" 2>"$W/bsf.err"); r=$?
 check "base-scanner: a base without the installed folder falls back to .agents/skills (exit 0)" eval '[ $r = 0 ] && [ -f "$(cat "$W/bsf.out")/scan-hidden.py" ] && grep -q "copied origin/main:.agents/skills/pr-reviewer/scripts$" "$W/bsf.err"'
+# The base has the installed folder, but no whole copy in it: an install older than the scanner, a linked scripts folder, linked files.
+for how in old folder files; do
+  BP="$W/bs-part-$how"; rm -rf "$BP"; mkdir -p "$BP/.agents/skills/pr-reviewer/scripts" "$BP/.claude/skills/pr-fixer/scripts" "$BP/.claude/skills/pr-reviewer"
+  git -C "$BP" init -q -b main || exit 1
+  for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do
+    cp "$(dirname "$RCABS")/$f" "$BP/.agents/skills/pr-reviewer/scripts/"; cp "$(dirname "$RCABS")/$f" "$BP/.claude/skills/pr-fixer/scripts/"
+  done
+  case "$how" in
+    old)    mkdir "$BP/.claude/skills/pr-reviewer/scripts"; cp "$(dirname "$RCABS")/review-cycle.sh" "$BP/.claude/skills/pr-reviewer/scripts/" ;;
+    folder) ln -s ../../../.agents/skills/pr-reviewer/scripts "$BP/.claude/skills/pr-reviewer/scripts" ;;
+    files)  mkdir "$BP/.claude/skills/pr-reviewer/scripts"; cp "$(dirname "$RCABS")"/{scan-hidden.py,review-cycle.sh} "$BP/.claude/skills/pr-reviewer/scripts/"
+            ln -s ../../../../.agents/skills/pr-reviewer/scripts/pr-json.py "$BP/.claude/skills/pr-reviewer/scripts/pr-json.py" ;;
+  esac
+  git -C "$BP" add -A && git -C "$BP" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BP" update-ref refs/remotes/origin/main HEAD
+  (cd "$BP" && .claude/skills/pr-fixer/scripts/review-cycle.sh base-scanner main >"$W/bsp.out" 2>/dev/null); r=$?
+  check "base-scanner: an installed folder with no whole copy ($how) falls back to .agents/skills (exit 0)" eval '[ $r = 0 ] && diff -r "$BP/.agents/skills/pr-reviewer/scripts" "$(cat "$W/bsp.out")" >/dev/null'
+done
 # The installed folder may sit under any name git allows, one that opens like an option or like pathspec magic too, and
 # hold a file whose name git would quote. Every file is copied by its name, and from that folder, not from the one a stripped name would reach.
 BU="$W/bs-names"; rm -rf "$BU"; mkdir -p "$BU"; git -C "$BU" init -q -b main || exit 1
@@ -1950,6 +1967,7 @@ for n in pâte -dash :colon colon; do
   for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BU/$n/.claude/skills/pr-reviewer/scripts/"; done
   echo "# folder $n" >>"$BU/$n/.claude/skills/pr-reviewer/scripts/scan-hidden.py"
   echo "a file name git would quote" >"$BU/$n/.claude/skills/pr-reviewer/scripts/é.txt"
+  echo "a name with a space at each end" >"$BU/$n/.claude/skills/pr-reviewer/scripts/ x "
 done
 git -C "$BU" add -A && git -C "$BU" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BU" update-ref refs/remotes/origin/main HEAD
 for n in pâte -dash :colon; do
