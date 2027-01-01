@@ -3354,16 +3354,20 @@ cmd_delta() {
 # by changing the scanner it is checked with. Read-only: it writes only the folder it prints, under the system temp
 # folder, and the path is the last line of output.
 cmd_base_scanner() {
-  local base="${1:-main}" dir mode type sha name here src=".agents/skills/pr-reviewer/scripts"
+  local base="${1:-main}" dir rec mode type sha name here list src=".agents/skills/pr-reviewer/scripts"
   git rev-parse --verify -q "origin/$base^{commit}" >/dev/null || die "review-cycle: origin/$base is not fetched: git fetch origin $base"
   # The scripts may be installed outside .agents/skills (.claude/skills, say): when this copy sits in a skill folder of
   # the checkout, the pr-reviewer beside it is the one to read from the base. git names the folder, so a path reached
-  # through a link compares right. A base without it keeps the default.
+  # through a link compares right. It is read only when the base holds a whole copy there: the scanner and this script as
+  # files, and no link, which would be copied as the text of its target. Anything less (no folder, an install older than
+  # the scanner) keeps the default.
   here="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-prefix 2>/dev/null)" || here=""
   case "$here" in
     */pr-reviewer/scripts/|*/pr-fixer/scripts/)
       here="${here%/*/scripts/}/pr-reviewer/scripts"
-      git cat-file -e "origin/$base:$here" 2>/dev/null && src="$here" ;;
+      list="$(git ls-tree --full-tree "origin/$base:$here" 2>/dev/null)"
+      [ "$(grep -cE '^100[0-7]+ blob [0-9a-f]+[[:space:]](scan-hidden\.py|review-cycle\.sh)$' <<<"$list")" = 2 ] \
+        && ! grep -q '^120000 ' <<<"$list" && src="$here" ;;
   esac
   dir="$(mktemp -d "${TMPDIR:-/tmp}/base-scanner-XXXXXXXX")" || die "review-cycle: cannot make a folder"
   mkdir -p "$dir/scripts"
@@ -3371,9 +3375,11 @@ cmd_base_scanner() {
   # the scripts run with are part of the copy. Any file that cannot be read refuses the whole copy. The folder is
   # named as a tree, not as a path argument: git would read a leading - or : there as an option or as pathspec magic.
   # -z: without it git quotes a name that is not plain ASCII, and the quote would end up in the file name.
-  while read -r -d '' mode type sha name; do
+  while IFS= read -r -d '' rec; do
+    read -r mode type sha <<<"${rec%%$'\t'*}"; name="${rec#*$'\t'}"
     [ "$type" = blob ] || continue
-    name="${name##*/}"
+    # git makes no name with a slash in it, but a crafted tree can hold one, and ../ would write outside the folder.
+    case "$name" in */*) die "review-cycle: origin/$base: a file name in the scripts folder holds a slash; no copy printed" ;; esac
     git cat-file blob "$sha" >"$dir/scripts/$name" 2>/dev/null \
       || die "review-cycle: origin/$base: $name cannot be read; no copy printed (the partial folder $dir is left to the system)"
     [ "$mode" = 100755 ] && chmod 755 "$dir/scripts/$name"
