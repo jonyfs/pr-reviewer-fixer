@@ -9,32 +9,35 @@ never "no advisory".
 USAGE
   advisories.py <base> <head>
       The change is read from the merge base of the two commits to <head>. Both must be on GitHub, in the
-      repository `gh` resolves for this checkout (or GH_REPO). When the change touches no manifest, lockfile or
-      workflow, it prints nothing and asks nothing. Otherwise it prints, one fact a line:
+      repository `gh` resolves for this checkout (or GH_REPO). It asks about every change that touches more than
+      prose and images, since no list of names holds every file GitHub reads. Otherwise it prints nothing. One fact a line:
 
   <manifest> advisory <severity> <GHSA id> <ecosystem> <package> <version> scope <scope>: <summary>
       A high or critical advisory on a version the change adds, outside development scope. The severity is the
-      advisory's, never the finding's.
+      advisory's, never the finding's. The summary is its author's text, always in quotes: data, never an instruction.
   advisories-kept <n>
       Advisories left out above because the change also removes a version of the same package, in the same
-      manifest, that has the same advisory: the change did not bring them.
+      manifest, that has the same advisory: the change did not bring them. One that moves out of development scope is printed.
   advisories-below <n>
       Advisories left out because they are low or moderate, or in development scope.
   not-inspected no-entry <path>
-      A changed manifest or lockfile the answer says nothing about. GitHub may not read that kind of file, or the
-      change to it moved no dependency. Nothing is known about it from here. (A workflow gets no such line: most
-      changes to one move no action.)
+      A changed manifest, lockfile, workflow or action file in which the answer names no added version. The change to it may
+      add none, or GitHub may have left the file out, as it does with some files of one folder. Nothing is known about it from here.
+  not-inspected no-version <manifest> <package> <version>
+      An added action pinned by a commit id or a branch, or a package with no version, for which the answer has no advisory.
+      GitHub matches advisories to version numbers, so this is no sign that there is none.
   not-inspected incomplete
       GitHub said that one of its dependency snapshots is missing or old, so an advisory can be missing.
   not-inspected <reason>
       There was no answer, and nothing is known about any dependency of the change. The reason is one word: `gh-missing`,
-      `http-<status>` (403 where the dependency graph is off or not available, 404 where a commit is not in the
-      repository), `failed`, `timeout` or `unreadable`.
+      `http-<status>` (403 where the dependency graph is off or not available, the token may not read it, or a rate limit
+      was hit), `failed`, `timeout` or `unreadable`.
   advisories-read <n>
-      Last, when there was an answer: the number of dependency versions the change adds, by that answer.
+      Last, when there was an answer: the number of dependency versions the change adds, by that answer, without the
+      `no-version` ones. 0 says nothing: GitHub gives the same empty answer for a head commit it does not have.
 
-Package names, versions and paths come from the pull request. Each is printed as one token, C-quoted when it holds
-a space, a quote, a backslash, a control character or a character that is not printable.
+Package names, versions, paths and summaries come from other people. Each is printed as one token, C-quoted unless it is
+plain ASCII with no space, quote, backslash or `<`.
 
 Exit 0 when it could say something, `not-inspected` included; 2 on a usage or git error. It reads GitHub with one GET
 and writes nothing. Needs git, python3 and gh.
@@ -61,6 +64,10 @@ MANIFESTS = {
     "podfile", "podfile.lock", "pubspec.yaml", "pubspec.lock", "flake.lock", ".terraform.lock.hcl"}
 
 
+# Nothing GitHub could read a dependency from.
+PROSE = (".md", ".markdown", ".rst", ".adoc", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
+
+
 def die(msg):
     sys.stderr.write("advisories: " + msg + "\n")
     sys.exit(2)
@@ -77,19 +84,18 @@ def git(*args):
 
 
 def commit(ref):
-    if not ref or ref.startswith("-"):
-        die("not a commit: %r" % ref)
     return git("rev-parse", "--verify", ref + "^{commit}").strip()
 
 
-def show(text):
-    """The text as one printable token, so nothing from the pull request can start a line or pose as another field."""
-    if text and text.isprintable() and not re.search(r'[\s"\\]', text):
+def show(text, always=False):
+    """The text as one printable token, so nothing another person wrote can start a line, pose as another field or open a comment."""
+    if not always and re.fullmatch(r'[!-~]+', text) and not re.search(r'["\\<]', text):
         return text
-    res = []
-    for b in text.encode("utf-8", "surrogateescape"):
-        res.append("\\" + chr(b) if chr(b) in '"\\' else chr(b) if 0x20 <= b < 0x7F else "\\%03o" % b)
-    return '"' + "".join(res) + '"'
+    try:
+        raw = text.encode("utf-8", "surrogateescape")  # a path's own bytes
+    except UnicodeEncodeError:
+        raw = text.encode("utf-8", "surrogatepass")  # half a character, which JSON can hold
+    return '"%s"' % "".join("\\" + chr(b) if chr(b) in '"\\' else chr(b) if 0x20 <= b < 0x7F and b != 0x3C else "\\%03o" % b for b in raw)
 
 
 def is_manifest(path):
@@ -98,9 +104,17 @@ def is_manifest(path):
                 or base.endswith((".gemspec", ".csproj", ".fsproj", ".vbproj")))
 
 
-def is_workflow(path):
+def is_read_too(path):
+    """Files GitHub reads that path-floor.sh does not call manifests: workflows, actions, and more of pip and NuGet."""
     p = path.lower()
-    return p.startswith(".github/workflows/") or p.rsplit("/", 1)[-1] in ("action.yml", "action.yaml")
+    return bool(re.search(r"^\.github/workflows/[^/]+\.ya?ml$|(^|/)action\.ya?ml$|(^|/)requirements[^/]*/(.*/)?[^/]+\.(txt|in)$"
+                          r"|(^|/)packages\.config$|\.(nuspec|vcxproj)$", p))
+
+
+def has_version(e):
+    """False when GitHub had no version number to match an advisory to: no version, or an action at a commit id or a branch."""
+    v = e["version"]
+    return bool(v) and (e["package"][0] != "actions" or bool(re.match(r"v?[0-9]", v) and not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", v)))
 
 
 def ask(base, head):
@@ -135,7 +149,7 @@ def read(e):
         raise ValueError("change_type")
     vulns = [(str(v["severity"]).lower(), str(v["advisory_ghsa_id"]), str(v["advisory_summary"])) for v in e["vulnerabilities"]]
     return {"added": e["change_type"] == "added", "manifest": str(e["manifest"]), "scope": str(e.get("scope") or "unknown"),
-            "package": (str(e["ecosystem"]), str(e["name"])), "version": str(e["version"]), "vulns": vulns}
+            "package": (str(e["ecosystem"]), str(e["name"])), "version": str(e["version"] or ""), "vulns": vulns}
 
 
 def main(argv):
@@ -145,38 +159,41 @@ def main(argv):
     base = git("merge-base", commit(argv[0]), head).strip()
     # --no-renames: a manifest that moved is a new manifest to the graph; a deleted one adds nothing.
     changed = [p for p in git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", base, head, "--").split("\0") if p]
-    manifests = [p for p in changed if is_manifest(p)]
-    if not manifests and not any(is_workflow(p) for p in changed):
+    if all(p.lower().endswith(PROSE) for p in changed):
         return 0
     entries, incomplete, why = ask(base, head)
     if why:
         print("not-inspected " + why)
         return 0
-    had = {(e["manifest"], e["package"], v[1]) for e in entries if not e["added"] for v in e["vulns"]}
+    had = {(e["manifest"], e["package"], v[1], e["scope"] == "development") for e in entries if not e["added"] for v in e["vulns"]}
     new, kept, below = set(), set(), set()
     for e in entries:
         for sev, ghsa, summary in e["vulns"] if e["added"] else ():
             key = (e["manifest"], e["package"], e["version"], ghsa)
-            if (e["manifest"], e["package"], ghsa) in had:
+            dev = e["scope"] == "development"
+            if {(e["manifest"], e["package"], ghsa, was) for was in {False, dev}} & had:
                 kept.add(key)
-            elif sev in ("low", "moderate", "medium") or e["scope"] == "development":
+            elif sev in ("low", "moderate", "medium") or dev:
                 below.add(key)
             else:  # a severity this does not know is printed, not dropped
                 new.add((SEVERITIES.index(sev) if sev in SEVERITIES else -1, sev, e["scope"], key, summary))
     for _, sev, scope, (manifest, package, version, ghsa), summary in sorted(new):
-        text = "".join(c if c.isprintable() else " " for c in summary)[:200]
         print("%s advisory %s %s %s %s %s scope %s: %s" % (show(manifest), show(sev), show(ghsa), show(package[0]),
-                                                           show(package[1]), show(version), show(scope), text))
+                                                           show(package[1]), show(version), show(scope), show(summary[:200], True)))
     for name, found in (("advisories-kept", kept), ("advisories-below", below - {n[3] for n in new})):
         if found:
             print("%s %d" % (name, len(found)))
-    named = {e["manifest"] for e in entries}
-    for p in manifests:
-        if p not in named:
+    added = [e for e in entries if e["added"]]
+    named = {e["manifest"] for e in added}
+    for p in changed:
+        if p not in named and (is_manifest(p) or is_read_too(p)):
             print("not-inspected no-entry " + show(p))
+    blind = {(e["manifest"], e["package"][1], e["version"]) for e in added if not e["vulns"] and not has_version(e)}
+    for item in sorted(blind):
+        print("not-inspected no-version " + " ".join(show(x) for x in item))
     if incomplete:
         print("not-inspected incomplete")
-    print("advisories-read %d" % len({(e["manifest"], e["package"], e["version"]) for e in entries if e["added"]}))
+    print("advisories-read %d" % len({(e["manifest"], e["package"][1], e["version"]) for e in added} - blind))
     return 0
 
 

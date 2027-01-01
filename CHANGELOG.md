@@ -11,8 +11,8 @@ A review looks up the published advisories on the dependencies a change adds.
 - **New script `advisories.py <base> <head>` (reviewer only).** The checks asked for "no known CVEs", and nothing looked any up.
   It asks GitHub's dependency review API, with one GET, and prints the high and critical advisories on the versions the change
   adds. Advisories the replaced version had too are counted apart, and so are low, moderate and development-only ones.
-- It says what it could not check: a manifest the answer does not name, an incomplete snapshot, or no answer at all, such as the
-  403 of a repository whose dependency graph is off. The report carries those lines, and none of them reads as clean.
+- It says what it could not check: a manifest or workflow the answer does not name, an action pinned by a commit id, an incomplete
+  snapshot, or no answer at all, such as the 403 of a repository whose dependency graph is off. The report carries those lines, and none of them reads as clean.
 - An advisory is evidence, not a finding: the reviewer still grades it by whether this project can meet the flaw.
 
 ## 0.44.3

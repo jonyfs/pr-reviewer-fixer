@@ -51,7 +51,7 @@ def entry(change, name, version, vulns=(), manifest="package-lock.json", scope="
 def run(base, head, answer=(), status="200 OK", rc=0, warn="", raw=None, path=None, script=SCRIPT):
     body = raw if raw is not None else json.dumps(list(answer))
     with open(ANSWER, "w", encoding="utf-8", newline="") as h:
-        h.write("HTTP/2.0 %s\r\nX-Github-Dependency-Graph-Snapshot-Warnings: %s\r\nX-Other: 1\r\n\r\n%s" % (status, warn, body))
+        h.write(body if status is None else "HTTP/2.0 %s\r\nX-Github-Dependency-Graph-Snapshot-Warnings: %s\r\nX-Other: 1\r\n\r\n%s" % (status, warn, body))
     with open(RC, "w") as h: h.write(str(rc))
     open(ARGS, "w").close()
     p = subprocess.run([sys.executable, "-I", script, base, head], capture_output=True, text=True, encoding="utf-8", cwd=R,
@@ -66,8 +66,8 @@ H, C, M = ("high", "GHSA-hhhh", "Bad thing"), ("critical", "GHSA-cccc", "Worse")
 # ---- what it prints
 rc, out, err, args = run(BASE, HEAD, [entry("added", "left-pad", "1.0.0", [H, C]), entry("added", "fine", "2.0.0")])
 check("a high and a critical advisory on an added version are printed, critical first, then the count of versions read",
-      rc == 0 and out == ["package-lock.json advisory critical GHSA-cccc npm left-pad 1.0.0 scope runtime: Worse",
-                          "package-lock.json advisory high GHSA-hhhh npm left-pad 1.0.0 scope runtime: Bad thing", "advisories-read 2"], (rc, out, err))
+      rc == 0 and out == ["package-lock.json advisory critical GHSA-cccc npm left-pad 1.0.0 scope runtime: \"Worse\"",
+                          "package-lock.json advisory high GHSA-hhhh npm left-pad 1.0.0 scope runtime: \"Bad thing\"", "advisories-read 2"], (rc, out, err))
 check("it asks GitHub once, with a GET on the two commit ids in the repository gh resolves",
       args == ["api", "-i", "repos/{owner}/{repo}/dependency-graph/compare/%s...%s" % (BASE, HEAD)], args)
 rc, out, _, _ = run(BASE, HEAD, [entry("added", "fine", "2.0.0")])
@@ -78,7 +78,18 @@ check("an advisory the removed version had too is counted as kept, and a new one
 rc, out, _, _ = run(BASE, HEAD, [entry("removed", "left-pad", "1.0.0", [H], manifest="a/package-lock.json"), entry("added", "left-pad", "1.0.0", [H])])
 check("a removal in another manifest does not make an advisory a kept one", "GHSA-hhhh" in out[0] and "advisories-kept 1" not in out, out)
 rc, out, _, _ = run(BASE, HEAD, [entry("removed", "left-pad", "1.0.0", [H])])
-check("a removed version is not reported", out == ["advisories-read 0"], out)
+check("a removed version is not reported, and a lockfile with only removals is not called read",
+      out == ["not-inspected no-entry package-lock.json", "advisories-read 0"], out)
+rc, out, _, _ = run(BASE, HEAD, [entry("removed", "a", "1", [H], scope="development"), entry("added", "a", "1", [H])])
+check("a version that moves from development to runtime scope has its advisory printed, not kept", len(out) == 2 and "GHSA-hhhh" in out[0], out)
+for was in ("development", "runtime"):
+    rc, out, _, _ = run(BASE, HEAD, [entry("removed", "a", "1", [H], scope=was), entry("added", "a", "2", [H], scope="development")])
+    check("an advisory the %s version had is kept on a development one" % was, out == ["advisories-kept 1", "advisories-read 1"], out)
+rc, out, _, _ = run(BASE, HEAD, [entry("added", "a", "1", [("medium", "GHSA-mmmm", "x")]), entry("added", "b", "1", [("LOW", "GHSA-llll", "x")])])
+check("medium is moderate, and a severity counts in any case", out == ["advisories-below 2", "advisories-read 2"], out)
+e = entry("added", "a", "1", [("high", "GHSA-hhhh", "x" * 300)]); del e["scope"]
+rc, out, _, _ = run(BASE, HEAD, [e])
+check("a missing scope is unknown, and a long summary is cut at 200", out[0].endswith('scope unknown: "%s"' % ("x" * 200)), out)
 rc, out, _, _ = run(BASE, HEAD, [entry("added", "a", "1", [M]), entry("added", "b", "1", [C], scope="development")])
 check("a moderate advisory and one in development scope are counted, not printed", out == ["advisories-below 2", "advisories-read 2"], out)
 rc, out, _, _ = run(BASE, HEAD, [entry("added", "a", "1", [H], scope="unknown"), entry("added", "b", "1", [("severe", "GHSA-ssss", "New word")])])
@@ -96,6 +107,7 @@ check("an empty answer with a changed lockfile is never clean", out == ["not-ins
 rc, out, _, _ = run(BASE, HEAD, [entry("added", "fine", "2.0.0")], warn="c25hcHNob3Q=")
 check("a snapshot warning makes the answer incomplete", out == ["not-inspected incomplete", "advisories-read 1"], out)
 for name, want, kw in [
+    ("an answer with no status line", "failed", dict(status=None)),
     ("a 403", "http-403", dict(status="403 Forbidden", rc=1, raw='{"message":"Forbidden"}')),
     ("a 404", "http-404", dict(status="404 Not Found", rc=1, raw='{"message":"Not Found"}')),
     ("a failing gh", "failed", dict(rc=1)),
@@ -117,20 +129,41 @@ check("a gh that hangs is a timeout, not a clean answer", rc == 0 and out == ["n
 # ---- when it asks
 DOC = commit({"README.md": "y\n"}, BASE)
 rc, out, _, args = run(BASE, DOC, [entry("added", "a", "1", [H])])
-check("a change with no manifest and no workflow prints nothing and asks nothing", rc == 0 and out == [] and args == [], (rc, out, args))
+check("a change to prose alone prints nothing and asks nothing", rc == 0 and out == [] and args == [], (rc, out, args))
 WF = commit({".github/workflows/ci.yml": "on: push\n"}, BASE)
 rc, out, _, args = run(BASE, WF, [])
-check("a changed workflow is asked about, and gets no no-entry line", args and out == ["advisories-read 0"], (out, args))
+check("a changed workflow is asked about, and named when the answer leaves it out", args and out == ["not-inspected no-entry .github/workflows/ci.yml", "advisories-read 0"], (out, args))
+NAMES = ["Action.YML", "x/Cargo.LOCK", "a/action.yaml", "a/packages.config", "b.nuspec", "c.vcxproj", "requirements/base.txt", "requirements/x/dev.in", "x/requirements-ci/y.txt", ".github/workflows/z.yaml"]
+OTHER = [".github/workflows/notes.txt", "docs/list.txt", "src/transaction.yml", "src/app.py"]
+MANY = commit({p: "x\n" for p in NAMES + OTHER}, BASE)
+rc, out, _, _ = run(BASE, MANY, [])
+check("each other kind of file GitHub reads is named when the answer leaves it out, and no other file is",
+      sorted(out) == sorted(["not-inspected no-entry " + p for p in NAMES] + ["advisories-read 0"]), out)
+SRC = commit({"src/deps.lock": "x\n", "README.md": "y\n"}, BASE)
+rc, out, _, args = run(BASE, SRC, [entry("added", "a", "1", [H], manifest="src/deps.lock")])
+check("a file no list names is asked about too, and what GitHub read in it is printed", args and "GHSA-hhhh" in out[0], (out, args))
+SHA, WFN = "e9772d140489982e0e3704fea5ee93d536f1e275", ".github/workflows/ci.yml"
+pins = [entry("added", "o/" + n, v, x, manifest=WFN, eco="actions") for n, v, x in
+        [("sha", SHA, []), ("digits", "1" * 40, []), ("branch", "main", []), ("tag", "v4.1", []), ("plain", "4", []), ("known", "release", [H])]]
+rc, out, _, _ = run(BASE, WF, pins)
+check("an action at a commit id or a branch with no advisory is not inspected, and not counted as read",
+      out == ["%s advisory high GHSA-hhhh actions o/known release scope runtime: \"Bad thing\"" % WFN, "not-inspected no-version %s o/branch main" % WFN,
+              "not-inspected no-version %s o/digits %s" % (WFN, "1" * 40), "not-inspected no-version %s o/sha %s" % (WFN, SHA), "advisories-read 3"], out)
+rc, out, _, _ = run(BASE, HEAD, [dict(entry("added", "a", ""), version=None), entry("added", "b", SHA)])
+check("a package with no version is not inspected, and a commit id outside the actions is a version", out == ["not-inspected no-version package-lock.json a \"\"", "advisories-read 1"], out)
 MOVED = commit({"README.md": "z\n"}, BASE)
 rc, out, _, args = run(MOVED, HEAD, [])
 check("a base that moved on is compared from the merge base", args and args[-1].endswith("/%s...%s" % (BASE, HEAD)), args)
 
 # ---- text from the pull request
 ODD = commit({"a b\nadvisories-read 9/package.json": "{}\n"}, BASE)
-rc, out, _, _ = run(BASE, ODD, [entry("added", "x y\nadvisories-read 7", '1"\\', [("high", "GHSA-hhhh", "one\ntwo\u202e")], manifest="p q")])
+rc, out, _, _ = run(BASE, ODD, [entry("added", "x y\nadvisories-read 7", '1"\\', [("high", "GHSA-hhhh", "one\ntwo\u202e<!-- x")], manifest="p q")])
 check("a name, a version and a path that hold spaces, quotes or line breaks stay one token on one line",
-      out == ['"p q" advisory high GHSA-hhhh npm "x y\\012advisories-read 7" "1\\"\\\\" scope runtime: one two ',
+      out == ['"p q" advisory high GHSA-hhhh npm "x y\\012advisories-read 7" "1\\"\\\\" scope runtime: "one\\012two\\342\\200\\256\\074!-- x"',
               'not-inspected no-entry "a b\\012advisories-read 9/package.json"', "advisories-read 1"], out)
+
+rc, out, err, _ = run(BASE, HEAD, raw=json.dumps([entry("added", "a\u3164b", "1\ud800", [("high", "GHSA-hhhh", "x\udc41")])]))
+check("a blank-looking letter is quoted, and half a character does not stop it", rc == 0 and '"a\\343\\205\\244b" "1\\355\\240\\200"' in out[0], (rc, out, err))
 
 # ---- refusals
 for name, a in [("no arguments", []), ("one argument", [BASE]), ("an unknown commit", [BASE, "nosuch"]), ("an option in place of a commit", ["--all", HEAD])]:
