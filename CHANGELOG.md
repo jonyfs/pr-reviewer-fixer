@@ -4,6 +4,17 @@ All notable changes to `pr-reviewer` and `pr-fixer`. Both skills ship together u
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.44.3
+
+`base-scanner` works where the skills are installed outside `.agents/skills/`.
+
+- **`review-cycle.sh base-scanner` reads the base's scripts from the folder the running copy is installed in**, such as
+  `.claude/skills/`. It looked only in `.agents/skills/` and refused in a project install made with
+  `install.sh --harness claude-code`. When the base has no whole copy there (no folder, an install with no
+  scanner, a folder of links), it still reads `.agents/skills/`.
+  A copy installed outside any git checkout still reads `.agents/skills/`.
+- It names the branch and folder it read on stderr. Stdout is still the path alone.
+
 ## 0.44.2
 
 `carry` never guesses which commit was reviewed.

@@ -77,8 +77,10 @@ file of project rules. It cannot see whether the base changed code that this cha
 that, so on a repository with no checks that run the code, do not use it.
 
 `review-cycle.sh base-scanner [base]` prints a folder under the system temp with the pr-reviewer scripts as they are on
-`origin/<base>` (default `main`). A pass on a change that touches the scripts scans with that copy, so the change cannot
-excuse itself by editing the scanner it is checked with.
+`origin/<base>` (default `main`), taken from the folder the skills are installed in (`.agents/skills/` when
+the base has no whole copy there, or the skills are installed outside any git checkout). It names that folder on stderr. A pass on
+a change that touches the scripts scans with that copy, so the change cannot excuse itself by editing the scanner it is
+checked with.
 
 `review-cycle.sh delta <pr>` (read-only) shows what changed since the last verdict's head. A pass may review only that
 range when it prints one: a head that descends from the verdict's head with no merge between them. Otherwise, or with

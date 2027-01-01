@@ -1911,13 +1911,93 @@ BS="$W/bs-repo"; rm -rf "$BS"; mkdir -p "$BS/.agents/skills/pr-reviewer/scripts"
 git -C "$BS" init -q -b main || exit 1
 for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py; do cp "$(dirname "$RCABS")/$f" "$BS/.agents/skills/pr-reviewer/scripts/"; done
 git -C "$BS" add -A && git -C "$BS" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BS" update-ref refs/remotes/origin/main HEAD
-(cd "$BS" && "$RCABS" base-scanner main >"$W/bs.out" 2>&1); r=$?
+(cd "$BS" && "$RCABS" base-scanner main >"$W/bs.out" 2>/dev/null); r=$?
 BSD="$(head -n 1 "$W/bs.out" 2>/dev/null)"
 check "base-scanner: prints a folder with the scanner, the script and the gate (exit 0)" eval '[ $r = 0 ] && [ -f "$BSD/scan-hidden.py" ] && [ -f "$BSD/review-cycle.sh" ] && [ -f "$BSD/gate-pr-review-state.py" ]'
 (cd "$BS" && "$RCABS" base-scanner no-such-base >/dev/null 2>&1); r=$?
 check "base-scanner: a base that is not fetched is refused (exit 1)" eval '[ $r = 1 ]'
-(cd "$BS/.agents" && "$RCABS" base-scanner main >"$W/bs-sub.out" 2>&1); r=$?
+(cd "$BS/.agents" && "$RCABS" base-scanner main >"$W/bs-sub.out" 2>/dev/null); r=$?
 check "base-scanner: run from a subfolder still finds the base's scripts (exit 0)" eval '[ $r = 0 ] && [ -f "$(head -n 1 "$W/bs-sub.out")/scan-hidden.py" ]'
+# base-scanner in a project install: the scripts sit under .claude/skills/ and the installed copy is the one that runs.
+# Either skill's copy prints the base's pr-reviewer scripts, never the working tree's or the pr-fixer folder's.
+for sk in pr-reviewer pr-fixer; do
+  BI="$W/bs-installed-$sk"; rm -rf "$BI"; mkdir -p "$BI/.claude/skills/pr-reviewer/scripts" "$BI/.claude/skills/$sk/scripts"
+  git -C "$BI" init -q -b main || exit 1
+  for d in pr-reviewer "$sk"; do
+    for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BI/.claude/skills/$d/scripts/"; done
+  done
+  [ "$sk" = pr-fixer ] && echo "# fixer folder" >>"$BI/.claude/skills/pr-fixer/scripts/scan-hidden.py"
+  git -C "$BI" add -A && git -C "$BI" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BI" update-ref refs/remotes/origin/main HEAD
+  echo "# local edit" >>"$BI/.claude/skills/pr-reviewer/scripts/scan-hidden.py"
+  (cd "$BI" && ".claude/skills/$sk/scripts/review-cycle.sh" base-scanner main >"$W/bsi.out" 2>"$W/bsi.err"); r=$?
+  BSI="$(head -n 1 "$W/bsi.out" 2>/dev/null)"
+  check "base-scanner: the installed $sk copy prints the base's scripts (exit 0)" eval '[ $r = 0 ] && [ -f "$BSI/review-cycle.sh" ] && ! grep -q "^# local edit" "$BSI/scan-hidden.py"'
+  check "base-scanner: the installed $sk copy reads the pr-reviewer folder and names it on stderr" eval '! grep -q "^# fixer folder" "$BSI/scan-hidden.py" && grep -q "copied origin/main:.claude/skills/pr-reviewer/scripts$" "$W/bsi.err"'
+done
+git -C "$BI" update-ref refs/remotes/origin/bare "$(git -C "$BI" -c user.name=t -c user.email=t@example.com commit-tree -m empty "$(git -C "$BI" hash-object -t tree -w /dev/null)")"
+(cd "$BI" && .claude/skills/pr-fixer/scripts/review-cycle.sh base-scanner bare >/dev/null 2>&1); r=$?
+check "base-scanner: a base with no scripts folder is refused (exit 1)" eval '[ $r = 1 ]'
+# The base tracks only .agents/skills/ and an untracked copy under .claude/skills/ runs: it falls back to .agents/skills/.
+mkdir -p "$BS/.claude/skills/pr-reviewer/scripts"
+for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BS/.claude/skills/pr-reviewer/scripts/"; done
+(cd "$BS" && .claude/skills/pr-reviewer/scripts/review-cycle.sh base-scanner main >"$W/bsf.out" 2>"$W/bsf.err"); r=$?
+check "base-scanner: a base without the installed folder falls back to .agents/skills (exit 0)" eval '[ $r = 0 ] && [ -f "$(cat "$W/bsf.out")/scan-hidden.py" ] && grep -q "copied origin/main:.agents/skills/pr-reviewer/scripts$" "$W/bsf.err"'
+# The base has the installed folder, but no whole copy in it: an install older than the scanner, one
+# without this script, a linked scripts folder, linked files.
+for how in old noscript folder files; do
+  BP="$W/bs-part-$how"; rm -rf "$BP"; mkdir -p "$BP/.agents/skills/pr-reviewer/scripts" "$BP/.claude/skills/pr-fixer/scripts" "$BP/.claude/skills/pr-reviewer"
+  git -C "$BP" init -q -b main || exit 1
+  for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do
+    cp "$(dirname "$RCABS")/$f" "$BP/.agents/skills/pr-reviewer/scripts/"; cp "$(dirname "$RCABS")/$f" "$BP/.claude/skills/pr-fixer/scripts/"
+  done
+  case "$how" in
+    old)    mkdir "$BP/.claude/skills/pr-reviewer/scripts"; cp "$(dirname "$RCABS")/review-cycle.sh" "$BP/.claude/skills/pr-reviewer/scripts/" ;;
+    noscript) mkdir "$BP/.claude/skills/pr-reviewer/scripts"; cp "$(dirname "$RCABS")/scan-hidden.py" "$BP/.claude/skills/pr-reviewer/scripts/" ;;
+    folder) ln -s ../../../.agents/skills/pr-reviewer/scripts "$BP/.claude/skills/pr-reviewer/scripts" ;;
+    files)  mkdir "$BP/.claude/skills/pr-reviewer/scripts"; cp "$(dirname "$RCABS")"/{scan-hidden.py,review-cycle.sh} "$BP/.claude/skills/pr-reviewer/scripts/"
+            ln -s ../../../../.agents/skills/pr-reviewer/scripts/pr-json.py "$BP/.claude/skills/pr-reviewer/scripts/pr-json.py" ;;
+  esac
+  git -C "$BP" add -A && git -C "$BP" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BP" update-ref refs/remotes/origin/main HEAD
+  (cd "$BP" && .claude/skills/pr-fixer/scripts/review-cycle.sh base-scanner main >"$W/bsp.out" 2>/dev/null); r=$?
+  check "base-scanner: an installed folder with no whole copy ($how) falls back to .agents/skills (exit 0)" eval '[ $r = 0 ] && diff -r "$BP/.agents/skills/pr-reviewer/scripts" "$(cat "$W/bsp.out")" >/dev/null'
+done
+# A tree can be crafted with a name git would never write: one that climbs out of the folder is refused, and nothing is written there.
+BE="$W/bs-escape"; rm -rf "$BE"; mkdir -p "$BE/.agents/skills/pr-reviewer/scripts" "$BE/tmp"; git -C "$BE" init -q -b main || exit 1
+cp "$(dirname "$RCABS")"/{scan-hidden.py,review-cycle.sh} "$BE/.agents/skills/pr-reviewer/scripts/"
+git -C "$BE" add .agents && git -C "$BE" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts"
+be_tree="$(cd "$BE" && python3 -I - <<'PY'
+import subprocess
+def git(*a, i=None): return subprocess.run(("git",) + a, input=i, stdout=subprocess.PIPE, check=True).stdout
+path = ".agents/skills/pr-reviewer/scripts"
+blob = git("hash-object", "-w", "--stdin", i=b"out").strip().decode()
+raw = b"100644 ../../PWNED\0" + bytes.fromhex(blob) + git("cat-file", "tree", "HEAD:" + path)
+sha = git("hash-object", "-t", "tree", "-w", "--literally", "--stdin", i=raw).strip().decode()
+while path:
+    path, _, name = path.rpartition("/")
+    rows = git("ls-tree", "HEAD:" + path).decode().splitlines()
+    sha = git("mktree", i="".join(("040000 tree %s\t%s" % (sha, name) if r.split("\t")[1] == name else r) + "\n" for r in rows).encode()).strip().decode()
+print(sha)
+PY
+)"
+git -C "$BE" update-ref refs/remotes/origin/main "$(git -C "$BE" -c user.name=t -c user.email=t@example.com commit-tree -m crafted "$be_tree")"
+check "base-scanner: the crafted tree holds the name that climbs out (exit 0)" eval 'git -C "$BE" ls-tree -r origin/main | grep -q "PWNED"'
+(cd "$BE" && TMPDIR="$BE/tmp" bash "$RCABS" base-scanner main >"$W/bse.out" 2>"$W/bse.err"); r=$?
+check "base-scanner: a file name that holds a slash is refused, nothing written outside (exit 0)" eval '[ $r != 0 ] && [ ! -s "$W/bse.out" ] && grep -q "holds a slash" "$W/bse.err" && [ -z "$(find "$BE" -name PWNED)" ]'
+# The installed folder may sit under any name git allows, one that opens like an option or like pathspec magic too, and
+# hold a file whose name git would quote. The command runs from a folder inside the checkout. Every file is copied by its name, and from that folder, not from the one a stripped name would reach.
+BU="$W/bs-names"; rm -rf "$BU"; mkdir -p "$BU"; git -C "$BU" init -q -b main || exit 1
+for n in pâte -dash :colon colon; do
+  mkdir -p "$BU/$n/.claude/skills/pr-reviewer/scripts"
+  for f in scan-hidden.py review-cycle.sh gate-pr-review-state.py pr-json.py path-floor.sh; do cp "$(dirname "$RCABS")/$f" "$BU/$n/.claude/skills/pr-reviewer/scripts/"; done
+  echo "# folder $n" >>"$BU/$n/.claude/skills/pr-reviewer/scripts/scan-hidden.py"
+  echo "a file name git would quote" >"$BU/$n/.claude/skills/pr-reviewer/scripts/é.txt"
+  echo "a name with a space at each end" >"$BU/$n/.claude/skills/pr-reviewer/scripts/ x "
+done
+git -C "$BU" add -A && git -C "$BU" -c user.name=t -c user.email=t@example.com commit -q -m "the scripts" && git -C "$BU" update-ref refs/remotes/origin/main HEAD
+for n in pâte -dash :colon; do
+  (cd "$BU/$n/.claude" && "$BU/$n/.claude/skills/pr-reviewer/scripts/review-cycle.sh" base-scanner main >"$W/bsu.out" 2>/dev/null); r=$?
+  check "base-scanner: an installed folder under $n is copied whole (exit 0)" eval '[ $r = 0 ] && diff -r "$BU/$n/.claude/skills/pr-reviewer/scripts" "$(cat "$W/bsu.out")" >/dev/null'
+done
 # delta (item 6): with no earlier verdict the pass is a full review, said plainly
 part
 reset '{"number":7,"headRefOid":"'$C'","headRefName":"feat/x","state":"OPEN","labels":[{"name":"review:pending"}],"comments":[]}'
