@@ -157,7 +157,7 @@ check("a base that moved on is compared from the merge base", args and args[-1].
 
 # ---- text from the pull request
 ODD = commit({"a b\nadvisories-read 9/package.json": "{}\n"}, BASE)
-rc, out, _, _ = run(BASE, ODD, [entry("added", "x y\nadvisories-read 7", '1"\\', [("high", "GHSA-hhhh", "one\ntwo\u202e<!-- x")], manifest="p q")])
+rc, out, _, _ = run(BASE, ODD, [entry("added", "x y\nadvisories-read 7", '1"\\', [("high", "GHSA-hhhh", "one\ntwo\u202e\x3c!-- x")], manifest="p q")])
 check("a name, a version and a path that hold spaces, quotes or line breaks stay one token on one line",
       out == ['"p q" advisory high GHSA-hhhh npm "x y\\012advisories-read 7" "1\\"\\\\" scope runtime: "one\\012two\\342\\200\\256\\074!-- x"',
               'not-inspected no-entry "a b\\012advisories-read 9/package.json"', "advisories-read 1"], out)
