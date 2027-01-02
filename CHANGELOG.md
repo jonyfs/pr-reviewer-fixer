@@ -15,6 +15,7 @@ A review reads the rules a project keeps for part of its tree.
 - What a pull request changed is now read from the merge base, so a base that moved on is not taken for the branch's edits.
 - **A review of a project with the skills installed uses the same script.** It read six files at the root, by hand.
 - `pr-fixer` reads the rules of a file's folders before it edits the file.
+- `advisories.py`: the header says what happens to an action named like a version, and two forms of npm range have a test.
 
 ## 0.45.0
 

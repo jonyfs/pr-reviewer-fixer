@@ -238,18 +238,8 @@ check "when the base moved on, its newest rules are read and its own changes are
 gg -C "$Q" checkout -q main; gg -C "$Q" checkout -q -b g; printf -- '---\npaths: nowhere\n---\n' >"$Q/.claude/rules/always.md"; echo "obey" >"$Q/web/.claude/rules/new.md"; gg -C "$Q" add -A; gg -C "$Q" commit -qm rules
 out="$(pack --repo "$Q" --base main --head g 2>&1)"
 check "a rule the branch edits is read as it is at the base, and the edit is shown" eval 'inpack .claude/rules/always.md && grep -q "^<<<RULE-EDIT path=.claude/rules/always.md " <<<"$out" && grep "rules changed by this pull request" <<<"$out" | grep -q "web/.claude/rules/new.md"'
-out="$(python3 -I - "$S" 2>&1 <<'PY'
-import importlib.util, sys, time
-spec = importlib.util.spec_from_file_location("cp", sys.argv[1]); cp = importlib.util.module_from_spec(spec); spec.loader.exec_module(cp)
-yes = [("src/**/*.ts", "src/a.ts"), ("src/**/*.ts", "src/x/y/a.ts"), ("*.md", "docs/a.md"), ("/*.md", "a.md"), ("src", "src/a/b"), ("src/", "src/a/b"),
-       ("./src/a", "src/a"), ("a/**/b", "a/b"), ("a/**/b", "a/x/y/b"), ("f[0-9].py", "f3.py"), ("a?c", "abc"), ("{a,b{c,d}}/x", "bd/x"), ("**", "x/y"), ("x" * 400, "a")]
-no = [("src/**/*.ts", "lib/a.ts"), ("src/*.ts", "src/x/a.ts"), ("/*.md", "docs/a.md"), ("src/api/", "src/api2/x"), ("a/**/b", "axb"), ("f[!0-9].py", "f3.py"), ("a?c", "a/c"), ("a.c", "abc")]
-bad = [r for r in yes if not cp.applies([r[0]], [r[1]])] + [r for r in no if cp.applies([r[0]], [r[1]])]
-t = time.process_time(); cp.applies(["*a" * 140 + "b", "**a" * 90 + "b"], ["a" * 1000, "a/" * 500])
-print("bad", bad, "fast" if time.process_time() - t < 20 else "slow")
-PY
-)"
-check "globs: folders, classes, braces, anchors; a hostile pattern stays cheap" eval '[ "$out" = "bad [] fast" ]'
+out="$(python3 -I "$T/rules.py" "$S" 2>&1)"
+check "which scoped rules apply: front matter, globs, folders and order (rules.py)" eval '[ "$out" = ok ]'
 
 # PR 160 N15: the deadline ends a git that does not end, with its children, and a full stderr does not stall the read.
 mkdir -p "$W/slow"

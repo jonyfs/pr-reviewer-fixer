@@ -210,7 +210,7 @@ def split_list(text):
             items.append(cur); cur = ""
         else:
             cur += ch
-    return [i.strip() for i in items + [cur] if i.strip()]
+    return [i.strip() for i in items + [cur]]
 
 
 def unquote(text):
@@ -243,7 +243,10 @@ def scope_of(text, key):
                     break
         else:
             if value[0] == "[":
-                value = re.sub(r"\]\s*(#.*)?\Z", "", value[1:])
+                whole = re.match(r"\[(.*)\]\s*(#.*)?\Z", value)
+                if not whole:
+                    return None  # the list goes on in the next line
+                value = whole.group(1)
             items = [p for part in split_list(value) for p in split_list(unquote(part))]
         items = [p for p in items if p]
         return items if items and not any(p[0] in "&*|>!" and not p.startswith("*") for p in items) else None
