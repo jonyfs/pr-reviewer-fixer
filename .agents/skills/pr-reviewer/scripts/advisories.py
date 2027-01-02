@@ -23,9 +23,13 @@ USAGE
   not-inspected no-entry <path>
       A changed manifest, lockfile, workflow or action file in which the answer names no added version. The change to it may
       add none, or GitHub may have left the file out, as it does with some files of one folder. Nothing is known about it from here.
+      The names are those on GitHub's list of supported files and path-floor.sh's; a file of another name gets no line.
   not-inspected no-version <manifest> <package> <version>
-      An added action pinned by a commit id or a branch, or a package with no version, for which the answer has no advisory.
+      An added package at a commit id, an action at a branch, or a package with no version, for which the answer has no advisory.
       GitHub matches advisories to version numbers, so this is no sign that there is none.
+  not-inspected range <manifest> <n>
+      Added packages that the manifest gives as a range (`^5`, `45.*.*`), a link or an address, and for which the answer has no
+      advisory. GitHub answers with none even for some ranges that hold a version with an advisory. A lockfile names the version.
   not-inspected incomplete
       GitHub said that one of its dependency snapshots is missing or old, so an advisory can be missing.
   not-inspected <reason>
@@ -34,7 +38,7 @@ USAGE
       was hit), `failed`, `timeout` or `unreadable`.
   advisories-read <n>
       Last, when there was an answer: the number of dependency versions the change adds, by that answer, without the
-      `no-version` ones. 0 says nothing: GitHub gives the same empty answer for a head commit it does not have.
+      `no-version` and `range` ones. 0 says nothing: GitHub gives the same empty answer for a head commit it does not have.
 
 Package names, versions, paths and summaries come from other people. Each is printed as one token, C-quoted unless it is
 plain ASCII with no space, quote, backslash or `<`.
@@ -105,16 +109,22 @@ def is_manifest(path):
 
 
 def is_read_too(path):
-    """Files GitHub reads that path-floor.sh does not call manifests: workflows, actions, and more of pip and NuGet."""
+    """Files GitHub reads that path-floor.sh does not call manifests: workflows, actions, and more of pip, NuGet, Bazel, Julia and OpenTofu."""
     p = path.lower()
-    return bool(re.search(r"^\.github/workflows/[^/]+\.ya?ml$|(^|/)action\.ya?ml$|(^|/)requirements[^/]*/(.*/)?[^/]+\.(txt|in)$"
-                          r"|(^|/)packages\.config$|\.(nuspec|vcxproj)$", p))
+    return bool(re.search(r"^\.github/workflows/[^/]+\.ya?ml$|(^|/)action\.ya?ml$|requirements.*\.(txt|in)$"
+                          r"|(^|/)packages\.config$|\.(nuspec|vcxproj|tf|tofu)$|(^|/)(manifest|project)\.toml$"
+                          r"|(^|/)(workspace|maven_install\.json|module\.bazel\.lock|([^/]+\.)?module\.bazel)$", p))
 
 
-def has_version(e):
-    """False when GitHub had no version number to match an advisory to: no version, or an action at a commit id or a branch."""
-    v = e["version"]
-    return bool(v) and (e["package"][0] != "actions" or bool(re.match(r"v?[0-9]", v) and not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", v)))
+def version_kind(e):
+    """`no-version` when there is no number to match an advisory to (none, a commit id, or an action's branch), `range`, or `one`."""
+    (eco, _), v = e["package"], e["version"]
+    if not v or re.fullmatch(r"[0-9a-f]{40}", v) or eco == "actions" and not re.match(r"v?[0-9]", v):
+        return "no-version"
+    # npm reads 5 and 5.1 as ranges too, and x as a wildcard.
+    if not re.fullmatch(r"=* ?v?[0-9][^*<>|,\s]*", v) or eco == "npm" and not re.match(r"[=v ]*[0-9]+\.[0-9]+\.[0-9]", v):
+        return "range"
+    return "one"
 
 
 def ask(base, head):
@@ -180,7 +190,7 @@ def main(argv):
     for _, sev, scope, (manifest, package, version, ghsa), summary in sorted(new):
         print("%s advisory %s %s %s %s %s scope %s: %s" % (show(manifest), show(sev), show(ghsa), show(package[0]),
                                                            show(package[1]), show(version), show(scope), show(summary[:200], True)))
-    for name, found in (("advisories-kept", kept), ("advisories-below", below - {n[3] for n in new})):
+    for name, found in (("advisories-kept", kept - {n[3] for n in new}), ("advisories-below", below - {n[3] for n in new})):
         if found:
             print("%s %d" % (name, len(found)))
     added = [e for e in entries if e["added"]]
@@ -188,12 +198,16 @@ def main(argv):
     for p in changed:
         if p not in named and (is_manifest(p) or is_read_too(p)):
             print("not-inspected no-entry " + show(p))
-    blind = {(e["manifest"], e["package"][1], e["version"]) for e in added if not e["vulns"] and not has_version(e)}
-    for item in sorted(blind):
-        print("not-inspected no-version " + " ".join(show(x) for x in item))
+    blind = {(version_kind(e), e["manifest"], e["package"][1], e["version"]) for e in added if not e["vulns"] and version_kind(e) != "one"}
+    for kind, *item in sorted(blind):
+        if kind == "no-version":
+            print("not-inspected no-version " + " ".join(show(x) for x in item))
+    ranges = [b[1] for b in blind if b[0] == "range"]
+    for p in sorted(set(ranges)):
+        print("not-inspected range %s %d" % (show(p), ranges.count(p)))
     if incomplete:
         print("not-inspected incomplete")
-    print("advisories-read %d" % len({(e["manifest"], e["package"][1], e["version"]) for e in added} - blind))
+    print("advisories-read %d" % len({(e["manifest"], e["package"][1], e["version"]) for e in added} - {b[1:] for b in blind}))
     return 0
 
 

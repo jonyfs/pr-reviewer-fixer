@@ -167,7 +167,11 @@ advisories apply to the dependency versions the change adds. Give its lines to t
 - Every `not-inspected` line goes to the coverage note as it is; several of one kind may share a line that names each file. It is
   never read as clean: say that the advisories of that file, action or whole change were not checked, and do not fill the gap from
   memory. `no-entry` is usual for a workflow whose change moves no action: read its diff, and say so when that is the case.
-  `no-version` is an action pinned by a commit id, which is the safer form and no defect: GitHub only matches version numbers.
+  `no-version` is an action pinned by a commit id, which is the safer form and no defect, or by a branch, which is the weaker one,
+  or a package with no version: GitHub only matches version numbers. `range` counts packages with no single version; when the
+  change also updates the lockfile of that folder and it has no `no-entry` line, say that the lockfile's versions were the ones checked.
+- When the change touches no manifest, workflow or action file, a line that only gives a reason, such as `not-inspected http-403`,
+  may be left out of the report.
 - `http-403` has more than one cause: the repository's dependency graph is off, which turning on is a choice for the person who owns
   it; the token may not read it; or a rate limit was hit.
 - `advisories-read 0` is no evidence: GitHub answers the same for a head commit it does not have, such as one not pushed yet.
