@@ -214,7 +214,8 @@ sequenceDiagram
   reported even when a linter in CI would also flag it.
 - Looks up advisories with `scripts/advisories.py`, which asks GitHub's dependency review API about the versions the change
   adds. It prints high and critical advisories outside development scope, counts the ones the old version had too, and prints
-  `not-inspected` for a manifest or a repository GitHub gave no answer for. It needs the repository's dependency graph on.
+  `not-inspected` for a manifest, a workflow or a repository GitHub gave no answer for, for an action pinned by a commit id or a branch,
+  and for a package with no version or given as a range. It needs the repository's dependency graph on.
 - Measures itself with `scripts/review-metrics.sh`, which runs no model and is read-only on GitHub.
   `agreement` compares k reports that fresh-context reviewers wrote for one head. It fingerprints
   each finding by file, dimension and normalized claim, ignoring the line, and reports the Jaccard
