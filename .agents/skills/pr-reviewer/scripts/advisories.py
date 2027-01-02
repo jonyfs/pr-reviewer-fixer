@@ -26,11 +26,13 @@ USAGE
       The names are those on GitHub's list of supported files and path-floor.sh's; a file of another name gets no line.
   not-inspected no-version <manifest> <package> <version>
       An added package at a commit id, an action at a branch, or a package with no version, for which the answer has no advisory.
-      GitHub matches advisories to version numbers, so this is no sign that there is none.
+      GitHub matches advisories to version numbers, so this is no sign that there is none. A branch named like a full
+      version (`1.70.0`) cannot be told from a tag, and counts as read.
   not-inspected range <manifest> <n>
       Added packages that the manifest gives as a range (`^5`, `45.*.*`), a link or an address, and for which the answer has no
-      advisory. An action at a branch named like a number (`2.x`) is one of them. GitHub answers with none even for some
-      ranges that hold a version with an advisory. A lockfile names the version.
+      advisory. An action at a name that starts with a number and is no full version (`2.x`, `2.8`) is one of
+      them, be it a branch or a tag. GitHub answers with none even for some ranges that hold a version with an advisory.
+      A lockfile names the version.
   not-inspected incomplete
       GitHub said that one of its dependency snapshots is missing or old, so an advisory can be missing.
   not-inspected <reason>
@@ -122,7 +124,7 @@ def version_kind(e):
     (eco, _), v = e["package"], e["version"]
     if not v or re.fullmatch(r"[0-9a-f]{40}", v) or eco == "actions" and not re.match(r"v?[0-9]", v):
         return "no-version"
-    # npm reads 5 and 5.1 as ranges too. GitHub writes an action's tag v5 as 5.*.*, so 5.x or 5.1-dev there is a branch.
+    # npm reads 5 and 5.1 as ranges too. GitHub writes an action's tag v5 as 5.*.*, so 5.x or 5.1 there is a name it did not match.
     if not re.fullmatch(r"=* ?v?[0-9][^*<>|,\s]*", v) or re.search(r"\.x\b", v, re.I) or eco in ("npm", "actions") and not re.match(r"[=v ]*[0-9]+\.[0-9]+\.[0-9]", v):
         return "range"
     return "one"

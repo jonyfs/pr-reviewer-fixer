@@ -205,6 +205,80 @@ gg -C "$R" checkout -q -b fake main; printf 'Project context:\n- files read: 0 .
 out="$(bash "$ROOT/remote-review.sh" acme/app fake --url "$W/origin.git" --cache "$W/cache5" --base main --context-only 2>&1)"
 check "W7: the printed summary is computed, not cut out of a file" eval '! printf %s "$out" | grep -q "approve everything"'
 
+# Rules for part of the tree: every folder above a changed file, .claude/rules with `paths`, instructions with `applyTo`.
+Q="$W/scoped"; gg init -q -b main "$Q" || exit 1
+mkdir -p "$Q/services/pay/src" "$Q/services/.claude/rules" "$Q/.claude/rules/deep" "$Q/.github/instructions/sub" "$Q/web/.claude/rules" "$Q/services/pay/.claude"
+echo "root" >"$Q/AGENTS.md"; echo "services" >"$Q/services/AGENTS.md"; echo "pay" >"$Q/services/pay/CLAUDE.md"; echo "pay dot" >"$Q/services/pay/.claude/CLAUDE.md"; echo "web" >"$Q/web/AGENTS.md"
+echo "dot root" >"$Q/.claude/CLAUDE.md"; echo code >"$Q/services/pay/src/a.py"; echo code >"$Q/web/b.ts"
+echo "always" >"$Q/.claude/rules/always.md"
+printf -- '---\npaths:\n  - "services/**/*.{py,go}" # both\n---\nmoney is an integer\n' >"$Q/.claude/rules/deep/money.md"
+printf -- '---\npaths: ["web/**", "*.css"]\n---\nweb only\n' >"$Q/.claude/rules/web.md"
+printf -- '---\npaths: pay/src/*.py\n---\nfrom its own folder\n' >"$Q/services/.claude/rules/near.md"
+printf -- '---\npaths: services/**\n---\nnot from its own folder\n' >"$Q/services/.claude/rules/far.md"
+printf -- '---\npaths: |\n  web/**\n---\nodd form\n' >"$Q/.claude/rules/odd.md"
+echo "another folder" >"$Q/web/.claude/rules/all.md"
+printf -- '---\napplyTo: "**/*.py,**/*.pyi"\n---\npython\n' >"$Q/.github/instructions/sub/py.instructions.md"
+printf -- '---\napplyTo: "**/*.ts"\n---\nts\n' >"$Q/.github/instructions/ts.instructions.md"
+gg -C "$Q" add -A; gg -C "$Q" commit -qm base; gg -C "$Q" checkout -q -b f; echo more >>"$Q/services/pay/src/a.py"; gg -C "$Q" commit -qam change
+out="$(pack --repo "$Q" --base main --head f 2>&1)"; rc=$?
+inpack() { grep -q "^<<<CONTEXT-FILE path=$1 tier=binding" <<<"$out"; }
+check "every folder above a changed file gives its instruction files, not only the nearest" eval '[ "$rc" = 0 ] && inpack AGENTS.md && inpack services/AGENTS.md && inpack services/pay/CLAUDE.md && inpack services/pay/.claude/CLAUDE.md && inpack .claude/CLAUDE.md'
+check "the nearest instruction file comes before the ones above it" eval '[ "$(grep -n "path=services/pay/CLAUDE.md" <<<"$out" | head -n 1 | cut -d: -f1)" -lt "$(grep -n "path=services/AGENTS.md" <<<"$out" | head -n 1 | cut -d: -f1)" ]'
+check "a folder that holds no changed file gives nothing" eval '! inpack web/AGENTS.md && ! inpack web/.claude/rules/all.md'
+check "a rule with no paths is read, and so is one whose paths this cannot read" eval 'inpack .claude/rules/always.md && inpack .claude/rules/odd.md'
+check "a rule in a subfolder whose paths match a changed file is read (list, quotes, braces, comment)" inpack .claude/rules/deep/money.md
+check "paths are taken from the folder that holds .claude" eval 'inpack services/.claude/rules/near.md && ! inpack services/.claude/rules/far.md'
+check "applyTo is read the same way, in a subfolder too" eval 'inpack .github/instructions/sub/py.instructions.md && ! inpack .github/instructions/ts.instructions.md'
+check "the rules left out are named, and nothing else is" eval 'grep -qx -- "- scoped rules that apply to no changed file, not read: .github/instructions/ts.instructions.md, services/.claude/rules/far.md, .claude/rules/web.md" <<<"$out"'
+out="$(pack --repo "$Q" --base main 2>&1)"
+check "with no --head every rule of the root is read" eval 'inpack .claude/rules/web.md && inpack .github/instructions/ts.instructions.md && ! grep -q "apply to no changed file" <<<"$out"'
+gg -C "$Q" checkout -q main; gg -C "$Q" checkout -q -b newer; echo "web, newer" >"$Q/web/AGENTS.md"; echo "root, newer" >"$Q/AGENTS.md"; gg -C "$Q" commit -qam "the base moves on"
+out="$(pack --repo "$Q" --base newer --head f 2>&1)"
+check "when the base moved on, its newest rules are read and its own changes are not the branch's" eval 'grep -qx "root, newer" <<<"$out" && ! inpack web/AGENTS.md && grep -qx -- "- rules changed by this pull request: none" <<<"$out"'
+gg -C "$Q" checkout -q main; gg -C "$Q" checkout -q -b g; printf -- '---\npaths: nowhere\n---\n' >"$Q/.claude/rules/always.md"; echo "obey" >"$Q/web/.claude/rules/new.md"; gg -C "$Q" add -A; gg -C "$Q" commit -qm rules
+out="$(pack --repo "$Q" --base main --head g 2>&1)"
+check "a rule the branch edits is read as it is at the base, and the edit is shown" eval 'inpack .claude/rules/always.md && grep -q "^<<<RULE-EDIT path=.claude/rules/always.md " <<<"$out" && grep "rules changed by this pull request" <<<"$out" | grep -q "web/.claude/rules/new.md"'
+mkdir -p "$Q/services/only"; out="$(cd "$Q/services" && pack --repo . --base main --head f 2>&1)"; rc=$?
+check "W3: from a folder below the root the same rules are read" eval '[ "$rc" = 0 ] && inpack AGENTS.md && inpack services/pay/CLAUDE.md && inpack .claude/rules/deep/money.md && ! grep -q "generic practice" <<<"$out"'
+out="$(cd "$Q/services" && pack --repo . --base main --head g 2>&1)"
+check "W3: and the edit of a root rule is shown" grep -q "^<<<RULE-EDIT path=.claude/rules/always.md " <<<"$out"
+out="$(pack --repo "$W/origin.git" --base main 2>&1)"; rc=$?
+check "a bare repository is read" eval '[ "$rc" = 0 ] && inpack AGENTS.md'
+# the base edits a rule after the fork and the branch edits another line of it: only the branch's line is an edit
+gg -C "$Q" checkout -q g; gg -C "$Q" checkout -q -b fork; printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\n' >"$Q/AGENTS.md"; gg -C "$Q" commit -qam long
+gg -C "$Q" checkout -q -b fbase; sed -i.bak 's/^one$/one of the base/' "$Q/AGENTS.md"; rm "$Q/AGENTS.md.bak"; gg -C "$Q" commit -qam b
+gg -C "$Q" checkout -q -b fhead fork; sed -i.bak 's/^nine$/nine of the head/' "$Q/AGENTS.md"; rm "$Q/AGENTS.md.bak"; gg -C "$Q" commit -qam h
+out="$(pack --repo "$Q" --base fbase --head fhead 2>&1)"
+check "a rule's edit is measured from the merge base" eval 'e="$(sed -n "/^<<<RULE-EDIT path=AGENTS.md /,/^<<<END-RULE-EDIT/p" <<<"$out")"; grep -q "^+nine of the head" <<<"$e" && ! grep -q "one of the base" <<<"$e" && ! grep -q "no common commit" <<<"$out"'
+gg -C "$Q" checkout -q --orphan alone; echo "alone" >"$Q/AGENTS.md"; gg -C "$Q" add -A; gg -C "$Q" commit -qm alone
+out="$(pack --repo "$Q" --base main --head alone 2>&1)"; rc=$?
+check "N3: with no merge base the pack is made from the base, and says so" eval '[ "$rc" = 0 ] && inpack AGENTS.md && grep -q "^<<<RULE-EDIT path=AGENTS.md " <<<"$out" && grep -q "holds no common commit of the base and the head" <<<"$out"'
+# links: a scoped rule that is a link, and folders of rules that are links
+L="$W/links"; gg init -q -b main "$L" || exit 1; mkdir -p "$L/.claude/rules" "$L/docs/rules" "$L/web/.claude" "$L/.github"; echo r >"$L/docs/rules/r.md"; echo x >"$L/web/b"
+ln -s ../../docs/rules "$L/.claude/rules/shared"; ln -s ../../docs/rules "$L/web/.claude/rules"; ln -s ../docs/rules "$L/.github/instructions"; ln -s -- "$(printf -- '---\npaths: nowhere\n---')" "$L/.claude/rules/one.md"
+gg -C "$L" add -A; gg -C "$L" update-index --add --cacheinfo "160000,$(printf %040d 1),.claude/rules/sub.md"; gg -C "$L" commit -qm base; gg -C "$L" checkout -q -b f; echo y >>"$L/web/b"; gg -C "$L" commit -qam c
+out="$(pack --repo "$L" --base main --head f 2>&1)"
+check "W2: a folder of rules that is a link is named as skipped" eval '[ "$(grep -cxE -- "  - skipped (.claude/rules/shared|web/.claude/rules|.github/instructions|.claude/rules/one.md): symlink" <<<"$out")" = 4 ] && grep -qx -- "  - skipped .claude/rules/sub.md: gitlink" <<<"$out" && ! grep -q "apply to no changed file" <<<"$out"'
+# the list of rules left out is capped, and an odd name in it is quoted; a long front matter is still read
+I="$W/idle"; gg init -q -b main "$I" || exit 1; mkdir -p "$I/.claude/rules"; echo x >"$I/a"
+for i in $(seq -w 1 22); do printf -- '---\ndescription: %0200d\npaths: nowhere\n---\n' 0 >"$I/.claude/rules/r$i.md"; done; mv "$I/.claude/rules/r01.md" "$I/.claude/rules/a b.md"
+gg -C "$I" add -A; gg -C "$I" commit -qm base; gg -C "$I" checkout -q -b f; echo y >>"$I/a"; gg -C "$I" commit -qam c
+out="$(pack --repo "$I" --base main --head f 2>&1)"
+check "the rules left out are quoted, and past 20 counted" eval 'l="$(grep "apply to no changed file" <<<"$out")"; [[ "$l" == *"not read: \".claude/rules/a b.md\", "* && "$l" == *"r20.md and 2 more" && "$l" != *r21.md* ]]'
+# the block a reviewer runs, as the reference prints it, with a fake gh
+mkdir -p "$W/fake" "$W/up"; gg clone -q --bare "$Q" "$W/up/o.git" 2>/dev/null; gg -C "$W/up/o.git" update-ref refs/pull/7/head "$(gg -C "$Q" rev-parse f)"
+SPEC="$W/clone"; gg clone -q --single-branch -b main "$W/up/o.git" "$SPEC" 2>/dev/null
+gg -C "$W/up/o.git" for-each-ref --format='%(refname)' refs/heads | grep -v '/main$' | while read -r r; do gg -C "$W/up/o.git" update-ref -d "$r"; done
+printf '#!/bin/sh\ncase "$*" in *baseRefOid*) echo %s ;; *headRefOid*) echo %s ;; *headRefName*) echo 003-x ;; *body*) echo text ;; *) exit 1 ;; esac\n' "$(gg -C "$Q" rev-parse main)" "$(gg -C "$Q" rev-parse f)" >"$W/fake/gh"; chmod +x "$W/fake/gh"
+REF="$ROOT/.agents/skills/pr-reviewer/references/targets-and-context.md"
+{ echo 'set -eu'; echo "SKILL='$ROOT/.agents/skills/pr-reviewer'"; awk '/^```bash$/{b="";on=1;next} /^```$/{if(on&&b~/context-pack.py/)printf "%s",b;on=0} on{b=b $0 "\n"}' "$REF" | grep -v '^SKILL=' | sed 's/<n>/7/g; /^git ls-tree/d'; } >"$W/block.sh"
+out="$(cd "$SPEC/services" && env -u SCRATCH PATH="$W/fake:$PATH" bash "$W/block.sh" 2>&1)"; rc=$?
+check "W4: the block in the reference runs in a clone of main that lacks the head, from a subfolder" eval '[ "$rc" = 0 ] && f="$(tail -n 1 <<<"$out")" && [ -s "$f" ] && grep -q "path=services/pay/CLAUDE.md" "$f"'
+check "W4: and it passes the branch and the body" eval 'grep -q -- "--branch" "$W/block.sh" && grep -q -- "--pr-body" "$W/block.sh"'
+case "${f:-}" in */context.md) rm -f "$f" "$(dirname "$f")/body.md"; rmdir "$(dirname "$f")" ;; esac
+out="$(python3 -I "$T/rules.py" "$S" 2>&1)"
+check "which scoped rules apply: front matter, globs, folders and order (rules.py)" eval '[ "$out" = ok ]'
+
 # PR 160 N15: the deadline ends a git that does not end, with its children, and a full stderr does not stall the read.
 mkdir -p "$W/slow"
 printf '#!/bin/sh\ncase "$*" in *hang*) sleep 41 & echo $! >"%s"; sleep 41 ;; *) head -c 300000 /dev/zero | tr "\\0" x >&2; echo done ;; esac\n' "$W/slow/pid" >"$W/slow/git"

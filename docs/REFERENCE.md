@@ -206,6 +206,8 @@ sequenceDiagram
   lines from git or GitHub besides `--diff`. After a `PASSED` verdict the fixer files each one as an issue.
 - Publishes the verdict through `scripts/review-cycle.sh`, which binds it to the head commit. When
   the verdict is `PASSED` and the pull request is a draft, the script marks it ready for review.
+- Reads the project's rules from the base with `scripts/context-pack.py`, the ones for part of the tree included: `AGENTS.md` and
+  `CLAUDE.md` in every folder above a changed file, `.claude/rules/` by `paths` and `.github/instructions/` by `applyTo`.
 - Runs a tool step before the agents with `scripts/tool-step.py`: which linters the repository configures
   at base and whether CI runs them, shellcheck and ruff results on changed lines, and the lint
   suppressions the change adds. A style rule a linter enforces is never a model finding; a defect is
