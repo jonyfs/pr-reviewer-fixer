@@ -176,7 +176,7 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    [references/lanes.md](references/lanes.md)
 5. **Resolve lanes.** Before you edit a file, read the project's rules for it on the base commit: the root's `AGENTS.md` and
    `CLAUDE.md`, those in every folder above the file (`.claude/CLAUDE.md` too), and each `.claude/rules/**/*.md` or
-   `.github/instructions/**/*.md` whose `paths` or `applyTo` matches it. The nearest to the file wins when two contradict.
+   `.github/instructions/**/*.md` whose `paths` or `applyTo` matches it or that has neither. The nearest to the file wins when two contradict.
    After an escalated conflict, no writing lane runs. Writing lanes run one at a time, in the order findings, comments, checks. Read-only
    lanes (triage, classification) may run beside them. When the pull request is `DIRTY` or
    `CONFLICTING`, resolve the conflicts first ("Conflicts with the base"): a fix on a conflicted branch

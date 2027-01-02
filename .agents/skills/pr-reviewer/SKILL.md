@@ -340,6 +340,8 @@ selector and a shortcode in a template.
   (overlap of finding fingerprints, unstable dimensions), `scorecard` counts findings, verified,
   refused and debt per dimension and per model from trusted markers, `suppress` (opt-in) names the
   categories the trusted history mostly dismissed ([references/review-metrics.md](references/review-metrics.md))
+- `scripts/context-pack.py` read-only, runs no model: the project's own rules that apply to the change, from the base commit, and
+  the ones it skipped or left out (needs `git`, `python3`)
 - `scripts/tool-step.py` read-only, runs no model: `linters` lists the linters configured at base and
   whether CI runs them, `run` runs shellcheck and ruff on changed files and prints results on changed
   lines, `suppressions` lists the lint suppressions the change adds (needs `git`, `python3`; the tools

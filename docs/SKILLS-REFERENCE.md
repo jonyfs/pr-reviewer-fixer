@@ -128,6 +128,7 @@ All scripts live in each skill's `scripts/` folder.
 | `proof-check.sh --pr <pr>` | Re-runs the proofs a fixer closure claims and compares exit codes (fixer; needs an allowlist you set) |
 | `behaviour-diff.sh <base> <head> <probes>` | Runs the same probes before and after a fix and flags changes no finding names (fixer only) |
 | `fix-ledger.sh --since DATE` | Records how many fixer commits were kept in a local ledger; `audit` checks how many refusals were wrong (fixer only) |
+| `context-pack.py --repo DIR --base SHA --head SHA` | The project's own rules that apply to the change, read from the base commit, and which ones were skipped or left out (reviewer only) |
 | `tool-step.py linters BASE`, `run BASE HEAD`, `suppressions BASE HEAD` | The tool step before the review agents: linters configured at base, shellcheck and ruff results on changed lines, lint suppressions the change adds (reviewer only) |
 | `advisories.py BASE HEAD` | The published advisories on the dependency versions the change adds, and what could not be checked (reviewer only) |
 | `review-metrics.sh agreement R1 R2 …` | Compares k reports of one head and flags dimensions whose findings do not come back (reviewer only) |

@@ -11,7 +11,9 @@ A review reads the rules a project keeps for part of its tree.
 - **`context-pack.py` reads every `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md` in the folders above a changed file.** It
   stopped at the nearest one, so a rule in `services/AGENTS.md` was lost when `services/pay/` had its own.
 - It reads `.claude/rules/**/*.md` whose `paths` match a changed file, and `.github/instructions/` by `applyTo`, subfolders
-  included. A rule with neither, or with a form it cannot read, is always read. The ones that apply to no changed file are named.
+  included. A rule with neither, or with a form it cannot read in full, is always read. Of the ones in reach that apply to no changed
+  file, 20 are named and the rest counted. A folder of rules that is a link is named as skipped.
+- It reads the whole repository when it is started from a folder below the root. It read only that folder, and exited 0.
 - What a pull request changed is now read from the merge base, so a base that moved on is not taken for the branch's edits.
 - **A review of a project with the skills installed uses the same script.** It read six files at the root, by hand.
 - `pr-fixer` reads the rules of a file's folders before it edits the file.
