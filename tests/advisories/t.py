@@ -148,7 +148,7 @@ rc, out, _, args = run(BASE, SRC, [entry("added", "a", "1.0.0", [H], manifest="s
 check("a file no list names is asked about too, and what GitHub read in it is printed", args and "GHSA-hhhh" in out[0], (out, args))
 SHA, WFN = "e9772d140489982e0e3704fea5ee93d536f1e275", ".github/workflows/ci.yml"
 pins = [entry("added", "o/" + n, v, x, manifest=WFN, eco="actions") for n, v, x in
-        [("sha", SHA, []), ("digits", "1" * 40, []), ("branch", "main", []), ("tag", "v4.1", []), ("plain", "4", []), ("known", "release", [H])]]
+        [("sha", SHA, []), ("digits", "1" * 40, []), ("branch", "main", []), ("tag", "v4.1.0", []), ("plain", "4.0.0", []), ("known", "release", [H])]]
 rc, out, _, _ = run(BASE, WF, pins)
 check("an action at a commit id or a branch with no advisory is not inspected, and not counted as read",
       out == ["%s advisory high GHSA-hhhh actions o/known release scope runtime: \"Bad thing\"" % WFN, "not-inspected no-version %s o/branch main" % WFN,
@@ -156,7 +156,7 @@ check("an action at a commit id or a branch with no advisory is not inspected, a
 rc, out, _, _ = run(BASE, HEAD, [dict(entry("added", "a", ""), version=None), entry("added", "b", SHA, eco="pip")])
 check("a package with no version, or at a commit id outside the actions, is not inspected",
       out == ["not-inspected no-version package-lock.json a \"\"", "not-inspected no-version package-lock.json b " + SHA, "advisories-read 0"], out)
-for eco, v, want in [("actions", "45.*.*", "range"), ("npm", "^5.0.1", "range"), ("npm", "5.1", "range"), ("npm", "5.1.x", "range"), ("npm", "1.0.0 || 2.0.0", "range"),
+for eco, v, want in [("actions", "45.*.*", "range"), ("actions", "2.x", "range"), ("actions", "3.0-stable", "range"), ("composer", "2.x", "range"), ("composer", "2.0.X-dev", "range"), ("composer", "2.0.xy", "one"), ("composer", "2.0.1-linux", "one"), ("npm", "= 5.1.2", "one"), ("npm", "10.3.12", "one"), ("npm", "5.10.1", "one"), ("npm", "^5.0.1", "range"), ("npm", "5.1", "range"), ("npm", "5.1.x", "range"), ("npm", "1.0.0 || 2.0.0", "range"),
                      ("npm", "workspace:*", "range"), ("npm", "link:./a", "range"), ("pip", ">= 2.23.0", "range"), ("pip", "2.0,3.0", "range"), ("maven", "[1,2)", "range"),
                      ("rubygems", "~> 3.18.1", "range"), ("pip", "1.0 - 2.0", "range"), ("pip", "1<2", "range"), ("pip", "2>1", "range"), ("pip", "1|2", "range"),
                      ("npm", "5.1.2-rc.1", "one"), ("npm", "=5.1.2", "one"), ("npm", "v5.1.2", "one"), ("pip", "= 2.0", "one"), ("pip", "==2024", "one"), ("gomod", "v0.1", "one")]:

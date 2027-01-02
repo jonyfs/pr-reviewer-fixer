@@ -29,7 +29,8 @@ USAGE
       GitHub matches advisories to version numbers, so this is no sign that there is none.
   not-inspected range <manifest> <n>
       Added packages that the manifest gives as a range (`^5`, `45.*.*`), a link or an address, and for which the answer has no
-      advisory. GitHub answers with none even for some ranges that hold a version with an advisory. A lockfile names the version.
+      advisory. An action at a branch named like a number (`2.x`) is one of them. GitHub answers with none even for some
+      ranges that hold a version with an advisory. A lockfile names the version.
   not-inspected incomplete
       GitHub said that one of its dependency snapshots is missing or old, so an advisory can be missing.
   not-inspected <reason>
@@ -121,8 +122,8 @@ def version_kind(e):
     (eco, _), v = e["package"], e["version"]
     if not v or re.fullmatch(r"[0-9a-f]{40}", v) or eco == "actions" and not re.match(r"v?[0-9]", v):
         return "no-version"
-    # npm reads 5 and 5.1 as ranges too, and x as a wildcard.
-    if not re.fullmatch(r"=* ?v?[0-9][^*<>|,\s]*", v) or eco == "npm" and not re.match(r"[=v ]*[0-9]+\.[0-9]+\.[0-9]", v):
+    # npm reads 5 and 5.1 as ranges too. GitHub writes an action's tag v5 as 5.*.*, so 5.x or 5.1-dev there is a branch.
+    if not re.fullmatch(r"=* ?v?[0-9][^*<>|,\s]*", v) or re.search(r"\.x\b", v, re.I) or eco in ("npm", "actions") and not re.match(r"[=v ]*[0-9]+\.[0-9]+\.[0-9]", v):
         return "range"
     return "one"
 

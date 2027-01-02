@@ -169,7 +169,8 @@ advisories apply to the dependency versions the change adds. Give its lines to t
   memory. `no-entry` is usual for a workflow whose change moves no action: read its diff, and say so when that is the case.
   `no-version` is an action pinned by a commit id, which is the safer form and no defect, or by a branch, which is the weaker one,
   or a package with no version: GitHub only matches version numbers. `range` counts packages with no single version; when the
-  change also updates the lockfile of that folder and it has no `no-entry` line, say that the lockfile's versions were the ones checked.
+  change also updates the lockfile of that folder and it has no `no-entry` line, say that the versions the change adds
+  to the lockfile were checked, and no others.
 - When the change touches no manifest, workflow or action file, a line that only gives a reason, such as `not-inspected http-403`,
   may be left out of the report.
 - `http-403` has more than one cause: the repository's dependency graph is off, which turning on is a choice for the person who owns
