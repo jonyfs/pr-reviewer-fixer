@@ -39,7 +39,7 @@ answer. They do not always move together.
 | API / back-compat | Security Auditor | standard | Contract diff against a known surface |
 | Testing | New Hire | standard | Judge whether tests would fail when code breaks |
 | Complexity | New Hire | standard | Judgement, but local |
-| Dependencies | Security Auditor | standard | Changelog and CVE lookup, bounded |
+| Dependencies | Security Auditor | standard | Changelog, and the advisory lines of the tool step, bounded |
 | Data integrity | Saboteur | deep | Summoned by the path floor for migrations and schema files: a lost or rewritten row is silent |
 | Reliability | Saboteur | deep | Summoned by the path floor for infrastructure files; failure paths need tracing across calls |
 | Privacy | Security Auditor | deep | A leak of personal data is not undone by a later fix |

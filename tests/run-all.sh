@@ -274,6 +274,7 @@ start "sweep-prs.sh"                             env TEST_TAG="${P}run" bash "$H
 sharded 4 "push-guard.sh"                        "${P}run" bash "$HERE/push-guard/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "proof-check.sh"                            env TEST_TAG="${P}run" bash "$HERE/proof-check/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "tool-step.py"                             env TEST_TAG="${P}run" bash "$HERE/tool-step/run.sh" "$ROOT/.agents/skills/pr-reviewer/scripts"
+start "advisories.py"                            env TEST_TAG="${P}run" python3 "$HERE/advisories/t.py" "$ROOT/.agents/skills/pr-reviewer/scripts"
 start "fetch-feedback.py"                        env TEST_TAG="${P}run" python3 "$HERE/feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "close-feedback.py"                       env TEST_TAG="${P}run" python3 "$HERE/close-feedback/t.py" "$ROOT/.agents/skills/pr-fixer/scripts"
 start "behaviour-diff.sh"                        env TEST_TAG="${P}run" bash "$HERE/behaviour-diff/run.sh" "$ROOT/.agents/skills/pr-fixer/scripts"
@@ -803,6 +804,10 @@ k_fix="$(sed -n '/^const KINDS = \[/,/^];/p' "$ROOT/.agents/skills/pr-fixer/scri
 k_n="$(printf '%s\n' "$k_rev" | grep -c .)"
 if [ "$k_n" -ge 12 ] && [ "$k_rev" = "$k_fix" ]; then echo "== suppression kinds and patterns agree ($k_n)"
 else echo "== suppression kinds or patterns DIFFER (tool-step.py <, push-guard.sh >):"; diff <(printf '%s\n' "$k_rev") <(printf '%s\n' "$k_fix"); fail=1; fi
+# advisories.py names a manifest GitHub gave no answer for, so it must know every file path-floor.sh calls a manifest.
+mf() { sed -n -e '/^MANIFESTS = {/,/}$/p' -e '/fullmatch(r"requirements/p' -e '/endswith((".gemspec"/p' "$ROOT/.agents/skills/pr-reviewer/scripts/$1" | grep -oE '"[^"]+"'; }
+if [ "$(mf path-floor.sh | grep -c .)" -ge 40 ] && [ "$(mf path-floor.sh)" = "$(mf advisories.py)" ]; then echo "== manifest names agree"
+else echo "== manifest names DIFFER (path-floor.sh <, advisories.py >):"; diff <(mf path-floor.sh) <(mf advisories.py); fail=1; fi
 # Shared reference files and the gate template ship in both skills and must stay identical.
 for f in references/pr-protocol.md references/harness-matrix.md references/harness-loop.md templates/review-gate.yml; do
   cmp -s "$ROOT/.agents/skills/pr-reviewer/$f" "$ROOT/.agents/skills/pr-fixer/$f" \

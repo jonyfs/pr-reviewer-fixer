@@ -8,7 +8,7 @@ description: >
   (PASSED or BLOCKED) bound to the head commit, with a machine-readable report the pr-fixer skill
   consumes.
 metadata:
-  version: "0.44.3"
+  version: "0.45.0"
 ---
 
 # PR Reviewer
@@ -183,7 +183,8 @@ never answers the question. A person opts out with `PR_SKILLS_NO_UPDATE_CHECK=1`
    coverage note ([references/execution-profiles.md](references/execution-profiles.md), "Review level").
    Run (or take from the loop agent) the tool step, `scripts/tool-step.py linters <base>`,
    `tool-step.py run <base> <head>` and `tool-step.py suppressions <base> <head>`, and pass its lines to
-   every agent ([references/agents-and-dispatch.md](references/agents-and-dispatch.md), "Tool step").
+   every agent; and `scripts/advisories.py <base> <head>`, whose lines go to the dependencies and security agents and whose
+   `not-inspected` lines go to the coverage note ([references/agents-and-dispatch.md](references/agents-and-dispatch.md), "Tool step").
    [references/agents-and-dispatch.md](references/agents-and-dispatch.md). Dimensions and checks:
    [references/dimensions.md](references/dimensions.md); stances:
    [references/personas.md](references/personas.md); security:
@@ -343,6 +344,8 @@ selector and a shortcode in a template.
   whether CI runs them, `run` runs shellcheck and ruff on changed files and prints results on changed
   lines, `suppressions` lists the lint suppressions the change adds (needs `git`, `python3`; the tools
   are optional)
+- `scripts/advisories.py` read-only, one GET to GitHub: the published advisories on the dependency versions the change adds,
+  and what could not be checked (needs `git`, `python3`, `gh`)
 - `scripts/check-version.sh` the update notice (never installs); `--decline` records a no
 - `scripts/update.sh` installs the latest release, only after the person said yes
 - `templates/review-gate.yml` the required status check: no model, no secrets (shared with `pr-fixer`)
